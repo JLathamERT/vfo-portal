@@ -65,6 +65,10 @@ export default function VaultSections({ actions, params = {}, sections = DEFAULT
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  // The section an upload / view / remove error belongs to, so it shows inside that
+  // card instead of above every section, where it was easy to miss (2026-11-30).
+  const [errorSec, setErrorSec] = useState(null)
+  const failIn = (sec, msg) => { setErrorSec(sec?.key || null); setError(msg) }
   const [dragItem, setDragItem] = useState(null)
   const [dragOverKey, setDragOverKey] = useState(null)
   const [moving, setMoving] = useState(false)
@@ -88,7 +92,7 @@ export default function VaultSections({ actions, params = {}, sections = DEFAULT
     if (fromKey === toKey) return
     const warn = moveWarning(fromKey, toKey)
     if (warn && !window.confirm(warn.replace('%s', file.name) + '\n\nMove it?')) return
-    setMoving(true); setError('')
+    setMoving(true); setError(''); setErrorSec(null)
     try {
       const d = await callApi('vault_move_document', {
         entity: moveContext.entity, key: moveContext.key,
@@ -106,7 +110,7 @@ export default function VaultSections({ actions, params = {}, sections = DEFAULT
   const snapKey = `vault:${actions.list}:${paramsKey}`
 
   async function load(quiet = false) {
-    if (quiet !== true) { setLoading(true); setError('') }
+    if (quiet !== true) { setLoading(true); setError(''); setErrorSec(null) }
     try {
       const d = await callApi(actions.list, { ...params })
       setData(Object.fromEntries(sections.map(s => [s.key, d[s.key] || []])))
@@ -133,10 +137,11 @@ export default function VaultSections({ actions, params = {}, sections = DEFAULT
     if (sec.publicNotice && !window.confirm(`${sec.publicNotice}
 
 Add ${files.length === 1 ? `"${files[0].name}"` : `these ${files.length} files`} here?`)) return
-    setBusy(sec.key); setError('')
+    setBusy(sec.key); setError(''); setErrorSec(null)
+    let failed = false
     for (const file of files) {
       const tooBig = fileSizeError(file)
-      if (tooBig) { setError(tooBig); continue }
+      if (tooBig) { failIn(sec, tooBig); failed = true; continue }
       try {
         const d = await callApi(actionFor(sec, 'uploadUrl'), { ...paramsFor(sec), section: sec.key, filename: file.name, ...(sec.publicNotice ? { acknowledge_public: true } : {}) })
         if (!d.signed_url) throw new Error(d.error || 'Could not start upload')
@@ -147,29 +152,30 @@ Add ${files.length === 1 ? `"${files[0].name}"` : `these ${files.length} files`}
         if (notify) {
           callApi(notify, { ...paramsFor(sec), section: sec.key, file_name: file.name }).catch(() => {})
         }
-      } catch (e) { setError(e.message || 'Upload failed') }
+      } catch (e) { failIn(sec, e.message || 'Upload failed'); failed = true }
     }
-    setBusy(''); load()
+    // A quiet reload after a failure, so it does not clear the message just shown.
+    setBusy(''); load(failed)
   }
 
   async function view(sec, path) {
     try {
       const d = await callApi(actionFor(sec, 'download'), { ...paramsFor(sec), section: sec.key, path })
       if (d.url) window.open(d.url, '_blank', 'noopener')
-    } catch (e) { setError(e.message || 'Could not open document') }
+    } catch (e) { failIn(sec, e.message || 'Could not open document') }
   }
 
   async function remove(sec, path) {
     if (!window.confirm('Remove this document?')) return
     try { await callApi(actionFor(sec, 'delete'), { ...paramsFor(sec), section: sec.key, path }); load() }
-    catch (e) { setError(e.message || 'Could not remove') }
+    catch (e) { failIn(sec, e.message || 'Could not remove') }
   }
 
   const fmtSize = (n) => n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`
 
   return (
     <div>
-      {error && <div style={{ color: '#d93025', fontWeight: 500, fontSize: '13px', marginBottom: '14px' }}>{error}</div>}
+      {error && !errorSec && <div style={{ color: '#d93025', fontWeight: 500, fontSize: '13px', marginBottom: '14px' }}>{error}</div>}
       {moving && <div style={{ color: '#0095ff', fontWeight: 500, fontSize: '13px', marginBottom: '14px' }}>Moving document…</div>}
       {canMove && !loading && (
         <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginBottom: '14px' }}>
@@ -190,6 +196,7 @@ Add ${files.length === 1 ? `"${files[0].name}"` : `these ${files.length} files`}
               if (item && item.section !== sec.key) moveDoc(item.section, sec.key, item.file)
             }) : undefined,
           }}>
+          {error && errorSec === sec.key && <div role="alert" style={{ color: '#d93025', fontWeight: 500, fontSize: '13px', marginBottom: '14px' }}>{error}</div>}
           {sec.publicNotice && (
             <div style={{ background: 'rgba(217,48,37,0.08)', border: '1px solid rgba(217,48,37,0.3)', color: '#d93025', borderRadius: '10px', padding: '10px 12px', fontSize: '12.5px', fontWeight: 600, marginBottom: '14px' }}>
               {sec.publicNotice}

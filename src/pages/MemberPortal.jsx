@@ -62,6 +62,11 @@ export default function MemberPortal() {
   // The Black Friday strip's click opens Buy Credits on the GC Marketplace (2026-11-20).
   const [gcBuyKey, setGcBuyKey] = useState(0)
   const [memberData, setMemberData] = useState(null)
+  // A corporate member views their lead's portal (memberData is the lead's) but has
+  // their OWN profile and Growth Credits (2026-11-30): ownNumber / profileData.
+  const corporate = !!session?.corporate
+  const ownNumber = (corporate && session?.own_member_number) || session?.member_number
+  const [profileData, setProfileData] = useState(null)
   const [allMembers, setAllMembers] = useState([])
   const [memberConnections, setMemberConnections] = useState([])
   const [allExperts, setAllExperts] = useState([])
@@ -125,6 +130,7 @@ export default function MemberPortal() {
   function applyData(data, progData, enabledData) {
     const me = (data.members || []).find(m => m.member_number === session.member_number)
     setMemberData(me || null)
+    setProfileData((data.members || []).find(m => m.member_number === ownNumber) || null)
     // Full roster is kept only to name a corporate member's lead member.
     setAllMembers(data.members || [])
     setMemberConnections(data.member_connections || [])
@@ -190,16 +196,16 @@ export default function MemberPortal() {
           <div style={{ flex: 1, overflow: 'auto' }}>
           {loading && activeTab && (activeTab === 'profile_edit' ? <MemberEditProfileSkeleton /> : activeTab === 'gc' ? <GCMarketplaceSkeleton /> : activeTab === 'events' ? <MemberEventsSkeleton /> : activeTab.startsWith('msm_') && activeTab !== 'msm_home' ? <MemberProgramLoading tab={activeTab} /> : <MemberTabSkeleton tab={activeTab} />)}
 
-          {!loading && activeTab === 'profile' && memberData && (
-            <MemberProfile member={memberData} allMembers={allMembers} memberConnections={memberConnections} />
+          {!loading && activeTab === 'profile' && profileData && (
+            <MemberProfile member={profileData} allMembers={allMembers} memberConnections={memberConnections} />
           )}
-          {!loading && activeTab === 'profile_edit' && memberData && (
-            <MemberEditProfile member={memberData} onSaved={() => { clearCachedData(); setActiveTab('profile'); loadData() }} />
+          {!loading && activeTab === 'profile_edit' && profileData && (
+            <MemberEditProfile member={profileData} onSaved={() => { clearCachedData(); setActiveTab('profile'); loadData() }} />
           )}
           {!loading && (activeTab === 'msm_home' || activeTab?.startsWith('msm_')) && memberData && (
             <MemberMSMTracking member={memberData} activeTab={activeTab} onNavigate={setActiveTab} />
           )}
-          {!loading && activeTab === 'client_overview' && <ClientOverviewPanel mode="member" canAddClient={taxIntakeEnabled} />}
+          {!loading && activeTab === 'client_overview' && <ClientOverviewPanel mode="member" canAddClient={taxIntakeEnabled && !corporate} />}
           {!loading && activeTab === 'tax_diagnostic' && memberData && <MemberTaxDiagnostic member={memberData} />}
           {!loading && activeTab === 'specialists' && memberData && (
             <MemberSpecialists member={memberData} allExperts={allExperts} exclusions={exclusions} ecoMap={ecoMap} onDataChange={loadData} />
@@ -227,7 +233,7 @@ export default function MemberPortal() {
           )}
           {!loading && activeTab === 'gc' && (
             <div style={{ maxWidth: '980px', margin: '0 auto', padding: 'var(--vfo-gutter)' }}>
-              <MemberGCMarketplace memberNumber={session.member_number} openBuyKey={gcBuyKey} />
+              <MemberGCMarketplace memberNumber={ownNumber} openBuyKey={gcBuyKey} />
             </div>
           )}
           {!loading && activeTab === 'vault' && (
@@ -476,7 +482,8 @@ function MemberSettings({ session, onBack }) {
   async function update() {
     if (newPasscode && newPasscode !== confirmPasscode) { showStatus('error', 'Passcodes do not match.'); return }
     try {
-      await callApi('update_member_login', { member_number: session.member_number, email, passcode: newPasscode || undefined })
+      // The member's own login (member_update_login keys on the session, never a body number).
+      await callApi('member_update_login', { email, passcode: newPasscode || undefined })
       setNewPasscode(''); setConfirmPasscode('')
       showStatus('success', 'Account updated!')
     } catch (err) { showStatus('error', err.message) }

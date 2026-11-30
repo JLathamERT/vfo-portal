@@ -9,7 +9,7 @@ Tickets and registration for an event, built for the Elite VFO Collective 2027 (
 | Who | What |
 |---|---|
 | Tier 3 member (`memberTierOf` = 3: every Fusion type, Accelerator, Plus, Advanced) | Registers free in the portal, with their corporate members and up to `events.free_guests` (4) free guests. A guest past those is a normal ticket; the server refuses a paid ticket while a free place is left |
-| A corporate member of a Tier 3 lead | Free. They have no portal, so the lead ticks them |
+| A corporate member of a Tier 3 lead | Free. Their portal is the lead's, view only, so the lead ticks them |
 | Everyone else (Tier 1 and 2 members, other corporate members, the public) | Buys a ticket |
 
 **The price** is the one `event_tickets` row whose window holds now (`openTicket`); the others are greyed (*Opens …* / *Ended …*). Nothing the browser sends decides a price. A checkout is open for **one hour** (`expires_at`), so nobody holds a price past its window. Dates, place, wording, prices and windows are rows, so a change needs no release. Windows are Pacific midnight; `closes_at` is exclusive.

@@ -30,7 +30,9 @@ export default function MemberLogin() {
       const passVal = passcode || (passRef.current?.value ?? '')
       const data = await callApi('member_login', { email: emailVal, passcode: passVal })
       sessionStorage.removeItem('memberActiveTab')
-      setSession({ token: data.token, email: emailVal, name: data.name, role: 'member', member_number: data.member_number, website_enabled: data.website_enabled })
+      // A corporate member's member_number is their LEAD's (they view the lead's portal);
+      // own_member_number is their own, for their profile and Growth Credits (2026-11-30).
+      setSession({ token: data.token, email: emailVal, name: data.name, role: 'member', member_number: data.member_number, website_enabled: data.website_enabled, ...(data.corporate ? { corporate: true, own_member_number: data.own_member_number } : {}) })
       // A logged-out deep link (an emailed Client Overview button, a bell link)
       // arrives as ?next=; only a member-portal address is followed (#599).
       const next = new URLSearchParams(window.location.search).get('next') || ''

@@ -1,6 +1,6 @@
 # Member Activity log (added 2026-11-27)
 
-An admin's record of when a member signs in and the key things they do in the portal. No email, no bell, no money, no chain. Read-only for admins; written only by the member's own session.
+An admin's record of when a member signs in and the key things they do in the portal. No email, no bell, no money, no chain. Read-only for admins; written only by the member's own session. A corporate member's session acts as their lead but is logged under the corporate member's OWN number (`auth.callerOwnMemberNumber`, 2026-11-30), so the lead's log never shows it.
 
 ## What an admin sees
 
