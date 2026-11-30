@@ -114,7 +114,7 @@ export default function GrowthCreditsRedemptionsPage() {
   })()
 
   return (
-    <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto', fontFamily: 'Inter, sans-serif' }}>
+    <div style={{ padding: '24px', maxWidth: '1500px', margin: '0 auto', fontFamily: 'Inter, sans-serif' }}>
       <PageHeading eyebrow="More" title="Growth Credits" />
 
       <SubTabs tabs={SUBTABS} active={section} onChange={setSection} />

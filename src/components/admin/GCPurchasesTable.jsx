@@ -15,8 +15,8 @@ import { BTN_SMALL, btnPrimary, btnSecondary, btnState } from '../shared/buttonS
 // member search in its Member cell, opened on the best suggested match, and an
 // Allocate button with a Confirm step (gc_allocate_order).
 
-const GRID = 'minmax(170px, 1.1fr) minmax(190px, 1.3fr) 110px 120px 130px 110px minmax(300px, 1.7fr)'
-const MIN_WIDTH = '1240px'
+const GRID = 'minmax(180px, 1.2fr) minmax(230px, 1.5fr) minmax(100px, 0.8fr) minmax(140px, 1fr) minmax(90px, 0.7fr) minmax(90px, 0.7fr) minmax(300px, 1.6fr)'
+const MIN_WIDTH = '1250px'
 const dot = (color) => ({ width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0, background: color, display: 'inline-block' })
 const money = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
@@ -105,7 +105,7 @@ export default function GCPurchasesTable() {
   const sel = listSelectStyle
 
   if (error && !data) return <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '12px', padding: '14px', fontSize: '13px' }}>{error}</div>
-  if (!data) return <><SearchFilterSkeleton boxes={[84, 150]} /><TableSkeleton cols={GRID} rows={6} minWidth="1240px" pad="11px 18px" twoLine /></>
+  if (!data) return <><SearchFilterSkeleton boxes={[84, 150]} /><TableSkeleton cols={GRID} rows={6} minWidth={MIN_WIDTH} pad="11px 18px" twoLine /></>
 
   return (
     <>
