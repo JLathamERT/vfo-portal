@@ -9,6 +9,17 @@
 
 ---
 
+## 2026-11-30 — Growth Credits page at 1500px, the Purchases columns spaced evenly — by Jake
+
+**What it is.** Website only; no backend change. The Purchases table on More → Growth Credits needed 1240px inside a 1200px page, so its Member column was cut off (Jake).
+
+- **The page is 1500px wide** (`GrowthCreditsRedemptionsPage.jsx`, the one wrapper for Redemptions, Purchases and Menu), the house-style width for a table too wide for 1200; `HOUSE_STYLE.md` §1 now names it beside Client Overview and Events.
+- **The columns share the spare width evenly** (`GCPurchasesTable.jsx` `GRID`): every column has a minimum and a share in proportion to what it holds, so at 1500px no column carries a wide empty band. An earlier pass that gave the spare room to Name, Email and Member left big gaps, and Jake asked for it spaced out evenly. The loading skeleton reads the same `MIN_WIDTH` (1250px).
+
+**Tested on the test site** (dev server, Jake): the Purchases tab with an allocated, a credited and a needs-allocation row, at his desktop width. Admin only, so no phone check (TEAM_RULES §9).
+
+---
+
 ## 2026-11-28 (d) — Background Checks laid out like License Fees, a client's plan in plain words, profile emails side by side — by Jake
 
 **What it is.** Three follow-ups Jake asked for after part 6b shipped (live-360). Website only; no backend change.
