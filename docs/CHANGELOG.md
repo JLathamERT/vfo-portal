@@ -9,6 +9,25 @@
 
 ---
 
+## 2026-11-30 (c) — Corporate members sign in again: their lead's portal, view only; member Settings and vault messages fixed — by Jake
+
+**Why.** Since the 2026-11-19 tier rule (v1122, decisions 111-115) no corporate member could sign in: 31 active Corporate Members, 11 with logins, all refused. A live corporate member asked why they were blocked, and Jake decided (decision 117) that a corporate member gets their own login that MIRRORS their lead member, view only, with their own profile and Growth Credits.
+
+**Backend.**
+- `member_login`: a corporate type resolves its lead (`utils/corporate-lead.ts loadCorporateLeadInfo`) and signs in to the LEAD's portal (lead's number, tier, website / CIQ flags) with `own_member_number` + `corporate: true`. Refused when the lead is missing, Lost or Removed, or has no portal. The sign-in is logged under the corporate member's own number.
+- `middleware/auth.ts` gate 6b2: a corporate session reads as the lead; `CORPORATE_OWN_ACTIONS` (profile, Branding, the GC Marketplace, `member_update_login`) act as the corporate member; everything else gets 403 "Corporate members can view only. Please ask your lead member to make this change." The tier gate reads the lead's tier. `AuthContext.callerOwnMemberNumber` is new, and the activity log uses it.
+- `create_member_login`, `send_login_setup_email`, `load_member_login` use the new `loginPortalTier`: a corporate member's login has their lead's tier, so admins can give them one again.
+
+**Website.** `MemberLogin.jsx` keeps `own_member_number` / `corporate` in the session; `MemberPortal.jsx` draws Profile and Edit Profile from the corporate member's own record, the GC Marketplace on their own number, and hides Add client for them.
+
+**Fixed on the way.**
+- The member portal's Settings (change email / passcode) called the admin-only `update_member_login`, so it failed for every member; it now calls the self-service `member_update_login` (#809).
+- `VaultSections`: a failed upload's message was cleared by the reload that follows every upload, so a refused upload or a too-large file showed nothing. It now stays, inside the section acted on (#808).
+
+**Tested on the test site** (dev server, `vfo-admin-api-jake` v127, Jake): admin creates the login for test corporate member 10001-C1; she signs in to 10001's portal with her own name; her own Profile, Edit Profile and GC balance; 10001's clients with no Add client; a note, a contact and a vault upload refused with the view-only message; her Settings passcode change and re-sign-in; her sign-ins and profile edit in her own Activity, none in 10001's; a normal member's Settings passcode change; Jake reported the refusal when the lead is Lost. Other change buttons still show for a corporate member and are refused by the backend when clicked.
+
+---
+
 ## 2026-11-30 (b) — Growth Credits Purchases: the buyer's name opens the profile — by Jake
 
 **What it is.** Website only; no backend change. On More → Growth Credits → Purchases, a portal buyer's row showed the name in blue with a separate `#<member number>` link after it; only the number opened the profile (Jake).
