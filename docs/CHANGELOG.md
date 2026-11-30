@@ -9,6 +9,16 @@
 
 ---
 
+## 2026-11-30 (b) — Growth Credits Purchases: the buyer's name opens the profile — by Jake
+
+**What it is.** Website only; no backend change. On More → Growth Credits → Purchases, a portal buyer's row showed the name in blue with a separate `#<member number>` link after it; only the number opened the profile (Jake).
+
+- The name is now the link (`MemberNameLink`) and the number is gone (`GCPurchasesTable.jsx`). A public-page order keeps its plain name and phone. Searching by member number still works; the search reads the row, not the cell.
+
+**Tested on the test site** (dev server, Jake): a portal row's name opens the profile, a public row is unchanged.
+
+---
+
 ## 2026-11-30 — Growth Credits page at 1500px, the Purchases columns spaced evenly — by Jake
 
 **What it is.** Website only; no backend change. The Purchases table on More → Growth Credits needed 1240px inside a 1200px page, so its Member column was cut off (Jake).

@@ -144,10 +144,9 @@ export default function GCPurchasesTable() {
           {rows.map(r => (
             <div key={r.key} style={{ display: 'grid', gridTemplateColumns: GRID, gap: '10px', padding: '11px 18px', borderBottom: '1px solid var(--vfo-border-soft)', alignItems: 'center', fontSize: '13px', color: 'var(--vfo-ink)', background: 'var(--vfo-card)' }}>
               <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                <span style={{ display: 'flex', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 600, color: r.source === 'public' ? 'var(--vfo-ink)' : 'var(--vfo-link)' }}>{r.name || '—'}</span>
-                  {r.source === 'portal' && r.member_number && <MemberNameLink memberNumber={r.member_number} style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>#{r.member_number}</MemberNameLink>}
-                </span>
+                {r.source === 'portal' && r.member_number
+                  ? <MemberNameLink memberNumber={r.member_number} style={{ fontWeight: 600, color: 'var(--vfo-link)', alignSelf: 'flex-start' }}>{r.name || '—'}</MemberNameLink>
+                  : <span style={{ fontWeight: 600, color: 'var(--vfo-ink)' }}>{r.name || '—'}</span>}
                 {r.phone && <span style={{ fontSize: '11.5px', color: 'var(--vfo-muted)' }}>{r.phone}</span>}
               </span>
               <span style={{ fontSize: '12.5px', color: r.email ? 'var(--vfo-ink)' : 'var(--vfo-faint)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.email || ''}>{r.email || 'No email'}</span>
