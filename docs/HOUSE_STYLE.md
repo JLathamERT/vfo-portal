@@ -44,7 +44,7 @@
 | 720px (`SETTINGS_WIDTH`, ProfileKit) | Settings pages |
 | 900px | One opened record: a profile, a form |
 | 1200px (`LIST_PAGE_MAX_WIDTH`, ListTable) | Lists, Section pages, KPI pages, Accounting |
-| 1500px | Only a table too wide for 1200: Client Overview, Member Overview, Events, the onboarding lists, the Automation & Config pipeline tables |
+| 1500px | Only a table too wide for 1200: Client Overview, Member Overview, Events, Growth Credits (its Purchases table, 2026-11-30), the onboarding lists, the Automation & Config pipeline tables |
 | 1800px | The one exception: the Portal Backlog board, whose lanes need the room (Jake, 2026-11-27) |
 
 The member, client and specialist portals keep their own one width, 980px, with `var(--vfo-gutter)` padding.
