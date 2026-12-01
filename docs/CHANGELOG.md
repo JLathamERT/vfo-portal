@@ -9,6 +9,28 @@
 
 ---
 
+## 2026-12-01 (c) — Tax 3 Undecided is priced with the email; Edit pricing; the agreement email lists what changed — by Jake
+
+**Why.** An Undecided decision quoted only a projected fee, so when the client clicked Yes the PF still had to open a pricing form before the agreement could go out: a wait, and a second bell, between the client's yes and their agreement. The Rapid Route already did it the other way (priced with the email, the agreement sent on the client's Yes).
+
+**What changed (Tax only; MAP 1 deliberately untouched, Jake).**
+- **The Undecided form is the Yes form plus *Potential net savings*** (now required). Risk mindset, total fee, split, discount and a tax planner allocated are required and written as on a Yes (`pricedPlanColumns`, shared with Yes / Rapid and the new edit), while `tax_decision` stays `'Undecided'`. The email is unchanged; its figures come from the real fee. The send stamps the new `client_tax_plans.undecided_quote` (the figures quoted), which is also the marker that the plan was priced.
+- **The client's Yes sends the agreement on its own** on such a plan, through the Rapid machinery (`automation_TAX_sendagreement_system`, `sendsAgreementOnYes`): FYI bell *"<Client> chose to proceed with tax planning (agreement sent)"* (rule `TAX_rapid_client_decided_yes`, label reworded), or, when the send fails, the action-required `TAX_client_decided_yes` plus a *Send engagement agreement* retry row. An Undecided email sent before this release has no quote and keeps the pricing form.
+- **Edit pricing** (new action `tax_undecided_pricing_edit`, action count 737 → 738): the decision step's button, with its hint, re-opens the form until the client answers (Undecided or Rapid). Member-pays and Potential net savings are locked; nothing is sent; `undecided_edited_at` is stamped. The write is latched on "no answer, no agreement" so it cannot race the client's Yes.
+- **The agreement email lists what changed** since the Undecided email: `[UPDATED_TERMS]` above *Next Steps* in the four `TAX_agreementsent|Yes` rows, empty unless edited, one line per changed client-visible figure (total fee, initial / final retainer, risk mindset). A split-only edit says nothing.
+- **Risk mindset is pre-selected** on the decision and pricing forms from the *Client risk profile complete* step, still editable (no hint, Jake).
+- **The presentation link must be a real web link** on every decision (`safeWebUrl` / `isWebLink`; a Drive share link with `?usp=` passes).
+- **Every required field has a red asterisk; the blank-field "Enter … before submitting" lines are gone** (Jake). Recorded in HOUSE_STYLE §1.
+- Docs: `flows/tax-planning.md` (Step 2 Undecided, 3a, 3b, the Rapid section), `flows/tax-fee-process.md` (the Undecided quote now honours an allowlisted custom initial), `tables/tax.md` (two columns; the stale "Traditional ladder counts from `tax_decision_email_sent_at`" line corrected), the action catalog, `07-server-chains.md`, `NOTIFICATION_AUDIT.md`, HOUSE_STYLE, gotcha **#813**.
+
+**Found on the way.** The quote's inner keys were first `initial_retainer` / `final_retainer`, which the mirror money mask does not hide outside step notes; renamed to `*_amount` before anything shipped (#813).
+
+**Migrations** (test site applied 2026-12-01; live at release, in this order): `20261201150000_tax_undecided_priced.sql` (two columns) **before** the backend — `final-decision.ts` selects `undecided_quote`; then the backend; then `20261201150100_tax_undecided_updated_terms.sql` (the token + two bell-rule texts).
+
+**Tested** on the test site, `vfo-admin-api-jake` v133 then v134, classic client-paying plan with the ROI meeting held: priced Undecided → Edit pricing → Yes → agreement with the change note and the FYI bell; a forced failed send → action bell + retry → sent, no note (never edited); a pre-change email → action bell + pricing form → sent. **Not exercised** (Rapid edit, Direct planner, member-pays, a 3-payment edit, a split-only edit, No / questions on a priced email, the live release order): Issue JLathamERT/vfo-edge-functions#675.
+
+---
+
 ## 2026-12-01 (b) — Accountant decisions: PFT gets Tailored Route's decision email, with meeting buttons; no follow-up email — by Jake
 
 **Why.** When an accountant picked VFO FT or VFO Associate, the portal created the Accountant Onboarding record AND drafted a separate follow-up email (*"I don't need another meeting - confirm onboarding"* / *"I'd like another meeting"*). On live the draft sat unsent while the team worked the onboarding and the agreement went out. Jake: the end of Partnership Fast Track works exactly like Tailored Route, and the accountant answers once, from one email: a path with or without a meeting, No, or typed questions back and forth. The meeting is arranged inside Accountant Onboarding.
