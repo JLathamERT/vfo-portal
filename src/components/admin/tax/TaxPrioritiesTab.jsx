@@ -19,7 +19,7 @@ import { TAX_DISPLAY_NAMES, taxDisplayName } from '../../shared/taxDisplayNames'
 import { numberTaxIntakeQuestions, TAX_INTAKE_QUESTIONS, taxIntakeQuestionEditable, taxIntakeQuestionShown, formatTaxIntakeMoneyInput, formatTaxIntakeContactList } from '../../member/taxIntakeQuestions'
 import { readable } from '../../shared/readableColor'
 import { useIsPhone } from '../../../lib/useMediaQuery'
-import { btnPrimary, btnState, btnStep, stepChoice, stepSend, stepStop } from '../../shared/buttonStyles'
+import { btnPrimary, btnSecondary, btnState, btnStep, stepChoice, stepSend, stepStop } from '../../shared/buttonStyles'
 import { ChangeStatusModal, PlanStatusBanner, PlanStatusTag, planIsLive } from './TaxPlanStatus'
 import { PlanYearModal, StartPlanModal, TaxPlanCard, planTitle } from './TaxPlanCards'
 import { retainerShareGrossFor } from '../taxShared'
@@ -1220,9 +1220,31 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
 // presentation link) with no Client decision dropdown, plus a required video
 // link; submits decision "Rapid" (actions/tax/decision.ts), which saves the
 // pricing and sends the Rapid email instead of the agreement.
-function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, onSubmitted, memberCategory, memberType, programType, memberNumber, act = (n) => n, rapid = false }) {
+//
+// Undecided (2026-12-01) carries the Yes form too, plus Potential net savings:
+// the plan is priced with the email, so the client's Yes sends the agreement on
+// its own. `editMode` is "Edit pricing" on that step while the client's answer
+// is awaited (Undecided or Rapid): the same fields re-opened on what was saved,
+// member-pays locked, saved by tax_undecided_pricing_edit — nothing is sent.
+// `defaultRiskMindset` is the "Client risk profile complete" answer, pre-selected
+// on a new form and still editable.
+// A real web link: http(s), a host with a dot, no spaces (a Google Drive share
+// link with its ?usp= query passes). Mirrors safeWebUrl in the backend.
+// The red asterisk on a field that must be filled (2026-12-01: every one is marked).
+const Req = () => <span style={{ color: '#d93025' }}> *</span>
+
+function isWebLink(raw) {
+  const s = String(raw || '').trim()
+  if (!s || /\s/.test(s)) return false
+  try {
+    const u = new URL(s)
+    return (u.protocol === 'https:' || u.protocol === 'http:') && /^[^.]+(\.[^.]+)+$/.test(u.hostname)
+  } catch { return false }
+}
+
+function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, onSubmitted, memberCategory, memberType, programType, memberNumber, act = (n) => n, rapid = false, editMode = false, completedDate = null, onCancel, defaultRiskMindset = '' }) {
   const existing = existingData || {}
-  const isViewMode = !!existingData
+  const isViewMode = !!existingData && !editMode
   const isDironInsley = memberNumber === DISCOUNT_MEMBER_NUMBER
   // Strategic members get a fixed three-way split (Strategic Partner Share +
   // member + VFOS), auto-computed off the total fee. programType is 'holistic'
@@ -1234,12 +1256,21 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   const isDirectPlan = plan?.tax_route === 'direct'
 
   const [decision, setDecision] = useState(existing.decision || (rapid ? 'Rapid' : ''))
-  // The Yes fields show and validate on a Yes AND on a Rapid send.
-  const yesFields = decision === 'Yes' || decision === 'Rapid'
+  // An Undecided saved before 2026-12-01 carried only the projected total, so it
+  // re-opens on its old "Meeting figures" box; every new one is priced.
+  const pricedUndecided = decision === 'Undecided' && (!isViewMode || existing.taxRiskMindset != null)
+  // The Yes fields show and validate on a Yes, a Rapid send and an Undecided.
+  const yesFields = decision === 'Yes' || decision === 'Rapid' || pricedUndecided
   const [videoLink, setVideoLink] = useState(existing.videoLink || '')
   const videoLinkOk = /^https:\/\/\S+$/i.test(String(videoLink || '').trim())
   const [memberPayingOnBehalf, setMemberPayingOnBehalf] = useState(existing.memberPayingOnBehalf || 'No')
-  const [taxRiskMindset, setTaxRiskMindset] = useState(existing.taxRiskMindset || '')
+  const [taxRiskMindset, setTaxRiskMindset] = useState(existing.taxRiskMindset || (existingData ? '' : defaultRiskMindset) || '')
+  // Pre-selected from the risk profile step, which may load after the form
+  // mounts; never over a choice already made.
+  useEffect(() => {
+    if (existingData || !defaultRiskMindset) return
+    setTaxRiskMindset(prev => prev || defaultRiskMindset)
+  }, [defaultRiskMindset])
   const [retainerPayment] = useState(existing.retainerPayment || '')
   const [implementationFee] = useState(existing.implementationFee || '')
   // What the admin types: the client's price on a member-paying classic plan,
@@ -1355,7 +1386,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   async function handleSubmit() {
     if (!decision) return
     if (yesFields && !feeSplit) return
-    if (decision === 'Undecided' && !projectedSplit) return
+    if (decision === 'Undecided' && !pricedUndecided && !projectedSplit) return
     if (yesFields && String(taxRiskMindset ?? '').trim() === '') {
       alert('Please select a tax risk mindset.')
       return
@@ -1368,8 +1399,9 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
       const splitTotal = (parseFloat(memberShare) || 0) + (parseFloat(taxPlannerShare) || 0) + (parseFloat(vfosShare) || 0)
       if (Math.abs(splitTotal - totalFee) > 0.01) return
     }
-    if (decision === 'Rapid' && !videoLinkOk) return
-    if (decision === 'Rapid' && !window.confirm('Send the Rapid Route email?\n\nThe client (or the member, if the member is paying) receives the video, the agreement PDF and the Yes / I have questions / No buttons. The pricing above is saved now; the agreement goes out automatically if the client clicks Yes.')) return
+    if (decision === 'Rapid' && !videoLinkOk && !editMode) return
+    if (editMode && !window.confirm('Save the new pricing?\n\nNothing is sent now. If the client clicks Yes, the agreement goes out with these figures, and its email lists what changed since the first email.')) return
+    if (decision === 'Rapid' && !editMode && !window.confirm('Send the Rapid Route email?\n\nThe client (or the member, if the member is paying) receives the video, the agreement PDF and the Yes / I have questions / No buttons. The pricing above is saved now; the agreement goes out automatically if the client clicks Yes.')) return
     setSubmitting(true)
     const formData = { decision, presentationLink, memberPayingOnBehalf }
     // Kept with the step's answers only, so the form re-opens on the client's price;
@@ -1396,11 +1428,32 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
       if (isDironInsley && discountToggle === 'Yes' && parseFloat(discountApplied) > 0) {
         formData.discountApplied = parseFloat(discountApplied)
       }
-    } else if (decision === 'Undecided') {
+    }
+    if (decision === 'Undecided') {
       // Same money-clean as feeSplitFromInput: the server parseFloats this
       // straight, so a typed "$757,805" would reach the email as NaN ("$TBD").
       formData.potentialTaxSavings = String(potentialTaxSavings ?? '').replace(/[$,\s]/g, '')
-      formData.totalFee = projectedSplit.total.toFixed(2)
+    }
+    if (editMode) {
+      // Edit pricing: the server rewrites the pricing and sends nothing; the
+      // step keeps its answer and date, its saved answers take the new figures.
+      const merged = { ...existing, ...formData }
+      try {
+        await callApi(act('tax_undecided_pricing_edit'), { tax_plan_id: plan.id, form_data: merged })
+        await callApi(act('tax_save_task'), {
+          tax_plan_id: plan.id,
+          task_id: task.id,
+          status: `Completed - ${decision}`,
+          completed_date: completedDate,
+          notes: JSON.stringify(merged),
+          tax_specialist_id: taxSpecialistId || null
+        })
+        if (onSubmitted) onSubmitted(`Completed - ${decision}`, merged)
+      } catch (err) {
+        console.error(err)
+        alert('Save failed: ' + (err?.message || 'unknown error'))
+      } finally { setSubmitting(false) }
+      return
     }
     try {
       const saveStep = () => callApi(act('tax_save_task'), {
@@ -1444,7 +1497,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   // Custom split must sum to the total fee (mirrors MAP 1 PIPDecisionForm).
   const customSplitTotal = (parseFloat(memberShare) || 0) + (parseFloat(taxPlannerShare) || 0) + (parseFloat(vfosShare) || 0)
   const customSplitMismatch = yesFields && isCustomSplit && Math.abs(customSplitTotal - totalFee) > 0.01
-  const feeMissing = (yesFields && !feeSplit) || (decision === 'Undecided' && !projectedSplit)
+  const feeMissing = (yesFields && !feeSplit) || (decision === 'Undecided' && !pricedUndecided && !projectedSplit)
   // The field prints the range error itself once something invalid is typed; this
   // only covers the still-blank case, so a greyed-out button always has a reason.
   const feeBlank = feeMissing && String((yesFields ? typedFee : typedProjected) || '').trim() === ''
@@ -1452,34 +1505,43 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   // submit (feeSplit is already null there — this states it in its own right so
   // the reason is not buried in feeMissing).
   const customInitialBlocking = yesFields && customInitialActive && !customFeeSplit
-  const videoMissing = decision === 'Rapid' && !videoLinkOk
+  const videoMissing = decision === 'Rapid' && !videoLinkOk && !editMode
   // Required on every decision (Jake, 2026-09-25); the Rapid email links to it,
   // so there it must be https. Mirrors the 400s in actions/tax/decision.ts.
+  // Since 2026-12-01 any decision needs a REAL link (isWebLink, mirrors
+  // safeWebUrl in utils/tax-rapid-route.ts), not just any text.
   const presentationTrimmed = String(presentationLink || '').trim()
-  const presentationMissing = !!decision && (decision === 'Rapid' ? !/^https:\/\/\S+$/i.test(presentationTrimmed) : presentationTrimmed === '')
-  const blockSubmit = submitting || needsPlannerAllocation || customSplitMismatch || feeMissing || customInitialBlocking || videoMissing || presentationMissing
+  const presentationMissing = !!decision && (decision === 'Rapid' ? !/^https:\/\/\S+$/i.test(presentationTrimmed) : !isWebLink(presentationTrimmed))
+  // Required on an Undecided (2026-12-01) — the email quotes it. Mirrors decision.ts.
+  const savingsMissing = decision === 'Undecided' && !editMode && !(parseFloat(String(potentialTaxSavings ?? '').replace(/[$,\s]/g, '')) > 0)
+  const blockSubmit = submitting || needsPlannerAllocation || customSplitMismatch || feeMissing || customInitialBlocking || videoMissing || presentationMissing || savingsMissing
 
   return (
     <div style={{ marginLeft: '18px', padding: '16px', background: 'var(--vfo-tint)', borderRadius: '10px', border: '1px solid var(--vfo-tint-deep)', marginTop: '4px', marginBottom: '8px' }}>
       <div style={{ marginBottom: '16px' }}>
-        <label style={labelStyle}>Is the member signing and paying on behalf of the client?</label>
-        {isViewMode
+        <label style={labelStyle}>Is the member signing and paying on behalf of the client?{!isViewMode && !editMode && <Req />}</label>
+        {isViewMode || editMode
           ? <div style={{ ...inputStyle, opacity: 0.6 }}>{memberPayingOnBehalf}</div>
           : <select value={memberPayingOnBehalf} onChange={e => setMemberPayingOnBehalf(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
               <option value="No">No</option>
               <option value="Yes">Yes</option>
             </select>
         }
-        {memberPayingOnBehalf === 'Yes' && !isViewMode && (
+        {editMode && (
+          <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>
+            Can't be changed here: the email already went to this person.
+          </div>
+        )}
+        {memberPayingOnBehalf === 'Yes' && !isViewMode && !editMode && (
           <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginTop: '6px' }}>
             The member-paid agreement &amp; emails will be used: addressed to the member, and the member signs &amp; pays.
           </div>
         )}
       </div>
 
-      {decision !== 'Rapid' && (
+      {decision !== 'Rapid' && !editMode && (
       <div style={{ marginBottom: '16px' }}>
-        <label style={labelStyle}>Client decision</label>
+        <label style={labelStyle}>Client decision{!isViewMode && <Req />}</label>
         {isViewMode
           ? <div style={{ ...inputStyle, opacity: 0.6 }}>{decision}</div>
           : <select value={decision} onChange={e => setDecision(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
@@ -1495,7 +1557,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
       {yesFields && (
         <>
           <div style={{ marginBottom: '16px' }}>
-            <label style={labelStyle}>Tax risk mindset</label>
+            <label style={labelStyle}>Tax risk mindset{!isViewMode && <Req />}</label>
             {isViewMode
               ? <div style={readOnlyInput}>{taxRiskMindset || '—'}</div>
               : <select value={taxRiskMindset} onChange={e => setTaxRiskMindset(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
@@ -1536,6 +1598,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
             ) : (<>
               {grossMode && (
                 <MemberGrossField
+                  label={<>Client's price (gross){!isViewMode && <Req />}</>}
                   value={typedFee}
                   onChange={setTypedFee}
                   readOnly={isViewMode}
@@ -1545,7 +1608,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
                 />
               )}
               <TotalFeeField
-                label={grossMode ? MEMBER_PAYS_REQUEST_LABEL : 'Total tax planning fee'}
+                label={grossMode ? MEMBER_PAYS_REQUEST_LABEL : <>Total tax planning fee{!isViewMode && <Req />}</>}
                 value={totalFeeInput}
                 onChange={setTypedFee}
                 split={feeSplit}
@@ -1576,7 +1639,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
                       )}
                     {customInitialEnabled && (
                       <div style={{ marginTop: '10px' }}>
-                        <label style={labelStyle}>Custom initial retainer</label>
+                        <label style={labelStyle}>Custom initial retainer{!isViewMode && <Req />}</label>
                         <div style={{ position: 'relative' }}>
                           <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
                           <input
@@ -1607,7 +1670,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
               <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Direct pricing: 45% member / 45% tax planning group / 10% VFO Services (set automatically)</div>
             ) : (<>
             <div style={{ marginBottom: '10px' }}>
-              <label style={labelStyle}>Split type</label>
+              <label style={labelStyle}>Split type{!isViewMode && !isStrategic && !memberPaysSplit && <Req />}</label>
               {isViewMode || isStrategic || memberPaysSplit
                 ? <div style={readOnlyInput}>{memberPaysSplit && !isViewMode ? `${MEMBER_PAYS_SPLIT_TYPE} — set automatically (member paying)` : isStrategic && !isViewMode ? `Strategic Partner (${memberType}) — auto-calculated` : (splitType || '—')}</div>
                 : <select value={splitType} onChange={e => setSplitType(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
@@ -1704,11 +1767,12 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
           <div style={{ fontSize: '12px', color: '#0095ff', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>Meeting figures</div>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: '120px' }}>
-              <label style={labelStyle}>Potential net savings</label>
+              <label style={labelStyle}>Potential net savings{!isViewMode && !editMode && <Req />}</label>
               <div style={{ position: 'relative' }}>
                 <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
-                <input value={potentialTaxSavings} onChange={e => setPotentialTaxSavings(e.target.value)} placeholder="0.00" style={{ ...(isViewMode ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={isViewMode} />
+                <input value={potentialTaxSavings} onChange={e => setPotentialTaxSavings(e.target.value)} placeholder="0.00" style={{ ...(isViewMode || editMode ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={isViewMode || editMode} />
               </div>
+              {editMode && <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>Quoted in the email already sent, so it stays as it was.</div>}
             </div>
             {isLegacyUndecided && (
               <div style={{ flex: 1, minWidth: '120px' }}>
@@ -1720,7 +1784,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
               </div>
             )}
           </div>
-          {!isLegacyUndecided && (
+          {!isLegacyUndecided && !pricedUndecided && (
             <div style={{ marginTop: '12px' }}>
               {grossMode && (
                 <MemberGrossField
@@ -1758,14 +1822,14 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
           </div>
 
           <div style={{ marginBottom: '12px' }}>
-            <label style={labelStyle}>Presentation link <span style={{ color: '#d93025' }}>*</span></label>
+            <label style={labelStyle}>Presentation link{!isViewMode && <Req />}</label>
             <input value={presentationLink} onChange={e => setPresentationLink(e.target.value)} placeholder="Paste Google Drive link to presentation..." style={isViewMode ? readOnlyInput : inputStyle} readOnly={isViewMode} />
             {!isViewMode && <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>Export your presentation slides as a PDF, upload to Google Drive, then set sharing to "Anyone with the link can view" and paste the link here</div>}
           </div>
 
-          {decision === 'Rapid' && (
+          {decision === 'Rapid' && !editMode && (
             <div style={{ marginBottom: '12px' }}>
-              <label style={labelStyle}>Video link <span style={{ color: '#d93025' }}>*</span></label>
+              <label style={labelStyle}>Video link{!isViewMode && <Req />}</label>
               <input value={videoLink} onChange={e => setVideoLink(e.target.value)} placeholder="Paste the Loom link to the customized video..." style={isViewMode ? readOnlyInput : inputStyle} readOnly={isViewMode} />
               {!isViewMode && <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>The email shows the video's thumbnail with a "Watch the video" button (email cannot play video inline). Must start with https://</div>}
             </div>
@@ -1777,21 +1841,27 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
               {needsPlannerAllocation && (
                 <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginBottom: '8px' }}>You must allocate a tax planner before submitting.</div>
               )}
-              {feeBlank && (
-                <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginBottom: '8px' }}>{yesFields ? 'Enter the total tax planning fee before submitting.' : 'Enter the projected total tax planning fee before submitting.'}</div>
-              )}
               {customSplitMismatch && (
                 <div style={{ color: '#e74c3c', fontWeight: 500, fontSize: '13px', marginBottom: '8px' }}>Revenue split (${customSplitTotal.toFixed(2)}) must equal Total Fee (${totalFee.toFixed(2)})</div>
               )}
-              {presentationMissing && !feeBlank && (
-                <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginBottom: '8px' }}>{decision === 'Rapid' ? 'Paste the presentation link (https://…) before sending.' : 'Paste the presentation link before submitting.'}</div>
+              {presentationMissing && presentationTrimmed !== '' && (
+                <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginBottom: '8px' }}>The presentation link must be a full web link, starting https://</div>
               )}
-              {videoMissing && !feeBlank && !presentationMissing && (
-                <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginBottom: '8px' }}>Paste the video link (https://…) before sending.</div>
+              {videoMissing && String(videoLink || '').trim() !== '' && (
+                <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginBottom: '8px' }}>The video link must be a full web link, starting https://</div>
               )}
-              <button onClick={handleSubmit} disabled={blockSubmit} style={{ ...btnState(btnPrimary, blockSubmit), width: '100%', padding: '12px', fontSize: '15px' }}>
-                {submitting ? (decision === 'Rapid' ? 'Sending...' : 'Submitting...') : (decision === 'Rapid' ? 'Send Rapid Route email' : 'Submit Outcome')}
-              </button>
+              {editMode ? (
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button onClick={handleSubmit} disabled={blockSubmit} style={{ ...btnState(btnPrimary, blockSubmit), flex: 1, padding: '12px', fontSize: '15px' }}>
+                    {submitting ? 'Saving...' : 'Save pricing'}
+                  </button>
+                  {onCancel && <button onClick={onCancel} disabled={submitting} style={{ ...btnState(btnSecondary, submitting), padding: '12px 20px', fontSize: '15px' }}>Cancel</button>}
+                </div>
+              ) : (
+                <button onClick={handleSubmit} disabled={blockSubmit} style={{ ...btnState(btnPrimary, blockSubmit), width: '100%', padding: '12px', fontSize: '15px' }}>
+                  {submitting ? (decision === 'Rapid' ? 'Sending...' : 'Submitting...') : (decision === 'Rapid' ? 'Send Rapid Route email' : 'Submit Outcome')}
+                </button>
+              )}
             </>
           )}
         </>
@@ -1805,11 +1875,15 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
 // TaxDecisionForm but with no decision dropdown and a configurable submit
 // handler so the same component can fire either automation_TAX_pricing or
 // automation_TAX_extrameeting.
-function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCategory, memberType, programType, memberNumber, plan }) {
+function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCategory, memberType, programType, memberNumber, plan, defaultRiskMindset = '' }) {
   const isStrategic = memberCategory === 'strategic_member' && hasStrategicSplit(memberType)
   const isDironInsley = memberNumber === DISCOUNT_MEMBER_NUMBER
   const needsPlannerAllocation = !plan?.tax_planner_id
-  const [taxRiskMindset, setTaxRiskMindset] = useState('')
+  // Pre-selected from the "Client risk profile complete" step (2026-12-01), editable.
+  const [taxRiskMindset, setTaxRiskMindset] = useState(defaultRiskMindset || '')
+  useEffect(() => {
+    if (defaultRiskMindset) setTaxRiskMindset(prev => prev || defaultRiskMindset)
+  }, [defaultRiskMindset])
   const [typedFee, setTypedFee] = useState('')
   const [splitType, setSplitType] = useState('')
   const [memberShare, setMemberShare] = useState('')
@@ -1936,7 +2010,7 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
       <div style={{ fontSize: '11px', color: '#0095ff', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>Complete pricing &amp; send agreement</div>
 
       <div style={{ marginBottom: '10px' }}>
-        <label style={labelStyle}>Tax risk mindset</label>
+        <label style={labelStyle}>Tax risk mindset<Req /></label>
         <select value={taxRiskMindset} onChange={e => setTaxRiskMindset(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
           <option value="">-- Select --</option>
           {riskOptions.map(r => <option key={r} value={r}>{r}</option>)}
@@ -1947,6 +2021,7 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
         <div style={{ fontSize: '12px', color: '#0095ff', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>Fee details</div>
         {grossMode && (
           <MemberGrossField
+            label={<>Client's price (gross)<Req /></>}
             value={typedFee}
             onChange={setTypedFee}
             inputStyle={inputStyle}
@@ -1954,7 +2029,7 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
           />
         )}
         <TotalFeeField
-          label={grossMode ? MEMBER_PAYS_REQUEST_LABEL : 'Total tax planning fee'}
+          label={grossMode ? MEMBER_PAYS_REQUEST_LABEL : <>Total tax planning fee<Req /></>}
           value={totalFeeInput}
           onChange={setTypedFee}
           split={feeSplit}
@@ -1973,7 +2048,7 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
           <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Direct pricing: 45% member / 45% tax planning group / 10% VFO Services (set automatically)</div>
         ) : (<>
         <div style={{ marginBottom: '10px' }}>
-          <label style={labelStyle}>Split type</label>
+          <label style={labelStyle}>Split type{!isStrategic && !memberPaysSplit && <Req />}</label>
           {isStrategic || memberPaysSplit
             ? <div style={{ ...inputStyle, opacity: 0.6, pointerEvents: 'none' }}>{memberPaysSplit ? `${MEMBER_PAYS_SPLIT_TYPE} — set automatically (member paying)` : `Strategic Partner (${memberType}) — auto-calculated`}</div>
             : <select value={splitType} onChange={e => setSplitType(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
@@ -2061,9 +2136,6 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
 
       {needsPlannerAllocation && (
         <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginTop: '10px', textAlign: 'right' }}>You must allocate a tax planner before submitting.</div>
-      )}
-      {!feeSplit && String(totalFeeInput || '').trim() === '' && (
-        <div style={{ fontSize: '12px', color: '#e06717', fontWeight: 600, marginTop: '10px', textAlign: 'right' }}>Enter the total tax planning fee before submitting.</div>
       )}
       {customSplitMismatch && (
         <div style={{ color: '#e74c3c', fontWeight: 500, fontSize: '13px', marginTop: '10px', textAlign: 'right' }}>Revenue split (${customSplitTotal.toFixed(2)}) must equal Total Fee (${totalFee.toFixed(2)})</div>
@@ -2970,6 +3042,8 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
   const [declineDrafts, setDeclineDrafts] = useState({})
   const [livePlan, setLivePlan] = useState(plan)
   const [extraMeetingPricingOpen, setExtraMeetingPricingOpen] = useState(false)
+  // "Edit pricing" on a priced Undecided / Rapid decision awaiting the client (2026-12-01).
+  const [editingUndecidedPricing, setEditingUndecidedPricing] = useState(false)
   const [submittingExtraNo, setSubmittingExtraNo] = useState(false)
   const [depositPiDrafts, setDepositPiDrafts] = useState({})
   const [refundReasonDrafts, setRefundReasonDrafts] = useState({})
@@ -4358,6 +4432,16 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
         if (isDone) { try { formData = JSON.parse(p.notes || '{}') } catch(e) { formData = {} } }
         const formExpandKey = `taxform_${task.id}`
         const isFormShown = isDone ? expanded[formExpandKey] : true
+        // The client risk profile answer, pre-selected on the form (2026-12-01).
+        const riskProfileAnswer = riskProfileTask ? String(localProgress[riskProfileTask.id]?.status || '') : ''
+        // Edit pricing (2026-12-01): a priced Undecided / Rapid email is out and the
+        // client has not answered. Mirrors tax_undecided_pricing_edit's refusals;
+        // its owner is VFO Services on classic, the planner on Direct.
+        const canEditPricing = isDone && (decisionRaw === 'Undecided' || decisionRaw === 'Rapid')
+          && livePlan?.tax_decision_email_sent === 'Yes' && !livePlan?.tax_final_decision
+          && livePlan?.agreement_sent !== 'Yes' && (rapidPlan || livePlan?.undecided_quote != null)
+          && !readOnly && !memberLocked && !stepsLocked && !(plannerMode && !directPlan)
+        const editingPricing = canEditPricing && editingUndecidedPricing
         return (
           <div key={key} style={{ borderBottom: '1px solid var(--vfo-border-soft)', padding: '7px 0' }}>
             <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '10px', cursor: isDone ? 'pointer' : 'default', }} onClick={() => isDone && setExpanded(prev => ({ ...prev, [formExpandKey]: !prev[formExpandKey] }))}>
@@ -4368,8 +4452,22 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
               </StepRight>
               {isDone && <StepChevron open={isFormShown} />}
             </div>
-            {isFormShown && (
+            {(canEditPricing || livePlan?.undecided_edited_at) && isDone && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', margin: '6px 0 2px 18px' }}>
+                {livePlan?.undecided_edited_at && (
+                  <span style={{ fontSize: '11.5px', color: 'var(--vfo-muted)' }}>Pricing edited {formatDate(livePlan.undecided_edited_at)}. The agreement email will list what changed.</span>
+                )}
+                {canEditPricing && !editingPricing && (
+                  <>
+                    <button onClick={() => { setEditingUndecidedPricing(true); setExpanded(prev => ({ ...prev, [formExpandKey]: true })) }} style={btnStep}>Edit pricing</button>
+                    <span style={{ fontSize: '11.5px', color: 'var(--vfo-muted)' }}>Nothing is sent now. If the client clicks Yes, the agreement uses the new pricing and its email lists what changed.</span>
+                  </>
+                )}
+              </div>
+            )}
+            {(isFormShown || editingPricing) && (
               <TaxDecisionForm
+                key={editingPricing ? 'edit' : 'view'}
                 task={task}
                 plan={livePlan}
                 saveTask={saveTask}
@@ -4381,8 +4479,13 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                 memberNumber={client?.member_number}
                 act={act}
                 rapid={rapidPlan && !isDone}
+                editMode={editingPricing}
+                completedDate={p?.completed_date || null}
+                onCancel={() => setEditingUndecidedPricing(false)}
+                defaultRiskMindset={riskProfileAnswer.includes('Risk') ? riskProfileAnswer : ''}
                 onSubmitted={(status, data) => {
-                  setLocalProgress(prev => ({ ...prev, [key]: { ...prev[key], task_id: task.id, status, completed_date: new Date().toISOString().split('T')[0], notes: JSON.stringify(data) } }))
+                  setLocalProgress(prev => ({ ...prev, [key]: { ...prev[key], task_id: task.id, status, completed_date: editingPricing ? (p?.completed_date || null) : new Date().toISOString().split('T')[0], notes: JSON.stringify(data) } }))
+                  setEditingUndecidedPricing(false)
                   refreshLivePlan()
                 }}
               />
@@ -4436,6 +4539,30 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
         { label: 'Invoice and receipt created and emailed to client', done: livePlan?.retainer_invoice_email_sent === true, at: livePlan?.retainer_invoice_email_sent_at, chip: (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Invoice and receipt created and emailed to client" templates={[{ name: 'TAX_invoicereceipt_email|retainer', when: 'Retainer invoice + receipt' }]} context={emailCtx} /> },
       ]
       const signingEmailSent = livePlan?.agreement_sent === 'Yes'
+      // The client's Yes sends the agreement on its own on a Rapid plan and on an
+      // Undecided email sent priced (2026-12-01); if that send failed, this row
+      // sends it by hand (the action-required bell asks for exactly this).
+      const agreementRetryRow = () => {
+        const retryAgreement = async () => {
+          if (rapidAgreementBusy) return
+          setRapidAgreementBusy(true)
+          try {
+            await callApi(act('automation_TAX_sendagreement'), { tax_plan_id: plan.id })
+            await refreshLivePlan()
+          } catch (err) {
+            alert('Send failed: ' + (err?.message || 'unknown error'))
+          } finally { setRapidAgreementBusy(false) }
+        }
+        return (
+          <div style={{ padding: '8px 0', borderBottom: '1px solid var(--vfo-border-soft)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '12px', color: '#e06717' }}>The agreement did not go out automatically.</span>
+            <button disabled={rapidAgreementBusy} onClick={retryAgreement}
+              style={btnState(stepChoice, rapidAgreementBusy)}>
+              {rapidAgreementBusy ? 'Sending…' : 'Send engagement agreement'}
+            </button>
+          </div>
+        )
+      }
       // Reflect client's final decision when Undecided path resolved
       const finalDecResolved = livePlan?.tax_final_decision
       const effectiveDecision = decision === 'Undecided' && finalDecResolved ? finalDecResolved : decision
@@ -4548,16 +4675,6 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
               const finalDec = livePlan?.tax_final_decision
               const openQ = openDecisionQ
               const canAct = !memberLocked && !readOnly
-              const retryAgreement = async () => {
-                if (rapidAgreementBusy) return
-                setRapidAgreementBusy(true)
-                try {
-                  await callApi(act('automation_TAX_sendagreement'), { tax_plan_id: plan.id })
-                  await refreshLivePlan()
-                } catch (err) {
-                  alert('Send failed: ' + (err?.message || 'unknown error'))
-                } finally { setRapidAgreementBusy(false) }
-              }
               return (
                 <>
                   {autoStep('Rapid Route email sent (video + agreement PDF)', livePlan?.tax_decision_email_sent === 'Yes', null, livePlan?.tax_decision_email_sent_at)}
@@ -4573,15 +4690,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                   {finalDec === 'Yes' && (
                     <>
                       {autoStep('Client confirmed — Yes (agreement sent automatically)', true, null, livePlan?.tax_final_decision_at)}
-                      {!signingEmailSent && canAct && (
-                        <div style={{ padding: '8px 0', borderBottom: '1px solid var(--vfo-border-soft)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '12px', color: '#e06717' }}>The agreement did not go out automatically.</span>
-                          <button disabled={rapidAgreementBusy} onClick={retryAgreement}
-                            style={btnState(stepChoice, rapidAgreementBusy)}>
-                            {rapidAgreementBusy ? 'Sending…' : 'Send engagement agreement'}
-                          </button>
-                        </div>
-                      )}
+                      {!signingEmailSent && canAct && agreementRetryRow()}
                       {autoStep('Signing link and next steps email sent', signingEmailSent, null, livePlan?.agreement_sent_at)}
                       {sharedSteps.map((s, i) => <div key={i}>{autoStep(s.label, s.done, s.chip, s.at, s.pending)}{s.stall && stallRows(s.stall)}{s.resend}</div>)}
                     </>
@@ -4605,6 +4714,10 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
               const finalDec = livePlan?.tax_final_decision
               const hasPricing = !!livePlan?.retainer_amount
               const viaExtra = !!livePlan?.tax_via_extra_meeting
+              // Priced with the email (2026-12-01): the client's Yes sent the
+              // agreement on its own, as on the Rapid Route. An email sent before
+              // then has no quote and keeps the pricing form.
+              const pricedAtSend = livePlan?.undecided_quote != null
               return (
                 <>
                   {autoStep('Decision email sent with agreement PDF', livePlan?.tax_decision_email_sent === 'Yes', null, livePlan?.tax_decision_email_sent_at)}
@@ -4614,8 +4727,9 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
 
                   {finalDec === 'Yes' && !viaExtra && (
                     <>
-                      {autoStep('Client confirmed — Yes', true, null, livePlan?.tax_final_decision_at)}
-                      {!hasPricing && !memberLocked && (
+                      {autoStep(pricedAtSend ? 'Client confirmed — Yes (agreement sent automatically)' : 'Client confirmed — Yes', true, null, livePlan?.tax_final_decision_at)}
+                      {pricedAtSend && !signingEmailSent && !memberLocked && !readOnly && agreementRetryRow()}
+                      {!pricedAtSend && !hasPricing && !memberLocked && (
                         <TaxPricingForm
                           submitLabel="Submit Pricing & Send Agreement"
                           plan={livePlan}
@@ -4623,13 +4737,14 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                           memberType={client?.member_type}
                           programType={plan.program_id === 4 ? 'tax' : 'holistic'}
                           memberNumber={client?.member_number}
+                          defaultRiskMindset={riskProfileTask && String(localProgress[riskProfileTask.id]?.status || '').includes('Risk') ? localProgress[riskProfileTask.id].status : ''}
                           onSubmit={async (data) => {
                             await callApi(act('automation_TAX_pricing'), { tax_plan_id: plan.id, form_data: data })
                             refreshLivePlan()
                           }}
                         />
                       )}
-                      {hasPricing && pricingStep(true)}
+                      {!pricedAtSend && hasPricing && pricingStep(true)}
                       {autoStep('Signing link and next steps email sent', signingEmailSent, null, livePlan?.agreement_sent_at)}
                       {sharedSteps.map((s, i) => <div key={i}>{autoStep(s.label, s.done, s.chip, s.at, s.pending)}{s.stall && stallRows(s.stall)}{s.resend}</div>)}
                     </>
@@ -4671,6 +4786,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                           memberType={client?.member_type}
                           programType={plan.program_id === 4 ? 'tax' : 'holistic'}
                           memberNumber={client?.member_number}
+                          defaultRiskMindset={riskProfileTask && String(localProgress[riskProfileTask.id]?.status || '').includes('Risk') ? localProgress[riskProfileTask.id].status : ''}
                           onCancel={() => setExtraMeetingPricingOpen(false)}
                           onSubmit={async (data) => {
                             await callApi(act('automation_TAX_extrameeting'), { tax_plan_id: plan.id, outcome: 'Yes', form_data: data })
