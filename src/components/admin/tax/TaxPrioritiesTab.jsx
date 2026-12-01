@@ -99,6 +99,10 @@ const THREE_PAYMENT_THRESHOLD = 30000
 const THREE_PAYMENT_MIN = 31000
 const INITIAL_RETAINER_FLAT = 15000
 const FEE_TOTAL_RANGE_MESSAGE = `Total fee must be greater than $0 and no more than $${MAX_TOTAL_FEE.toLocaleString('en-US')}`
+// Member paying on the client's behalf: the box takes what VFO bills the member,
+// which is less than the client's price when the member keeps a share (Jake 2026-11-30).
+const MEMBER_PAYS_FEE_LABEL = 'Amount to request from the member'
+const MEMBER_PAYS_FEE_HINT = "What the member pays VFO, not the client's price. If the member is keeping a share, enter what's left after it."
 
 // clients.id allowed to quote a CUSTOM initial retainer in place of the flat
 // $15,000 at the Tax 3 decision — Chris Colby (59481-002). Mirrors the edge
@@ -1078,7 +1082,7 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
           {current && <FeeBreakdown split={readOnly ? { ...current, refundOwed: 0 } : current} paidFlags={paidFlags} />}
           {mode === 'amend' && (
             <div style={{ marginTop: '10px' }}>
-              <label style={{ display: 'block', fontSize: '11px', color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>New total fee</label>
+              <label style={{ display: 'block', fontSize: '11px', color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>{plan?.member_paying_on_behalf === true ? `New ${MEMBER_PAYS_FEE_LABEL.toLowerCase()}` : 'New total fee'}</label>
               <div style={{ position: 'relative', display: 'inline-block' }}>
                 <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
                 <input
@@ -1459,7 +1463,8 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
               </>
             ) : (
               <TotalFeeField
-                label="Total tax planning fee"
+                label={memberPaysSplit ? MEMBER_PAYS_FEE_LABEL : 'Total tax planning fee'}
+                hint={memberPaysSplit ? MEMBER_PAYS_FEE_HINT : undefined}
                 value={totalFeeInput}
                 onChange={setTotalFeeInput}
                 split={feeSplit}
@@ -1636,8 +1641,10 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
           {!isLegacyUndecided && (
             <div style={{ marginTop: '12px' }}>
               <TotalFeeField
-                label="Projected total tax planning fee"
-                hint="The client is quoted the initial retainer only — the rest of the schedule follows once they commit."
+                label={memberPaysSplit ? `Projected ${MEMBER_PAYS_FEE_LABEL.toLowerCase()}` : 'Projected total tax planning fee'}
+                hint={memberPaysSplit
+                  ? `${MEMBER_PAYS_FEE_HINT} The member is quoted the initial retainer only.`
+                  : 'The client is quoted the initial retainer only — the rest of the schedule follows once they commit.'}
                 value={projectedTotalInput}
                 onChange={setProjectedTotalInput}
                 split={projectedSplit}
@@ -1841,7 +1848,8 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
       <div style={sectionStyle}>
         <div style={{ fontSize: '12px', color: '#0095ff', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>Fee details</div>
         <TotalFeeField
-          label="Total tax planning fee"
+          label={memberPaysSplit ? MEMBER_PAYS_FEE_LABEL : 'Total tax planning fee'}
+          hint={memberPaysSplit ? MEMBER_PAYS_FEE_HINT : undefined}
           value={totalFeeInput}
           onChange={setTotalFeeInput}
           split={feeSplit}
