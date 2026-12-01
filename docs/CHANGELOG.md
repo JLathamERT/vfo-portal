@@ -9,6 +9,16 @@
 
 ---
 
+## 2026-11-30 (d) — Member-paying tax plans: the fee box says it wants the amount to request from the member — by Jake
+
+**Why.** On a member-paying plan the team enters what VFO bills the member. When the member keeps a share, that is less than the client's price. The box was labelled *Total tax planning fee* with no hint, so a live plan was priced at the client's full price, and its agreement had to be revoked and the decision step reset by hand (details in the private Issue tracker, not here).
+
+**Website.** `TaxPrioritiesTab.jsx`: on a member-paying plan, the fee box on the decision form (Yes and Rapid), on `TaxPricingForm` and in the Undecided projected box reads *Amount to request from the member*, with the hint *"What the member pays VFO, not the client's price. If the member is keeping a share, enter what's left after it."* The Tax 4/5 *Amend fee* box reads *New amount to request from the member*. Client-paying plans are unchanged. No backend change.
+
+**Tested on the test site** (dev server, Jake): the decision form on test client 10001-003, member paying No then Yes. The `TaxPricingForm`, Undecided and Amend paths were read in code, not clicked.
+
+---
+
 ## 2026-11-30 (c) — Corporate members sign in again: their lead's portal, view only; member Settings and vault messages fixed — by Jake
 
 **Why.** Since the 2026-11-19 tier rule (v1122, decisions 111-115) no corporate member could sign in: 31 active Corporate Members, 11 with logins, all refused. A live corporate member asked why they were blocked, and Jake decided (decision 117) that a corporate member gets their own login that MIRRORS their lead member, view only, with their own profile and Growth Credits.
