@@ -10,6 +10,28 @@
 // is paid on the onboarding before Create.
 
 export const PRELIM_SEND_DEPOSIT = 'Completed - Send Deposit'
+// Stage 1's preliminary meeting is a question with sub-steps (Jake 2026-12-01,
+// mirrors utils/onboarding-order.ts): "Would the <advisor|accountant> like a
+// preliminary meeting?" answers "Meeting requested" or "Request no meeting"
+// (skip); on a request the meeting's outcome then REPLACES "Meeting requested" in
+// the same column. null = unanswered, "Request no meeting" = skip, anything else =
+// a meeting was wanted. The PFT / Tailored decision email's meeting buttons write
+// the two answers too.
+export const PRELIM_MEETING_REQUESTED = 'Meeting requested'
+export const PRELIM_REQUEST_NO_MEETING = 'Request no meeting'
+export function meetingWanted(prelim) {
+  if (!prelim) return null
+  return prelim === PRELIM_REQUEST_NO_MEETING ? 'no' : 'yes'
+}
+/** The recorded outcome of a wanted meeting, or null while it is still to hold. */
+export function prelimOutcome(prelim) {
+  return meetingWanted(prelim) === 'yes' && prelim !== PRELIM_MEETING_REQUESTED ? prelim : null
+}
+// The outcome sub-step, under the "Preliminary Meeting" heading (Jake 2026-12-01).
+export const PRELIM_OUTCOME_LABEL = 'Preliminary Onboarding Meeting'
+export function meetingQuestionLabel(pipeline) {
+  return `Would the ${pipeline} like a preliminary meeting?`
+}
 
 // MIRRORED from edge utils/tier1-onboarding.ts + utils/tier1-onboarding-payment.ts.
 // The tier1_flow_at stamp written at creation, not the type alone, puts a row on
@@ -62,14 +84,19 @@ export function stage1Steps(ob, pipeline) {
   const steps = [
     { key: 'team', label: 'Team Member Responsible', done: !!ob.onboarding_team_member },
   ]
-  // Advisor Onboarding only: Accountant Onboarding dropped Meeting Reminder
-  // Setup (Jake 2026-11-13; never used on live, every row skipped it). A
-  // recorded meeting outcome proves it was passed (the PFT fast path writes
-  // "Request no meeting" without one).
-  if (pipeline === 'advisor') {
-    steps.push({ key: 'reminder', label: 'Meeting Reminder Setup', done: !!(ob.meeting_reminder_scheduled_at || ob.meeting_reminder_skipped_at || prelim) })
+  // The meeting question, then - unless the answer is skip - its sub-steps:
+  // Meeting Reminder Setup (Advisor Onboarding only: Accountant Onboarding dropped
+  // it 2026-11-13, never used on live) and the outcome. A recorded outcome proves
+  // the reminder step was passed.
+  const wanted = meetingWanted(prelim)
+  const outcome = prelimOutcome(prelim)
+  steps.push({ key: 'meeting_q', label: meetingQuestionLabel(pipeline), done: !!wanted })
+  if (wanted !== 'no') {
+    if (pipeline === 'advisor') {
+      steps.push({ key: 'reminder', label: 'Meeting Reminder Setup', done: !!(ob.meeting_reminder_scheduled_at || ob.meeting_reminder_skipped_at || outcome) })
+    }
+    steps.push({ key: 'prelim', label: PRELIM_OUTCOME_LABEL, done: !!outcome && outcome !== 'No Show', noShow: outcome === 'No Show' })
   }
-  steps.push({ key: 'prelim', label: 'Preliminary Meeting', done: !!prelim && prelim !== 'No Show', noShow: prelim === 'No Show' })
   const tier1 = isTier1Onboarding(ob, pipeline)
   if (pipeline === 'accountant') {
     steps.push({ key: 'partnership', label: 'Direct or Advisor Partnership', done: !!ob.accountant_partnership })

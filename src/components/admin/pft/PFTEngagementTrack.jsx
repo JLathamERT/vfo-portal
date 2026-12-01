@@ -9,7 +9,7 @@ import StepDate from '../../shared/StepDate'
 import StepEmailsChip from '../../shared/StepEmailsChip'
 import { readable } from '../../shared/readableColor'
 import { useIsPhone } from '../../../lib/useMediaQuery'
-import OnboardingPhaseChip from './OnboardingPhaseChip'
+import PostMeetingDecision, { AWAITING, DECISION_STEP_NAME } from './PostMeetingDecision'
 import { formatDate } from '../../../lib/dates'
 
 // Read-only per-step email previews (see StepEmailsChip). Meeting 1 uses the
@@ -28,18 +28,6 @@ const PFT_MEETING23_EMAILS = [
 const PFT_DISCOVERY_EMAILS = [
   { name: 'PFT_discovery_reminder', when: 'Automatic reminder if the discovery form is not submitted (2 business days)' },
 ]
-const PFT_DECISION_EMAILS = [
-  { name: 'PFT_decision_vfo_ft', when: 'If VFO Fast Track' },
-  { name: 'PFT_decision_vfo_ft_reminder', when: 'Automatic reminder on the Fast Track follow-up (2 business days)' },
-  { name: 'PFT_decision_vfo_associate', when: 'If VFO Associate' },
-  { name: 'PFT_decision_vfo_associate_reminder', when: 'Automatic reminder on the VFO Associate follow-up (2 business days)' },
-  { name: 'PFT_decision_no', when: 'If No' },
-  { name: 'PFT_decision_undecided', when: 'If Undecided — the path buttons you pick (VFO FT / No, or VFO FT / VFO Associate / No); re-sent automatically as the reminder' },
-]
-// Which paths the Undecided email offers — mirrors UNDECIDED_OPTIONS in
-// actions/pft/_shared.ts and pft_engagement.decision_options (NULL = legacy = 3).
-const UNDECIDED_OPTION_LABELS = { ft_no: 'VFO FT / No', ft_associate_no: 'VFO FT / VFO Associate / No' }
-
 // Backend-exact meeting-dependent substitution strings (see
 // supabase/functions/vfo-admin-api/actions/pft/meeting-email.ts): PRIOR maps to
 // [PRIOR_MEETING], the "our Nth Partnership Fast Track meeting" phrase to
@@ -138,6 +126,15 @@ const DISCOVERY_FIELDS = [
 // set to "Member" (unset or "VFOS"), the phase's other steps are inert and only
 // this one counts toward the phase.
 const isTrackingOwnerTask = (t) => (t?.name || '').startsWith('Who is completing the tracking')
+// The decision step's stored name (shown as "Post Meeting Decision Email" since 2026-12-01).
+const PFT_DECISION_TASK = 'Accountant decision confirmation email'
+// The two empty "New Member Setup" phases (VFO-Associate / VFO-FT Accountant) only
+// carried the onboarding handoff rows, which sit under the decision step since
+// 2026-12-01 (as on Tailored Route). They stay in the database, hidden here.
+const isRetiredPhase = (phase) => phase.name.includes('VFO-Associate') || phase.name.includes('VFO-FT Accountant')
+// A step is done once it has a status, except the decision email waiting on the
+// accountant (Tailored Route's rule) or an old Undecided one.
+const stepDone = (status) => !!status && status !== AWAITING && status !== 'Undecided - awaiting client'
 
 function meetingNumber(name) {
   if (name === 'Meeting 1 confirmation email') return 1
@@ -335,49 +332,6 @@ function GateStep({ task, p, readOnly, onChoose }) {
   )
 }
 
-// Final 3-button decision step (VFO FT / VFO Associate / No).
-function DecisionStep({ task, p, readOnly, client, onChoose, onDate }) {
-  const [pending, setPending] = useState(null)
-  // Undecided opens a second question first: which paths the accountant may
-  // pick from. The variant rides to the backend and is stored on the engagement.
-  const [undecidedOpen, setUndecidedOpen] = useState(false)
-  const isDone = !!p.status
-  const statusColor = pftStatusColors[p.status] || 'var(--vfo-muted)'
-  async function fire(choice, options) {
-    if (pending) return
-    setPending(choice)
-    try { await onChoose(choice, options); setUndecidedOpen(false) } catch (err) { console.error(err) } finally { setPending(null) }
-  }
-  return (
-    <StepRow
-      done={isDone}
-      dotColor={statusColor}
-      name={task.name}
-      emails={!readOnly && <StepEmailsChip pipeline={PFT_PIPELINE} title={task.name} templates={PFT_DECISION_EMAILS} context={pftNameCtx(client)} />}
-      date={<StepDate value={isDone ? p.completed_date : ''} />}
-    >
-      {isDone
-        ? <StatusPill status={p.status} color={statusColor} />
-        : readOnly
-          ? null
-          : undecidedOpen
-          ? <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <span style={{ fontSize: '11px', color: 'var(--vfo-muted)', fontWeight: 600 }}>Which options should the accountant see?</span>
-              <button onClick={() => fire('undecided', 'ft_no')} disabled={!!pending} style={{ ...amberBtn, opacity: pending ? 0.6 : 1 }}>{pending === 'undecided' ? 'Sending…' : 'VFO FT or No'}</button>
-              <button onClick={() => fire('undecided', 'ft_associate_no')} disabled={!!pending} style={{ ...amberBtn, opacity: pending ? 0.6 : 1 }}>{pending === 'undecided' ? 'Sending…' : 'VFO FT, VFO Associate or No'}</button>
-              <button onClick={() => { if (!pending) setUndecidedOpen(false) }} disabled={!!pending} style={cancelBtn}>Cancel</button>
-            </div>
-          : <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              <button onClick={() => fire('vfo_ft')} disabled={!!pending} style={greenBtn}>{pending === 'vfo_ft' ? 'Sending…' : 'Email confirming VFO FT'}</button>
-              <button onClick={() => fire('vfo_associate')} disabled={!!pending} style={greenBtn}>{pending === 'vfo_associate' ? 'Sending…' : 'Email confirming VFO Associate'}</button>
-              <button onClick={() => setUndecidedOpen(true)} disabled={!!pending} style={amberBtn}>Undecided email</button>
-              <button onClick={() => fire('no')} disabled={!!pending} style={redBtn}>{pending === 'no' ? 'Sending…' : 'Email confirming No'}</button>
-            </div>
-      }
-    </StepRow>
-  )
-}
-
 // One derived-history row inside the AI PC Admin cascade.
 function autoStep(label, done, at = null) {
   return <SubStepRow done={done} name={label} date={<StepDate value={done ? at : ''} readOnly />} />
@@ -407,70 +361,6 @@ function StallAckRow({ pipeline, id, stall, ackAt, onAck }) {
   )
 }
 
-// AI PC Admin — auto-derived history of the Accountant decision flow: the
-// Undecided email (if the admin deferred to the client), what the client picked
-// in that email, the follow-up confirmation email, and what they clicked in its
-// "need another meeting?" choice. Mirrors the Tax 5 AI PC Admin cascade.
-function DecisionHistory({ eng, decStatus, onboarding, readOnly, onAck }) {
-  // Phone: the box sits flush under the step instead of indented (no double padding).
-  const isPhone = useIsPhone()
-  const decEmailSent = !!eng?.decision_email_sent_at
-  const decResp = eng?.decision_response || null              // vfo_ft | vfo_associate | no (Undecided email click)
-  const ftEmailSent = !!eng?.ft_email_sent_at
-  const ftResp = eng?.ft_response || null                     // confirm | another_meeting (follow-up email click)
-
-  // Nothing has happened on this step yet — no history to show.
-  if (!decEmailSent && !decStatus) return null
-
-  // Effective path: the client's Undecided choice, else the admin's direct pick.
-  const fromStatus = decStatus === 'VFO FT confirmed' ? 'vfo_ft' : decStatus === 'VFO Associate confirmed' ? 'vfo_associate' : decStatus === 'No confirmed' ? 'no' : null
-  const choice = decResp || fromStatus
-
-  const pathLabel = { vfo_ft: 'VFO Fast Track', vfo_associate: 'VFO Associate', no: 'No thank you' }
-  const ftLabel = { confirm: 'Confirm onboarding — no further meeting', another_meeting: "I'd like another meeting" }
-  // An accountant moved over from the old system was handed to onboarding with
-  // no follow-up email, so that email row (and its wait) does not apply.
-  const ftEmailSkipped = !!onboarding && !ftEmailSent
-  const complete = choice === 'no' || !!ftResp || ftEmailSkipped
-
-  // 48h client reminder / 96h PF notification for one stalled leg. Both only
-  // exist once the cron has stamped them.
-  const reminderStep = (at) => at ? autoStep('2-business-day reminder email sent to client', true, at) : null
-  const pfNotifiedStep = (stall, at, ackAt) => at ? (
-    <>
-      {autoStep('4-business-day mark passed — assigned PF notified to follow up', true, at)}
-      {!readOnly && <StallAckRow pipeline="pft" id={eng?.id} stall={stall} ackAt={ackAt} onAck={v => onAck(stall, v)} />}
-    </>
-  ) : null
-
-  return (
-    <AutoSteps done={complete}>
-        {decEmailSent && (
-          <>
-            {autoStep(`Undecided — decision email sent to client (${UNDECIDED_OPTION_LABELS[eng?.decision_options] || UNDECIDED_OPTION_LABELS.ft_associate_no})`, true, eng?.decision_email_sent_at)}
-            {reminderStep(eng?.decision_reminder_sent_at)}
-            {pfNotifiedStep('decision', eng?.decision_pf_notified_at, eng?.decision_pf_ack_at)}
-            {decResp
-              ? autoStep(`Client chose "${pathLabel[decResp]}" in the decision email`, true, eng?.decision_response_at)
-              : autoStep('Waiting for client to choose a path', false)}
-          </>
-        )}
-        {choice === 'no' && autoStep('Decline email sent to client', true)}
-        {(choice === 'vfo_ft' || choice === 'vfo_associate') && (
-          <>
-            {autoStep(`Accountant Onboarding record created (${pathLabel[choice]})`, !!onboarding, onboarding?.created_at)}
-            {!ftEmailSkipped && autoStep("Confirmation email sent with the “need another meeting?” choice", ftEmailSent, eng?.ft_email_sent_at)}
-            {reminderStep(eng?.ft_reminder_sent_at)}
-            {pfNotifiedStep('ft', eng?.ft_pf_notified_at, eng?.ft_pf_ack_at)}
-            {ftResp
-              ? autoStep(`Client chose "${ftLabel[ftResp]}" in the follow-up email`, true, eng?.ft_response_at)
-              : (ftEmailSent && autoStep('Waiting for client to respond to the follow-up email', false))}
-          </>
-        )}
-    </AutoSteps>
-  )
-}
-
 // Generic dropdown step (Relationship type, Call arranged, Call outcome, presentations, etc.)
 function GenericTask({ task, p, readOnly, saving, onSelect, onDate }) {
   const isDone = !!p.status
@@ -485,26 +375,6 @@ function GenericTask({ task, p, readOnly, saving, onSelect, onDate }) {
           </select>
       }
     </StepRow>
-  )
-}
-
-// Phase 6 dynamic progress indicators (no DB tasks — driven by decision + handoff).
-// Both VFO FT and VFO Associate behave identically: the decision click creates
-// the Accountant Onboarding handoff immediately.
-function Phase6Indicators({ onboarding, onOpen, readOnly }) {
-  const handed = !!onboarding
-  return (
-    <>
-      <StepRow done={handed} name="Sent to Accountant Onboarding" date={<StepDate value={handed ? onboarding?.created_at : ''} readOnly />} />
-      <StepRow done={!!onboarding?.member_created_at} name="Accountant onboarding progress" style={{ borderBottom: 'none' }} date={<StepDate value={onboarding?.member_created_at || ''} readOnly />}>
-        {handed && (
-          <>
-            <OnboardingPhaseChip onboarding={onboarding} />
-            {!readOnly && <button onClick={() => onOpen(onboarding.id)} style={stepChoice}>View onboarding →</button>}
-          </>
-        )}
-      </StepRow>
-    </>
   )
 }
 
@@ -593,26 +463,17 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
     setProgress(prog)
     setEngagement(engData || null)
 
-    const allTasks = loadedPhases.flatMap(ph => ph.program_client_tasks || [])
-    const decStatus = allTasks.filter(t => t.name === 'Accountant decision confirmation email').map(t => prog[t.id]?.status).find(s => s) || null
     const gateStatus = computeGateStatus(loadedPhases, prog)
+    const loadedEng = engData?.engagement || null
 
     const expandState = {}
     loadedPhases.forEach(phase => {
-      const isAssoc = phase.name.includes('VFO-Associate')
-      const isFT = phase.name.includes('VFO-FT Accountant')
-      if (isAssoc || isFT) {
-        // Open the confirmed branch, but collapse it once its visible tasks
-        // are all done.
-        const branchConfirmed = (isAssoc && decStatus === 'VFO Associate confirmed') || (isFT && decStatus === 'VFO FT confirmed')
-        const tasks = visiblePhaseTasks(phase, gateStatus, prog)
-        const allDone = tasks.length === 0 || tasks.every(t => prog[t.id]?.status)
-        expandState[phase.id] = branchConfirmed && !allDone
-        return
-      }
+      if (isRetiredPhase(phase)) return
       const tasks = visiblePhaseTasks(phase, gateStatus, prog)
-      const allDone = tasks.length === 0 || tasks.every(t => prog[t.id]?.status)
-      expandState[phase.id] = !allDone
+      const allDone = tasks.length === 0 || tasks.every(t => stepDone(prog[t.id]?.status))
+      // The decision phase stays open while the accountant's answer (or a question) is outstanding.
+      const waiting = tasks.some(t => t.name === PFT_DECISION_TASK) && loadedEng?.decision_email_sent_at && !loadedEng.decision_response
+      expandState[phase.id] = !allDone || !!waiting
     })
     setExpanded(expandState)
   }
@@ -643,27 +504,19 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
     setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status, completed_date: today, notes } }))
   }
 
-  async function handleDecision(task, choice, options) {
-    const today = new Date().toISOString().split('T')[0]
-    // Undecided: defer the choice to the client — email them the path buttons
-    // (`options` = ft_no | ft_associate_no) and wait for their click. No phase reveal yet.
-    if (choice === 'undecided') {
-      await callApi('automation_PFT_undecided', { client_id: clientId, task_id: task.id, options })
-      setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status: 'Undecided - awaiting client', completed_date: today } }))
-      try { const engData = await callApi('pft_load_engagement', { client_id: clientId }); setEngagement(engData || null) } catch (err) { console.error(err) }
-      return
-    }
-    await callApi('automation_PFT_decisionemail', { client_id: clientId, task_id: task.id, choice })
-    const status = choice === 'vfo_ft' ? 'VFO FT confirmed' : choice === 'vfo_associate' ? 'VFO Associate confirmed' : 'No confirmed'
-    setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status, completed_date: today } }))
+  // The reply box under an open "I have questions" question (the Tailored Route
+  // loop, both tracks since 2026-12-01).
+  async function handleReply(reply) {
+    await callApi('automation_TRA_questionreply', { client_id: clientId, reply })
     try { const engData = await callApi('pft_load_engagement', { client_id: clientId }); setEngagement(engData || null) } catch (err) { console.error(err) }
-    setExpanded(prev => {
-      const next = { ...prev }
-      phases.forEach(ph => {
-        if ((choice === 'vfo_associate' && ph.name.includes('VFO-Associate')) || (choice === 'vfo_ft' && ph.name.includes('VFO-FT Accountant'))) next[ph.id] = true
-      })
-      return next
-    })
+  }
+
+  // The Post Meeting Decision Email (Tailored Route's step, PFT's since 2026-12-01).
+  async function handleDecisionSend(task, options, message) {
+    await callApi('automation_TRA_decisionemail', { client_id: clientId, task_id: task.id, options, message })
+    const today = new Date().toISOString().split('T')[0]
+    setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status: AWAITING, completed_date: today } }))
+    try { const engData = await callApi('pft_load_engagement', { client_id: clientId }); setEngagement(engData || null) } catch (err) { console.error(err) }
   }
 
   function applyStallAck(stall, ackAt) {
@@ -693,7 +546,7 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
   function getPhaseState(phase) {
     const tasks = visiblePhaseTasks(phase, computeGateStatus(phases, progress), progress)
     if (tasks.length === 0) return 'done'
-    if (tasks.every(t => progress[t.id]?.status)) return 'done'
+    if (tasks.every(t => stepDone(progress[t.id]?.status))) return 'done'
     if (tasks.some(t => progress[t.id]?.status)) return 'active'
     return 'pending'
   }
@@ -709,42 +562,31 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
   const allTasksFlat = phases.flatMap(p => p.program_client_tasks || [])
   const gateTask = allTasksFlat.find(t => t.name === 'Does the Accountant need a third meeting?')
   const gateStatus = gateTask ? progress[gateTask.id]?.status : null
-  const rawDecisionStatus = allTasksFlat.filter(t => t.name === 'Accountant decision confirmation email').map(t => progress[t.id]?.status).find(s => s) || null
-  // "Undecided - awaiting client" is a deferred decision (the client hasn't
-  // clicked yet), so treat it like "no decision made" for phase-6 gating — keep
-  // both VFO-FT / VFO-Associate sections visible-but-pending until the client picks.
-  const decisionStatus = rawDecisionStatus === 'Undecided - awaiting client' ? null : rawDecisionStatus
   const onboarding = engagement?.onboarding || null
   const eng = engagement?.engagement || null
 
   // Display-only hero steps: mirrors the phase visibility rules used in the
-  // render below (Meeting 3 hidden until the gate says Yes; Phase 6 variants
-  // hidden once a decision picks the other path). Also used to number the
-  // visible phase cards.
+  // render below (Meeting 3 hidden until the gate says Yes; the two New Member
+  // Setup phases retired 2026-12-01 - the onboarding handoff now sits under the
+  // decision step, as on Tailored Route). Also used to number the visible cards.
   const heroSteps = []
   phases.forEach(phase => {
-    const isAssociatePhase = phase.name.includes('VFO-Associate')
-    const isFTPhase = phase.name.includes('VFO-FT Accountant')
-    const isPhase6 = isAssociatePhase || isFTPhase
+    if (isRetiredPhase(phase)) return
     if (phase.name === 'Accountant Meeting 3' && gateStatus !== 'Yes') return
-    const matched6 = (isAssociatePhase && decisionStatus === 'VFO Associate confirmed') || (isFTPhase && decisionStatus === 'VFO FT confirmed')
-    if (isPhase6 && decisionStatus && !matched6) return
-    let state = getPhaseState(phase)
-    if (isPhase6) state = !matched6 ? 'pending' : onboarding?.member_created_at ? 'done' : 'active'
-    heroSteps.push({ id: phase.id, label: phase.name.replace(/^Accountant /, ''), state })
+    heroSteps.push({ id: phase.id, label: phase.name.replace(/^Accountant /, ''), state: getPhaseState(phase) })
   })
 
-  // Task-level hero counts, mirroring the same visibility rules: Phase 6 is
-  // indicator-only (no countable tasks), Meeting 3 only exists once the gate
-  // says Yes, and Meeting 2's decision-email copy only shows on the No path.
+  // Task-level hero counts, mirroring the same visibility rules: Meeting 3 only
+  // exists once the gate says Yes, and Meeting 2's decision-email copy only shows
+  // on the No path. The decision step counts once the accountant has answered.
   let heroTotalTasks = 0
   let heroDoneTasks = 0
   phases.forEach(phase => {
-    if (phase.name.includes('VFO-Associate') || phase.name.includes('VFO-FT Accountant')) return
+    if (isRetiredPhase(phase)) return
     if (phase.name === 'Accountant Meeting 3' && gateStatus !== 'Yes') return
     const counted = visiblePhaseTasks(phase, gateStatus, progress)
     heroTotalTasks += counted.length
-    heroDoneTasks += counted.filter(t => progress[t.id]?.status).length
+    heroDoneTasks += counted.filter(t => stepDone(progress[t.id]?.status)).length
   })
 
   function renderTask(task, phase) {
@@ -817,13 +659,13 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
 
     // Decision step — the Meeting-2-phase copy only shows on the No path; the
     // Meeting-3-phase copy lives in a phase that only renders when gate = Yes.
-    if (task.name === 'Accountant decision confirmation email') {
+    // Since 2026-12-01 it is Tailored Route's Post Meeting Decision Email (the
+    // stored task name stays: code finds the step by it, #540).
+    if (task.name === PFT_DECISION_TASK) {
       if (phase.name === 'Accountant Meeting 2' && gateStatus !== 'No') return null
       return (
-        <div key={task.id}>
-          <DecisionStep task={task} p={p} readOnly={readOnly} client={client} onChoose={(choice, options) => handleDecision(task, choice, options)} onDate={(d) => saveTask(task.id, p.status, d)} />
-          <DecisionHistory eng={eng} decStatus={p.status} onboarding={onboarding} readOnly={readOnly} onAck={applyStallAck} />
-        </div>
+        <PostMeetingDecision key={task.id} task={task} displayName={DECISION_STEP_NAME} p={p} readOnly={readOnly} client={client} eng={eng} onboarding={onboarding}
+          onSend={(options, message) => handleDecisionSend(task, options, message)} onAck={applyStallAck} onReply={handleReply} onOpenOnboarding={openOnboarding} />
       )
     }
 
@@ -842,27 +684,15 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
       />
 
       {phases.map(phase => {
-        const isAssociatePhase = phase.name.includes('VFO-Associate')
-        const isFTPhase = phase.name.includes('VFO-FT Accountant')
-        const isPhase6 = isAssociatePhase || isFTPhase
-        const isMeeting3Phase = phase.name === 'Accountant Meeting 3'
-
+        if (isRetiredPhase(phase)) return null
         // Meeting 3 phase only exists when the gate says Yes
-        if (isMeeting3Phase && gateStatus !== 'Yes') return null
-
-        const matched6 = (isAssociatePhase && decisionStatus === 'VFO Associate confirmed') || (isFTPhase && decisionStatus === 'VFO FT confirmed')
-        // Before a decision: show both Phase 6 sections greyed. After a choice:
-        // show only the matching section (hide the other; both hidden on "No").
-        if (isPhase6 && decisionStatus && !matched6) return null
-        const phaseGreyedOut = isPhase6 && !matched6
-
-        let state = getPhaseState(phase)
-        if (isPhase6) state = !matched6 ? 'pending' : onboarding?.member_created_at ? 'done' : 'active'
+        if (phase.name === 'Accountant Meeting 3' && gateStatus !== 'Yes') return null
+        const state = getPhaseState(phase)
 
         const isExpanded = expanded[phase.id]
         const tasks = phase.program_client_tasks || []
         const visibleTasks = visiblePhaseTasks(phase, gateStatus, progress)
-        const doneTasks = visibleTasks.filter(t => progress[t.id]?.status).length
+        const doneTasks = visibleTasks.filter(t => stepDone(progress[t.id]?.status)).length
 
         return (
           <PhaseCard
@@ -870,17 +700,14 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
             number={heroSteps.findIndex(s => s.id === phase.id) + 1}
             state={state}
             name={phase.name}
-            done={isPhase6 ? null : doneTasks}
-            total={isPhase6 ? null : visibleTasks.length}
-            dimmed={phaseGreyedOut}
+            done={doneTasks}
+            total={visibleTasks.length}
             open={isExpanded}
             onToggle={() => setExpanded(p => ({ ...p, [phase.id]: !p[phase.id] }))}
             notes={(!readOnly || memberNotes) && <PhaseNotesButton count={(notes || []).filter(n => n.phase_name === phase.name && n.tab_name === 'PFT').length} isOpen={expanded[`notes_${phase.id}`]} onClick={() => setExpanded(p => ({ ...p, [`notes_${phase.id}`]: !p[`notes_${phase.id}`] }))} />}
             notesPanel={(!readOnly || memberNotes) && expanded[`notes_${phase.id}`] && <PhaseNotesPanel memberMode={!!memberNotes} canAdd={!memberNotes || !!memberCanAdd} clientId={clientId} phaseName={phase.name} tabName="PFT" programName="Partnership Fast Track" notes={notes} onNotesChange={onNotesChange} />}
           >
-                {isPhase6
-                  ? <Phase6Indicators onboarding={onboarding} onOpen={openOnboarding} readOnly={readOnly} />
-                  : tasks.map(task => renderTask(task, phase))}
+                {tasks.map(task => renderTask(task, phase))}
           </PhaseCard>
         )
       })}

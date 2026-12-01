@@ -7,8 +7,9 @@ import { AutomationTrackerSkeleton } from '../shared/Skeleton'
 import { formatDate } from '../../lib/dates'
 
 // Which button the client clicked, mapped to human labels.
-const DECISION_RESPONSE = { vfo_ft: 'VFO Fast Track', vfo_associate: 'VFO Associate', no: 'No Thank You' }
-const FT_RESPONSE = { confirm: 'Confirm onboarding — no further meeting', another_meeting: "I'd like another meeting" }
+const DECISION_RESPONSE = { vfo_ft: 'VFO FT Accountant', vfo_associate: 'VFO Associate Accountant', no: 'No' }
+// The meeting half of a path pick (pft_engagement.ft_response, 2026-12-01).
+const MEETING_RESPONSE = { confirm: 'No meeting needed', another_meeting: 'Meeting requested' }
 
 const DECLINE_STATUSES = ['Meeting declined', 'Declined by Member', 'Declined by ERT/VFOS']
 
@@ -34,7 +35,6 @@ function pftStage(row) {
   if (dec === 'Undecided - awaiting client' || (eng.decision_email_sent_at && !eng.decision_response)) {
     return { label: 'Awaiting Decision', color: '#0095ff' }
   }
-  if (eng.ft_email_sent_at && !eng.ft_response) return { label: 'Awaiting Client', color: '#0095ff' }
   const furthest = row.meeting3 || row.meeting2 || row.meeting1
   if (furthest && DECLINE_STATUSES.includes(furthest.status)) return { label: 'Declined', color: '#e74c3c' }
   if (row.meeting1 || row.meeting2 || row.meeting3) return { label: 'In Meetings', color: '#e06717' }
@@ -60,15 +60,13 @@ function PftPipelineRow({ row, expanded, onToggle, navigate }) {
   const eng = row.engagement || {}
   const decEmailSent = !!eng.decision_email_sent_at
   const decResp = eng.decision_response
-  const ftEmailSent = !!eng.ft_email_sent_at
-  const ftResp = eng.ft_response
+  const questions = Array.isArray(eng.decision_questions) ? eng.decision_questions : []
 
   const discoveryStatus = eng.discovery_submitted_at ? 'done' : eng.discovery_email_sent_at ? 'awaiting' : (row.meeting2 ? 'pending' : 'pending')
   const decStatus = row.decision_step?.status === 'No confirmed' ? 'declined'
     : (row.decision_step?.status === 'VFO FT confirmed' || row.decision_step?.status === 'VFO Associate confirmed') ? 'done'
     : (decEmailSent && !decResp) ? 'awaiting'
     : (decEmailSent || row.decision_step?.status) ? 'sent' : 'pending'
-  const ftStatus = ftResp ? 'done' : ftEmailSent ? 'awaiting' : 'pending'
 
   return (
     <div style={{ background: 'var(--vfo-card)', border: '1px solid var(--vfo-border-soft)', borderRadius: '14px', boxShadow: '0 3px 12px rgba(20,45,95,0.05)', marginBottom: '10px', overflow: 'hidden' }}>
@@ -115,27 +113,17 @@ function PftPipelineRow({ row, expanded, onToggle, navigate }) {
                   <Detail l="Recorded" v={formatDate(row.decision_step?.date)} />
                 </SubBlock>
                 {decEmailSent && (
-                  <SubBlock label="Undecided email — client buttons">
+                  <SubBlock label="Decision email — accountant's buttons">
                     <Detail l="Email sent" v={formatDate(eng.decision_email_sent_at)} />
                     <Detail l="Button clicked" v={decResp ? <Badge text={DECISION_RESPONSE[decResp] || decResp} color={decResp === 'no' ? '#e74c3c' : '#16a34a'} /> : null} />
+                    <Detail l="Meeting" v={decResp && decResp !== 'no' ? MEETING_RESPONSE[eng.ft_response] || null : null} />
                     <Detail l="Clicked at" v={formatDate(eng.decision_response_at)} />
+                    <Detail l="Questions asked" v={questions.length ? `${questions.length}${eng.decision_question_open_at ? ' (one awaiting our reply)' : ''}` : null} />
                     <Detail l="2-business-day reminder sent" v={formatDate(eng.decision_reminder_sent_at)} />
                     <Detail l="4-business-day PF notified" v={formatDate(eng.decision_pf_notified_at)} />
                   </SubBlock>
                 )}
               </>
-            ) : <Pending />}
-          </StepCard>
-
-          <StepCard title="FT follow-up email" status={ftStatus}>
-            {ftEmailSent ? (
-              <SubBlock label="Follow-up email — client buttons">
-                <Detail l="Email sent" v={formatDate(eng.ft_email_sent_at)} />
-                <Detail l="Button clicked" v={ftResp ? <Badge text={FT_RESPONSE[ftResp] || ftResp} color={ftResp === 'confirm' ? '#16a34a' : '#0095ff'} /> : null} />
-                <Detail l="Clicked at" v={formatDate(eng.ft_response_at)} />
-                <Detail l="2-business-day reminder sent" v={formatDate(eng.ft_reminder_sent_at)} />
-                <Detail l="4-business-day PF notified" v={formatDate(eng.ft_pf_notified_at)} />
-              </SubBlock>
             ) : <Pending />}
           </StepCard>
 

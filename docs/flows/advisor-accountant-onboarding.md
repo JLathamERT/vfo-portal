@@ -63,15 +63,27 @@ Both export `stage1Steps(ob, pipeline)`, `stage1Lock(ob, pipeline, key)`, `depos
 | # | Step (`key`) | On which rows | Done when |
 |---|---|---|---|
 | 1 | **Team Member Responsible** (`team`) | both | `onboarding_team_member` is set |
-| 2 | **Meeting Reminder Setup** (`reminder`) | **advisor only** (left Accountant Onboarding 2026-11-13: never used on live, 0 of 22 scheduled, 12 skipped) | `meeting_reminder_scheduled_at` or `meeting_reminder_skipped_at` is set, **or any Preliminary Meeting outcome is recorded** — the PFT `'Request no meeting'` fast path writes an outcome with no reminder |
-| 3 | **Preliminary Meeting** (`prelim`) | both | an outcome is set and it is not `No Show` |
+| 2 | **Would the advisor / accountant like a preliminary meeting?** (`meeting_q`, 2026-12-01) | both | `prelim_meeting_status` is set: *Meeting requested* (sub-steps 2a-2b follow) or *Request no meeting* (skip: no sub-steps) |
+| 2a | **Meeting Reminder Setup** (`reminder`) — a sub-step of a requested meeting | **advisor only** (left Accountant Onboarding 2026-11-13: never used on live, 0 of 22 scheduled, 12 skipped) | `meeting_reminder_scheduled_at` or `meeting_reminder_skipped_at` is set, or a meeting outcome is recorded |
+| 2b | **Preliminary Onboarding Meeting** (`prelim`) — the outcome, a sub-step of a requested meeting | both | an outcome (*Completed - Send Deposit* / *Completed - No Deposit* / legacy *Completed*) is set; *No Show* stops the onboarding |
 | 4 | **Direct or Advisor Partnership** (`partnership`) | accountant | `accountant_partnership` is set |
 | 5 | **CC Connected Advisor** (`cc_advisor`) | accountant, only when `accountant_partnership = 'Accountant Partnership'` | `cc_advisor_email` is set — **required** on that path |
 | 6 | **Deposit** (`deposit`) | both, only when the outcome is `Completed - Send Deposit` | `deposit_confirmation_email_sent_at` is set **AND** `deposit_status` is `succeeded` or `processing` |
 | 7 | **Implementation value (including deposit)** (`impl`) | advisor | `implementation_value_vfo_ft` and `implementation_value_pft` are both `> 0` |
 | 8 | **Preliminary Meeting Decision** (`decision`) | both | `prelim_meeting_decision` is set |
 
-So the advisor runs 1-2-3-(6)-7-8 and the accountant 1-2-3-4-(5)-(6)-8. **On the accountant side the Deposit sits
+**The meeting question (Jake 2026-12-01).** Steps 2 / 2a / 2b share ONE column and ONE action
+(`save_*_prelim_meeting`): the question writes *Meeting requested* or *Request no meeting*; an outcome (allowed only
+on a requested meeting, after 2a on the advisor side) REPLACES *Meeting requested*. So null = unanswered, *Request no
+meeting* = skip, anything else = a meeting was wanted (`meetingWanted` / `prelimOutcome` on both sides). Every row
+from before reads correctly; the cost is that the question's own date is not kept once the outcome is picked. The
+screen is `src/components/admin/PrelimMeetingSteps.jsx`: a **Preliminary Meeting** heading over ONE tinted box of
+sub-steps laid out like a tax step's automated rows — the question, then on a request Meeting Reminder Setup
+(advisor) and *Preliminary Onboarding Meeting*. The heading ticks once the meeting is skipped or has an outcome. Skipping a meeting that has an outcome asks first. The PFT /
+Tailored decision email's meeting buttons write the two answers onto an empty row. `advisor/meeting-reminder.ts`
+refuses until the question says *Meeting requested*.
+
+So the advisor runs 1-2-(2a-2b)-(6)-7-8 and the accountant 1-2-(2b)-4-(5)-(6)-8. **On the accountant side the Deposit sits
 BELOW the partnership steps** because the partnership choice sets the deposit's maximum (see *Sending the link*) —
 asking for the money first would cap it against an answer nobody had given yet.
 
@@ -121,7 +133,11 @@ pre-existing rows that already carry an outcome are never forced back through a 
 - `No Show` — auto-stops the onboarding (`status='stopped'`) and leaves every step below it locked with the hint
   *"Preliminary meeting was a no-show"*.
 - `Request no meeting` — **the STORED value is unchanged on purpose**, because `actions/pft/ft-response.ts`
-  writes that exact literal on the PFT fast path; only the UI label changed, to *"Requested no meeting"*. **Since
+  wrote that exact literal on the PFT fast path (until 2026-12-01: the follow-up email it answered was removed, so
+  the PFT / Tailored decision email's *No Meeting Needed* button writes it now, 2026-12-01); only the UI label changed, to *"Requested no meeting"*.
+- `Meeting requested` (2026-12-01) — written by the same email's *Meeting Requested* button onto an empty Preliminary
+  Meeting. It is **not** a done step (`stage1Steps` on both sides): the step stays open, the steps below stay locked,
+  and the team picks the real outcome after the meeting. The select offers it only while the row holds it. **Since
   2026-09-14 the ADVISOR select no longer offers it** (advisors never take the PFT path; `AdvisorOnboarding.jsx` shows
   the option only if a legacy row already holds the value — none did). Accountant Onboarding still offers it, and
   `actions/advisor/prelim-meeting.ts` still accepts the literal — a frontend-only removal.

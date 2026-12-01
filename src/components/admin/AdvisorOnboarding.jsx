@@ -23,6 +23,7 @@ import OnboardingHero from './OnboardingHero'
 import OnboardingAgreementName from './OnboardingAgreementName'
 import { cleanText, formatPersonName, nameHasBadChars, nameHasTwoPeople, NAME_CHARS_CONTACT_MESSAGE, ONE_MEMBER_NAME_MESSAGE } from '../../lib/formatters'
 import { stage1Lock, createMemberLock, isTier1Onboarding, FC_ADVISOR_TYPE, paymentClearing } from './onboardingOrder'
+import PrelimMeetingSteps from './PrelimMeetingSteps'
 import { readable } from '../shared/readableColor'
 import { BackLink, cardBox, formInput, ProfileCard } from '../shared/ProfileKit'
 
@@ -98,8 +99,6 @@ const IMPL_FIELDS = {
 
 // Rows written before the outcome was split into deposit/no-deposit carry the
 // bare 'Completed' — it means "no deposit", so it displays and gates as that.
-const LEGACY_PRELIM_STATUS = 'Completed'
-const PRELIM_NO_DEPOSIT = 'Completed - No Deposit'
 const PRELIM_SEND_DEPOSIT = 'Completed - Send Deposit'
 const MEETING_TIMEZONES = [
   ['ET', 'Eastern (ET)'],
@@ -115,6 +114,11 @@ const MEETING_TIMEZONES = [
 // again — remembering the consumed location key sends the admin to the list
 // instead of back into the last person. A reload starts fresh and stays on it.
 let consumedOnboardingLinkKey = null
+// The URL to build on is the LIVE one. AdminPortal consumes a ?tab=&section= deep
+// link and strips it with history.replaceState, which react-router never sees, so
+// its searchParams still hold the old tab/section: writing them back re-fires that
+// link (2026-12-01: an advisor row opened the ACCOUNTANT onboarding with the same id).
+const liveParams = () => new URLSearchParams(window.location.search)
 
 export default function AdvisorOnboarding() {
   const [view, setView] = useState('list')
@@ -182,11 +186,11 @@ export default function AdvisorOnboarding() {
     return <OnboardingDetail id={selectedId} onBack={() => {
       setView('list'); setSelectedId(null); loadList()
       // Clear a consumed/stale deep-link param so a deleted id can't re-open.
-      if (searchParams.get('onboarding')) { const n = new URLSearchParams(searchParams); n.delete('onboarding'); n.delete('_n'); setSearchParams(n, { replace: true }) }
+      if (searchParams.get('onboarding')) { const n = liveParams(); n.delete('onboarding'); n.delete('_n'); setSearchParams(n, { replace: true }) }
     }} />
   }
 
-  const openOnboarding = (ob) => { setSelectedId(ob.id); setView('detail'); const n = new URLSearchParams(searchParams); n.set('onboarding', String(ob.id)); setSearchParams(n, { replace: true }) }
+  const openOnboarding = (ob) => { setSelectedId(ob.id); setView('detail'); const n = liveParams(); n.set('onboarding', String(ob.id)); setSearchParams(n, { replace: true }) }
 
   return (
     <div style={{ padding: '24px', maxWidth: '1500px', margin: '0 auto' }}>
@@ -490,7 +494,6 @@ function OnboardingDetail({ id, onBack }) {
   const reminderDate = ob.meeting_reminder_scheduled_at || ob.meeting_reminder_skipped_at
   const lockFor = (key) => stage1Lock(ob, 'advisor', key)
   const createLock = createMemberLock(ob, 'advisor')
-  const prelimSelectValue = prelimStatus === LEGACY_PRELIM_STATUS ? PRELIM_NO_DEPOSIT : (prelimStatus || '')
 
   const tdInput = { padding: '4px 8px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '11px' }
   const tdGreen = stepSend
@@ -757,24 +760,10 @@ function OnboardingDetail({ id, onBack }) {
             {ob.onboarding_team_member && !ONBOARDING_TEAM_MEMBER_NAMES.includes(ob.onboarding_team_member) && <option value={ob.onboarding_team_member}>{ob.onboarding_team_member}</option>}
           </select>
         </Row>
-        <Row label="Meeting Reminder Setup" done={reminderDone} date={reminderDate} emails={ADVISOR_MEETING_REMINDER_EMAILS} pipeline={ADVISOR_PIPELINE} emailCtx={emailCtx}
-          locked={!reminderDone && !!lockFor('reminder')} lockedHint={lockFor('reminder')}>
-          {reminderControl}
-        </Row>
-        {reminderCascade}
-        <Row label="Preliminary Meeting" done={!!prelimStatus} date={ob.prelim_meeting_status_at}
-          locked={!prelimStatus && !!lockFor('prelim')} lockedHint={lockFor('prelim')}>
-          <select value={prelimSelectValue} onChange={e => savePrelimMeeting(e.target.value)} disabled={saving || depositSent} title={depositSent ? 'A deposit link has already been sent' : undefined} style={{ ...selectStyle, color: 'var(--vfo-ink)' }}>
-            <option value="">-- Select --</option>
-            {(!tier1 || prelimStatus === PRELIM_SEND_DEPOSIT) && <option value={PRELIM_SEND_DEPOSIT}>{PRELIM_SEND_DEPOSIT}</option>}
-            <option value={PRELIM_NO_DEPOSIT}>{tier1 ? 'Completed' : PRELIM_NO_DEPOSIT}</option>
-            <option value="No Show">No Show</option>
-            {/* "Request no meeting" is written only by the PFT accountant fast track
-                (pft/ft-response.ts); advisors never take that path, so the option is
-                accountant-only. Kept as a fallback so a legacy row holding it renders. */}
-            {prelimStatus === 'Request no meeting' && <option value="Request no meeting">Requested no meeting</option>}
-          </select>
-        </Row>
+        {/* The meeting question and, on a requested meeting, its sub-steps: Meeting
+            Reminder Setup then the outcome (2026-12-01, PrelimMeetingSteps). */}
+        <PrelimMeetingSteps pipeline="advisor" ob={ob} tier1={tier1} saving={saving} depositSent={depositSent} lockFor={lockFor} selectStyle={selectStyle} onSave={savePrelimMeeting}
+          reminder={{ done: reminderDone, date: reminderDate, control: reminderControl, cascade: reminderCascade, emails: <StepEmailsChip pipeline={ADVISOR_PIPELINE} title="Meeting Reminder Setup" templates={ADVISOR_MEETING_REMINDER_EMAILS} context={emailCtx} /> }} />
         {!tier1 && prelimStatus === PRELIM_SEND_DEPOSIT && (
           <>
             <Row label="Deposit" done={depositSent} date={depositRefunded ? ob.deposit_refund_date : ob.deposit_email_sent_at} emails={ADVISOR_DEPOSIT_EMAILS} pipeline={ADVISOR_PIPELINE} emailCtx={emailCtx}

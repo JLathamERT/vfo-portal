@@ -17,8 +17,8 @@ the "Partnership Fast Track" program (program_id=2) under a Testing/real member,
 - **Per-accountant extras**: NEW table `pft_engagement` (one row per client) — `discovery_token`,
   `discovery_data` (jsonb), `discovery_submitted_at`, `discovery_email_sent_at`, `discovery_reminder_sent_at`,
   `discovery_pf_notified_at`, `ft_response_token`, `ft_email_sent_at`, `ft_response`
-  (`confirm`|`another_meeting`), `ft_response_at`, `ft_reminder_sent_at`, `ft_pf_notified_at`,
-  `accountant_onboarding_id`. **Undecided-decision columns** (2026-07-13): `decision_token`,
+  (`confirm`|`another_meeting`), `ft_response_at`, `ft_reminder_sent_at`, `ft_pf_notified_at` (**history only since
+  2026-12-01**: the follow-up email they tracked was removed, nothing writes them now), `accountant_onboarding_id`. **Undecided-decision columns** (2026-07-13): `decision_token`,
   `decision_email_sent_at`, `decision_task_id`, `decision_response` (`vfo_ft`|`vfo_associate`|`no`),
   `decision_response_at`, `decision_reminder_sent_at`, `decision_pf_notified_at`, and (2026-09-14) `decision_options`
   (`ft_no` | `ft_associate_no` | NULL = legacy = all three) — WHICH paths the Undecided email offered.
@@ -106,7 +106,31 @@ One warm template `PFT_meeting_confirm` for all three, parameterised by `automat
 - On submit → notify the **assigned PF**. If not completed after **4 business days** (sweep) → notify PF.
 
 ## Decision step + handoff
-The tracker's **Accountant decision confirmation email** step shows four buttons: **Email confirming VFO FT**,
+
+**2026-12-01 (Jake) — PFT's decision step IS Tailored Route's Post Meeting Decision Email.** The task keeps its stored
+name *Accountant decision confirmation email* (code finds it by name, #540) and its two places (Meeting 2 when no third
+meeting, Meeting 3 otherwise), but the tracker shows it as **Post Meeting Decision Email** and renders the shared
+`components/admin/pft/PostMeetingDecision.jsx`: **Write decision email** → tick VFO FT Accountant and/or VFO Associate
+Accountant, type the middle → `automation_TRA_decisionemail` (now accepts this PFT task; the row keeps `track='pft'`)
+drafts `TRA_decision` with the sample agreements. Everything after is the Tailored Route flow below — `/tailored-decide`,
+`TRA_decision_reminder`, the questions loop (`TRA_question_reply`; only the bell differs: `PFT_question_asked`,
+*Answer the Partnership Fast Track question from*), `TRA_decision_no`. The two empty *New Member Setup* phases
+(VFO-Associate / VFO-FT Accountant) are hidden: the onboarding progress row and *View onboarding* sit under the step.
+The admin's four buttons below, the Undecided email and `PFT_decision_undecided` / `PFT_decision_no` are retired
+(templates inactive; `automation_PFT_undecided` is still registered but nothing calls it). An older PFT row decided by
+those buttons shows only its handoff rows under the step. No live PFT accountant was waiting on a decision email when
+this shipped.
+
+**The meeting buttons (both programs).** Each offered path is two buttons, *<path> - No Meeting Needed* /
+*<path> - Meeting Requested* (`&meeting=no|yes`). `automation_PFT_undecided_response` validates `meeting` and, after
+the handoff, stores it on `pft_engagement.ft_response` (`confirm` / `another_meeting`, the values the old follow-up
+email used) and writes the onboarding's Preliminary Meeting — **only when it is still empty** — as *Request no meeting*
+(done) or **`Meeting requested`** (NOT done: `stage1Steps` on both sides, `utils/onboarding-order.ts` ↔
+`src/components/admin/onboardingOrder.js`, #594; the team holds the meeting and records the real outcome there). The
+PF's pick bell says which, and on *Meeting Requested* links the onboarding record. A link from an email sent before
+the split has no `meeting` and writes nothing extra.
+
+*(History, before 2026-12-01:)* The tracker's **Accountant decision confirmation email** step showed four buttons: **Email confirming VFO FT**,
 **Email confirming VFO Associate**, **Undecided email**, **Email confirming No**. The first two + "No" call
 `automation_PFT_decisionemail` (`choice` = `vfo_ft` | `vfo_associate` | `no`); **Undecided email** calls
 `automation_PFT_undecided` (see next section — defers the choice to the client) **after an inline chooser (2026-09-14):
@@ -125,20 +149,26 @@ Daliah Bui (99, her handoff record was created by the real email on 2026-07-17 a
 they only mark a meeting done and cannot strand a handoff.
 
 `automation_PFT_decisionemail`:
-- **vfo_ft** — drafts `PFT_decision_vfo_ft` with **two recipient buttons** ("I Don't Need Another Meeting -
-  Confirm Onboarding" / "I'd Like Another Meeting" → `/pft-ft-decide?token=&decision=confirm|another_meeting`;
-  that page shows a confirmation card and records nothing until the recipient clicks it — gotcha #290).
-  **Immediately creates** the `accountant_onboarding` handoff (`selected_vfo_ft`, `accountant_type='VFO FT'`),
-  links it on `pft_engagement.accountant_onboarding_id`, stamps `ft_response_token` + `ft_email_sent_at`.
-- **vfo_associate** — (2026-07-13) now **mirrors vfo_ft**: drafts `PFT_decision_vfo_associate` with the SAME
-  two recipient buttons (confirm / another meeting → the shared `/pft-ft-decide` + `ft-response.ts` flow),
-  immediately creates the handoff (`selected_pft`, `accountant_type='VFO Associate'`), links it, stamps
-  `ft_response_token` + `ft_email_sent_at`. The former immediate `PFT_associate_confirmed` bell is dropped —
-  the confirm/another-meeting bell fires on the client's click instead (worded per `accountant_type`).
-- **no** — drafts `PFT_decision_no`; sets client `status='lost'`. (2026-09-14: the subject now substitutes `[FULL_NAME]` —
+- **vfo_ft** / **vfo_associate** — **(2026-12-01, Jake) send nothing** (the meeting answer is recorded by
+  `undecided-response.ts`, above). They create the `accountant_onboarding`
+  handoff (`selected_vfo_ft` + `accountant_type='VFO FT'`, or `selected_pft` + `accountant_type='VFO Associate'` on the
+  Tier 1 path), link it on `pft_engagement.accountant_onboarding_id` (an existing link is reused) and mark the step
+  `VFO FT confirmed` / `VFO Associate confirmed`. Until 2026-12-01 both also drafted a follow-up email
+  (`PFT_decision_vfo_ft` / `PFT_decision_vfo_associate`, Tailored `TRA_` twins) with **"I Don't Need Another Meeting -
+  Confirm Onboarding" / "I'd Like Another Meeting"** buttons, its own reminder ladder and stall bell; a *confirm* click
+  ticked the onboarding's Preliminary Meeting as *Request no meeting*. All of that is gone: the accountant decides
+  ONCE, from one email: a path with or without a meeting, No, or a typed question.
+  Why: on live a pick left the follow-up sitting in Drafts while the team worked the onboarding and the agreement
+  went out, so the draft could only confuse the accountant.
+- **no** — drafts `TRA_decision_no` (both programs since 2026-12-01; `PFT_decision_no` before); sets client `status='lost'`. (2026-09-14: the subject now substitutes `[FULL_NAME]` —
   it previously rendered the literal token — and the body follows the house decline pattern.) **Ordering note (2026-08-03, gotcha #320):** `savePftProgress` now calls `activateClientIfPending` (which flips `pending`→`active`), but that call happens BEFORE this `'lost'` write returns — and because the auto-activate is conditional on `.eq("status","pending")`, the `'lost'` write lands last and correctly wins. A client declined here does NOT end up "active".
 
 ## Undecided decision — client self-selects (2026-07-13)
+
+**RETIRED 2026-12-01** with the four buttons (see *Decision step + handoff*): PFT sends the Post Meeting Decision
+Email instead. The section is kept as history and because older `/pft-decide` links still resolve (`PftDecidePage` is a
+thin wrapper of `components/shared/PathDecisionPage.jsx`, like `/tailored-decide`).
+
 Mirrors the MAP 1 `/decide` undecided flow. Admin clicks **Undecided email** →
 `automation_PFT_undecided` (AUTH, body `options` = `ft_no` | `ft_associate_no`, 400 otherwise — **2026-09-14**): drafts
 `PFT_decision_undecided` to the **client** with the chosen buttons (VFO FT / [VFO Associate] / No →
@@ -154,7 +184,7 @@ this page's param is `choice`, not `decision`; the confirm card renders `vfo_ft`
 `decision_options` never offered** (400 *"That option was not offered on this decision link"* — the hidden button is
 not the guard; NULL reads as all three), records the choice, then
 **delegates in-process to `automation_PFT_decisionemail`** with that choice, so the exact same per-choice work
-runs (onboarding + confirmation email + progress + lost-on-no). Rolls `decision_response` back to null if the
+runs (onboarding + progress + decline email and lost-on-no). Rolls `decision_response` back to null if the
 delegate fails so the link can be retried. The sweep's 2-business-day re-send reads `decision_options` too
 (`sendUndecidedReminder` selects it — #448) so the reminder offers the same set. The AI PC Admin row names the variant.
 
@@ -167,18 +197,19 @@ successful pick `_undecided_response` bells the assigned PF (`PFT_decision_picke
 *"<name> chose VFO Fast Track"* / *"chose VFO Associate Accountant"* (each program's button words) / *"said No on the
 decision email"*, linking the accountant's program tab.
 
-An **AI PC Admin** history block (rendered under the decision step, styled like the Tax 5 AI PC Admin cascade)
-derives the full timeline from `pft_engagement`: undecided email sent → client's path choice → onboarding
-created (dated from `accountant_onboarding.created_at`, which `pft_load_engagement` returns since 2026-11-13) →
-confirmation email sent → client's another-meeting response (plus reminder / PF-notified rows).
-**(2026-10-27, #671)** When an onboarding record exists but `ft_email_sent_at` is null (an accountant moved over
-from the old system and linked by hand), the confirmation-email row is hidden and the block counts as complete.
+An **AI PC Admin** history block under the decision step derives the timeline from `pft_engagement` — since
+2026-12-01 the shared Tailored Route one (`PostMeetingDecision.jsx` `DecisionHistory`): decision email sent + your
+message → each typed question and our reply (the reply box sits under an open one) → reminder / PF-notified rows →
+the accountant's choice with its meeting answer → onboarding created (dated from `accountant_onboarding.created_at`,
+which `pft_load_engagement` returns since 2026-11-13) → *Meeting requested* (done once the onboarding's Preliminary
+Meeting has a real outcome) → onboarding progress + *View onboarding*. It counts as complete once there is a choice.
+The old follow-up email's rows are gone; old engagements keep their `ft_*` stamps.
 
 **2026-08-12 (v734) — the reminder / PF-notified rows changed in two ways that matter here.** (1) They are now **conditional on their own column being stamped** (`<stall>_reminder_sent_at` / `<stall>_pf_notified_at`); they previously rendered **always**, which showed a chase history on engagements that never stalled. (2) `PFTEngagementTrack.jsx` **dropped its extra `!decResp` / `!ftResp` guards**, so the rows now **survive the client's response** instead of disappearing the moment the accountant replies — the whole point of a paper trail is that it outlives the thing it was chasing. The PF-notified row (the 4-business-day tier) additionally carries an indented **"Reached out?"** checkbox saving through `automation_stall_ack` (`pipeline:'pft'`, `stall` ∈ `discovery` / `ft` / `decision` → `<stall>_pf_ack_at`), hidden in `readOnly`. Every row also shows a non-editable MM/DD date. **No live PFT data existed to click-test**, so these paths were verified by diff + build only. Gotcha **#381**.
 
 **2026-08-19 (v760) — the `discovery` checkbox that sentence described did not actually exist until now.** `<stall> ∈ discovery / ft / decision` was true of the *backend* whitelist from day one, but `DiscoveryViewer` rendered neither the 4-business-day escalation row nor its **"Reached out?"** box, so the discovery stall had no surface at all — the doc above was describing the intended set, not the built one. It now renders the same `autoStep` + `StallAckRow` pair the decision/FT stalls carry, gated on `discovery_pf_notified_at`, in **both** of `DiscoveryViewer`'s branches (form awaiting completion, and form submitted), hidden in `readOnly`. Render + persist were click-tested this time. Two live consequences: ticking it now also **clears that step's unread bells** and `pft/sweep.ts` **stops re-minting** the discovery PF bell (`.is("discovery_pf_ack_at", null)`) — but `automation_PFT_meetingemail` still **nulls `discovery_pf_notified_at`** on a non-`reschedule` send, which erases the row the checkbox hangs on. That null-out is flagged, not fixed.
 
-Phase 6 indicators (matching section only): **"Sent to Accountant Onboarding"** (green once an onboarding
+Phase 6 indicators (**hidden since 2026-12-01**; the same rows now sit under the decision step) (matching section only): **"Sent to Accountant Onboarding"** (green once an onboarding
 row is found) + **"Accountant onboarding progress"** (the onboarding list's Phase from `pft_load_engagement`,
 in `OnboardingPhaseChip`: *1 - Preliminary Meeting* ... *Ready to Create Accountant* in blue, *Complete · #N* in
 green, *Stopped* in red; + a **View onboarding →** deep-link). The phase and its tracker step turn **Done** once
@@ -186,20 +217,13 @@ the member is created. **(2026-11-20)** The row is found through `accountant_onb
 onboarding row with the client's email (`utils/pft-linked-onboarding.ts`): an accountant moved over from the old
 system can have no `pft_engagement` row at all (#777).
 
-## VFO Fast Track / VFO Associate recipient response
-`automation_PFT_ftresponse` (PUBLIC, token, idempotent on `ft_response`) — shared by BOTH the VFO FT and (as
-of 2026-07-13) the VFO Associate confirmation email; the notification wording is derived from the linked
-`accountant_onboarding.accountant_type`:
-- **confirm** → notify **PF only** (`notifyPf`; Rachael dropped 2026-07-14); auto-set the linked Accountant
-  Onboarding **Preliminary Meeting = "Request no meeting"** (only if still null).
-- **another_meeting** → notify **PF only** (`PFT_ft_another_meeting`, FYI). **That is the whole effect** (audited
-  2026-09-14): the onboarding row already exists from the decision email and is untouched, its Preliminary Meeting is
-  NOT auto-set (only `confirm` writes *Request no meeting*), both FT ladders stop, and nothing chases the team afterwards —
-  flagged, not built.
-If unanswered: **2-business-day** reminder email to the accountant — `PFT_decision_vfo_ft_reminder` (106) for a VFO FT
-onboarding, **`PFT_decision_vfo_associate_reminder` (266, 2026-09-14)** when the linked `accountant_onboarding.accountant_type`
-is *VFO Associate* (falls back to 106 if 266 is missing/inactive) — then the **4-business-day** PF notice (both via the
-sweep — see Cron).
+## VFO Fast Track / VFO Associate recipient response — RETIRED 2026-12-01
+The follow-up email is gone (see `automation_PFT_decisionemail` above), so nothing answers its buttons any more.
+Emails already sent still link to `/pft-ft-decide`, so the route stays: `PftFtDecidePage` shows *No Further Action
+Needed — your onboarding is already under way* without calling anything, and `automation_PFT_ftresponse` (still
+registered, PUBLIC) answers `{ ok, retired }` and writes nothing. Its rules `PFT_ft_confirm`, `PFT_ft_another_meeting`,
+`PFT_ft_reminder_email` and `PFT_ft_stall_bell` are switched off and its eight templates (`PFT_`/`TRA_decision_vfo_ft`,
+`_vfo_associate`, and their `_reminder`s) set inactive by migration `20261201120000`, not deleted.
 
 ## Tailored Route for Accountants (2026-11-12/13)
 
@@ -223,10 +247,12 @@ swaps in the `TRA_` template, `trackTab(eng)` the `tailored` tab.
   questions**) + Regards + footer. It attaches the matching agreements from the public `accountant-onboarding-agreements`
   bucket (Partnership version for FT, Connected version for Associate) and refuses to send if one is missing. One send
   per accountant (409 after). The step reads *Decision email sent - awaiting accountant*.
-- **The accountant's page** `/tailored-decide` (`TailoredDecidePage.jsx`) never names the program. A path or No goes
-  through the PFT peek → confirm card → `automation_PFT_undecided_response`, so onboarding, the follow-up email
-  (`TRA_decision_vfo_ft` / `_vfo_associate` with the "need another meeting?" buttons), lost-on-No (`TRA_decision_no`)
-  and the bell all behave exactly as PFT.
+- **The accountant's page** `/tailored-decide` (`TailoredDecidePage.jsx`, a wrapper of
+  `components/shared/PathDecisionPage.jsx` like `/pft-decide`) never names the program. A path or No goes through the
+  PFT peek → confirm card → `automation_PFT_undecided_response`, so onboarding, lost-on-No (`TRA_decision_no`) and the
+  bell all behave exactly as PFT. Each path is two buttons, *No Meeting Needed* / *Meeting Requested* (see *Decision
+  step + handoff*). (Until 2026-12-01 a path also drafted the `TRA_decision_vfo_ft` / `_vfo_associate` follow-up with
+  the "need another meeting?" buttons; retired.)
 - **I have questions** copies the Tax Rapid Route loop: `automation_TRA_question` (PUBLIC; one question per email
   link via `q=<count>`, #548; one open at a time; 25 max) bells the assigned PF (`TRA_question_asked`,
   action-required, all admins when none); the reply box on the step sends `automation_TRA_questionreply` (AUTH,
@@ -234,37 +260,39 @@ swaps in the `TRA_` template, `trackTab(eng)` the `tailored` tab.
   (`decision_ladder_from_at`). Reminders pause while a question is open. Picking an option closes any open question.
 - **Reminders** are PFT's: the sweep's undecided tiers send `TRA_decision_reminder` (no attachments) then the PF stall bell.
 - **Emails** (`20261112140000`): eight Draft `TRA_` templates in the `PARTNERSHIP_FAST_TRACK` pipeline with PFT's
-  recipients. Subjects say "VFO Services" / "VFO FT Accountant" / "VFO Associate", never "Tailored Route" (the
+  recipients; the four follow-up ones are inactive since 2026-12-01. Subjects say "VFO Services" / "VFO FT Accountant" / "VFO Associate", never "Tailored Route" (the
   accountant does not know the name).
 - **Client Overview** has a *Tailored Route for Accountants* pill (`overview-tailored.ts`): meeting → decision email →
-  the accountant's choice → onboarding → follow-up response, *Reply to the accountant's question* while one is open,
-  *Arrange another meeting* after that answer, closed on No.
+  the accountant's choice → onboarding, *Reply to the accountant's question* while one is open, closed on No. (The
+  *Follow-up email response* step and its *Arrange another meeting* next action went with the email, 2026-12-01.)
+  The PFT pill (`overview-pft.ts`) gained the same *Reply to the accountant's question* next action and lost its
+  *Fast Track response* step.
 
 ## Notifications (who gets what)
 PF routing via `actions/pft/_shared.ts` `PF_EMAILS` (Evan `eanderson@`, Bridger `bsilvester@`, Ian
 `iwelham@`) → falls back to all-admins if the client has no Assigned PF (set in the Profile tab) or the name
 isn't mapped. As of 2026-07-14 `notifyPfAndRachael` was renamed **`notifyPf`** and no longer CCs Rachael (the
-`RACHAEL_EMAIL` export was removed) — so FT-response (either button), VFO-Associate pick, discovery-complete,
-and the discovery + FT stall bells (4 business days) **all notify the assigned PF only**. All notification links deep-link to the
+`RACHAEL_EMAIL` export was removed) — so the pick, a typed question, discovery-complete, and the discovery + decision
+stall bells (4 business days) **all notify the assigned PF only** (the FT-response and FT stall bells retired 2026-12-01). All notification links deep-link to the
 specific record (`?onboarding=<id>` for the handoff record, `/admin/client/<id>?tab=pft` for the PFT track,
 `?tab=tailored` for a Tailored Route accountant). **2026-11-13:** the accountant's pick on the decision email bells the PF
-too (`PFT_decision_picked`); before that the PF's first bell came only with the follow-up email's answer.
+too (`PFT_decision_picked`); before that the PF's first bell came only with the follow-up email's answer (that email
+was removed 2026-12-01).
 
 **Emails Cc the assigned PF, never Tray (2026-11-10, migration `20261110120000`).** Every `PARTNERSHIP_FAST_TRACK` template Cc's `ASSIGNED_PF` and no longer Cc's `tvaldes@vfo-services.com` (the usual shape: To the accountant, Cc member + PF, Bcc Paul + Anton). The email token resolves through `utils/pf-emails.ts`, a SECOND name map beside the bell map above; Ian Welham was missing from it until the same day, so his clients' emails went out with no PF (#742). Adding a PF means both maps.
 
-On handoff into Accountant Onboarding (FT confirm / VFO-Associate pick, in both `decision-email.ts` and the
-`ft-response.ts` fallback insert), the client's `assigned_pf` is copied into the new
+On handoff into Accountant Onboarding (a VFO FT / VFO Associate pick, `decision-email.ts`), the client's `assigned_pf` is copied into the new
 `accountant_onboarding.onboarding_team_member` (+ `onboarding_team_member_at`), so the onboarding's downstream
 Team-Member-Responsible notifications route to that PF from the start.
 
 ## Cron
 `pft-sweep-daily` 14:30 UTC Mon–Fri → `automation_PFT_sweep` (PUBLIC, service-role): discovery 2-business-day reminder
-email + 4-business-day PF notice; FT 2-business-day reminder email + 4-business-day PF notice;
-**undecided-decision 2-business-day reminder email
+email + 4-business-day PF notice; **undecided-decision 2-business-day reminder email
 (re-sends `PFT_decision_undecided`) + 4-business-day PF notice** (rules `PFT_undecided_reminder_email` /
-`PFT_undecided_stall_bell`, guards `decision_reminder_sent_at` / `decision_pf_notified_at`). No auto-decline.
+`PFT_undecided_stall_bell`, guards `decision_reminder_sent_at` / `decision_pf_notified_at`; paused while a typed question is
+open, restarted from the reply). No auto-decline. The FT follow-up tiers were removed on 2026-12-01.
 
-**All six tiers count BUSINESS DAYS as of 2026-08-14.** The configured `notification_rules.delay_days` are
+**Every tier counts BUSINESS DAYS as of 2026-08-14.** The configured `notification_rules.delay_days` are
 unchanged as numbers (2 and 4); the sweep resolves each cutoff through `businessDelayCutoffIso()` in
 [`utils/notify.ts`](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/utils/notify.ts), a backward walk
 over weekdays only (Mon–Fri UTC, **no holiday calendar**) — so an accountant who goes quiet on a Thursday is
@@ -282,7 +310,7 @@ Both tables gained `status` — `'active'` | `'stopped'`, **NOT NULL DEFAULT `'a
 
 **Writers:** the new `advisor_update_status` / `accountant_update_status` actions (ADMIN_ONLY, not tab-gated), plus auto-stop on: `client-decision.ts` (**No**), `decision.ts` (prelim **No**; `'Undecided'` stays active — the decision cascade runs off it), `extra-meeting.ts` (**No**), `prelim-meeting.ts` (**No Show**), the sweep's **14-day auto-decline**, which writes `status:'stopped'` alongside `final_decision:'Auto-Declined'`, and — **added 2026-09-04** — `deposit-refund.ts`, because refunding the Membership Deposit ends the onboarding.
 
-**Backfill — and the live bug it fixed.** `final_decision IN ('No','Auto-Declined') OR prelim_meeting_decision='No' OR prelim_meeting_status='No Show'` → **exactly ONE row flipped: `accountant_onboarding` id 24 (Jon Bell)**. `'Auto-Declined'` is the sweep's 14-day implicit No, and **the frontend classify had only ever tested for `'No'`**, so every auto-declined row had been rendering as *in progress* — Jon Bell was the live instance. Two exclusions are deliberate: **`'ExtraMeeting'`** parks `final_decision` while a meeting is pending and the engagement is still live; **`prelim_meeting_status='Request no meeting'`** is the PFT fast-track path (`actions/pft/ft-response.ts`) and means the onboarding proceeds *without* a preliminary meeting, not that it stopped.
+**Backfill — and the live bug it fixed.** `final_decision IN ('No','Auto-Declined') OR prelim_meeting_decision='No' OR prelim_meeting_status='No Show'` → **exactly ONE row flipped: `accountant_onboarding` id 24 (Jon Bell)**. `'Auto-Declined'` is the sweep's 14-day implicit No, and **the frontend classify had only ever tested for `'No'`**, so every auto-declined row had been rendering as *in progress* — Jon Bell was the live instance. Two exclusions are deliberate: **`'ExtraMeeting'`** parks `final_decision` while a meeting is pending and the engagement is still live; **`prelim_meeting_status='Request no meeting'`** is the PFT fast-track path (written by `actions/pft/ft-response.ts` until 2026-12-01, by the decision email's *No Meeting Needed* button since) and means the onboarding proceeds *without* a preliminary meeting, not that it stopped.
 
 **Correcting a mis-picked "No Show" does NOT un-stop the row** — reopening is the header toggle's job, so a genuine stop is never silently undone by an unrelated edit to that dropdown.
 
@@ -293,13 +321,14 @@ Both tables gained `status` — `'active'` | `'stopped'`, **NOT NULL DEFAULT `'a
 - New `accountant_onboarding.accountant_type` (`'VFO FT'` | `'VFO Associate'`). "+ New Onboarding" requires it.
 - **VFO Associate** skips Stages 1 & 2 (no agreement/payment) — `AccountantOnboarding.jsx` hides them and
   unlocks Stage 3; `create-member.ts` bypasses the `invoice_sent_at` gate for associates.
-- Stage-1 Preliminary Meeting gained the status **"Request no meeting"** (auto-set by FT confirm). **The STORED literal is unchanged by the 2026-09-04 vocabulary rework** — `actions/pft/ft-response.ts` writes exactly this string, so only the UI label moved, to *"Requested no meeting"*. The other three outcomes are now `Completed - Send Deposit` / `Completed - No Deposit` / `No Show`; legacy `Completed` rows read as *No Deposit* and were not backfilled. See [advisor-accountant-onboarding.md](advisor-accountant-onboarding.md).
+- Stage-1 Preliminary Meeting gained the status **"Request no meeting"** (auto-set by FT confirm until 2026-12-01, by the decision email's *No Meeting Needed* button since; *Meeting requested* is its open twin). **The STORED literal is unchanged by the 2026-09-04 vocabulary rework** — `actions/pft/ft-response.ts` wrote exactly this string, so only the UI label moved, to *"Requested no meeting"*. The other three outcomes are now `Completed - Send Deposit` / `Completed - No Deposit` / `No Show`; legacy `Completed` rows read as *No Deposit* and were not backfilled. See [advisor-accountant-onboarding.md](advisor-accountant-onboarding.md).
 
 ## Backend files (`actions/pft/`)
-`_shared.ts` (PF_EMAILS, notify helpers, `ftButtons` + `undecidedButtons(base, options)` + `undecidedOptionsHtml` + `undecidedChoices`, template/sandbox/progress
-helpers), `meeting-email.ts`, `decision-email.ts`, `ft-response.ts`, `undecided-email.ts`,
+`_shared.ts` (PF_EMAILS, notify helpers, `undecidedButtons(base, options, askedSoFar)` + `decisionButtonsFor(base, eng)` +
+`questionLoopFor(eng)` + `undecidedOptionsHtml` + `undecidedChoices`, template/sandbox/progress
+helpers), `meeting-email.ts`, `decision-email.ts`, `ft-response.ts` (retired no-op), `undecided-email.ts`,
 `undecided-response.ts`, `discovery.ts`, `sweep.ts`, `load-engagement.ts`; Tailored Route: `tailored-decision-email.ts`,
-`tailored-question.ts`, `tailored-question-reply.ts` (+ `actions/clients/overview-tailored.ts`).
+`tailored-question.ts`, `tailored-question-reply.ts` (the questions loop, BOTH tracks since 2026-12-01; + `actions/clients/overview-tailored.ts`).
 Dispatched: `automation_PFT_meetingemail`/`_decisionemail`/**`_undecided`** + `pft_load_engagement` +
 `automation_TRA_decisionemail`/`_questionreply` (AUTH);
 `automation_PFT_ftresponse`/**`_undecided_response`**/`_undecided_peek`/`_sweep`/`_loaddiscovery`/`_submitdiscovery` +
@@ -307,7 +336,9 @@ Dispatched: `automation_PFT_meetingemail`/`_decisionemail`/**`_undecided`** + `p
 
 ## Frontend
 `components/admin/pft/PFTEngagementTrack.jsx` (track UI + `PFTTrackSkeleton` + the `DecisionStep` 4-button step
-+ `DecisionHistory`/AI PC Admin cascade), `pages/PftFtDecidePage.jsx` (`/pft-ft-decide`),
-`pages/PftDecidePage.jsx` (`/pft-decide` — the undecided 3-button client page), `pages/PftDiscoveryPage.jsx`
-(`/pft-discovery`). Tailored Route: `components/admin/pft/TailoredRouteTrack.jsx`, `pages/TailoredDecidePage.jsx`
++ `DecisionHistory`/AI PC Admin cascade), `pages/PftFtDecidePage.jsx` (`/pft-ft-decide`, a static retired note since
+2026-12-01), `pages/PftDecidePage.jsx` (`/pft-decide` — the old Undecided email's page, kept for older links),
+`pages/PftDiscoveryPage.jsx` (`/pft-discovery`), `components/shared/PathDecisionPage.jsx` (the page body both decide
+pages share), `components/admin/pft/DecisionQuestionRow.jsx` (a question + reply box), `components/admin/pft/PostMeetingDecision.jsx`
+(the Post Meeting Decision Email step + its history, both trackers since 2026-12-01). Tailored Route: `components/admin/pft/TailoredRouteTrack.jsx`, `pages/TailoredDecidePage.jsx`
 (`/tailored-decide`), `components/shared/accountantPrograms.js`. Nav: ClientDetail "Back to Accountants" restore + Phase-6 deep-link into Accountant Onboarding.
