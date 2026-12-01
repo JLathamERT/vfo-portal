@@ -9,6 +9,23 @@
 
 ---
 
+## 2026-12-01 — Member-paying tax plans: type the client's price, the portal works out what we request — by Jake
+
+**Why.** The 2026-11-30 label (*Amount to request from the member*) still left the team doing the sum by hand. Tracy suggested typing the client's full price and letting the portal take off the member's third. Jake's rules: on a member-paying classic plan the member always keeps 1/3; everything (the 3-payment rule, the 50/50 Tax Planner / VFOS split) runs on the requested amount, as before. Direct plans were left as they are for now.
+
+**Website.** `TaxPrioritiesTab.jsx`, on a member-paying classic plan:
+- A new **Client's price (gross)** box, with *"The member keeps $X (1/3). We request the other 2/3 below."* under it.
+- Under it, read-only, **Amount we're requesting from the member** = 2/3 of the gross to the cent (`memberPaysRequest`). The payment schedule and the revenue split work from that amount, unchanged. It is what is saved as `total_fee`.
+- The same pair on the decision form (Yes and Rapid), `TaxPricingForm` and the Undecided projected box (*Projected client's price (gross)* / *Projected amount we're requesting from the member*). The Tax 4/5 *Amend fee* box takes the new client's price and shows *Amount we're requesting from the member: $X · the member keeps $Y (1/3)* under it.
+- The gross is kept in the step's saved answers as `grossFee` (the backend ignores it), so a reopened step shows both numbers. Steps saved before this show their single number.
+- Member paying or not: the box the agreement is drawn from says *This is the amount shown on the agreement.*, and the Undecided projected box has one line, *Only the initial retainer is quoted for now. The rest follows once they commit.*
+
+No backend change.
+
+**Tested on the test site** (dev server, Jake): the decision form on test client 10001-003, member paying Yes and No, Yes and Undecided; gross 6500 gave $4,333.33 requested with a 2-payment schedule and a $2,166.67 / $2,166.66 split, 46500 gave $31,000 and 3 payments, 45750 gave the $30,000-$31,000 band. Submitted at 6500: the plan saved `total_fee` 4333.33, the member-paying 50/50 split and the gross in the step's answers, and the test agreement was sent. `TaxPricingForm` and *Amend fee* were read in code, not clicked (no test plan at those steps with member paying on).
+
+---
+
 ## 2026-11-30 (d) — Member-paying tax plans: the fee box says it wants the amount to request from the member — by Jake
 
 **Why.** On a member-paying plan the team enters what VFO bills the member. When the member keeps a share, that is less than the client's price. The box was labelled *Total tax planning fee* with no hint, so a live plan was priced at the client's full price, and its agreement had to be revoked and the decision step reset by hand (details in the private Issue tracker, not here).

@@ -99,10 +99,56 @@ const THREE_PAYMENT_THRESHOLD = 30000
 const THREE_PAYMENT_MIN = 31000
 const INITIAL_RETAINER_FLAT = 15000
 const FEE_TOTAL_RANGE_MESSAGE = `Total fee must be greater than $0 and no more than $${MAX_TOTAL_FEE.toLocaleString('en-US')}`
-// Member paying on the client's behalf: the box takes what VFO bills the member,
-// which is less than the client's price when the member keeps a share (Jake 2026-11-30).
-const MEMBER_PAYS_FEE_LABEL = 'Amount to request from the member'
-const MEMBER_PAYS_FEE_HINT = "What the member pays VFO, not the client's price. If the member is keeping a share, enter what's left after it."
+// Member paying on the client's behalf, classic plans (Jake 2026-12-01): the team
+// types the client's full price and the member keeps a third, so VFO requests the
+// other two thirds. That requested amount is the plan's total fee: the schedule,
+// the 3-payment rule and the 50/50 split all run on it, as before. Direct plans
+// keep the single box (their 45/45/10 split is taken from the full price).
+const MEMBER_PAYS_REQUEST_LABEL = "Amount we're requesting from the member"
+// Under the fee box the agreement is drawn from, member paying or not (Jake 2026-12-01).
+const AGREEMENT_AMOUNT_NOTE = 'This is the amount shown on the agreement.'
+// Under the Undecided projected box, member paying or not (Jake 2026-12-01).
+const UNDECIDED_QUOTE_NOTE = 'Only the initial retainer is quoted for now. The rest follows once they commit.'
+// Two thirds of the gross, to the cent; the member's third takes the leftover cent.
+// Blank stays blank, and anything unparseable is passed through so the range check
+// under the requested box refuses it.
+function memberPaysRequest(raw) {
+  const cleaned = String(raw ?? '').replace(/[$,\s]/g, '')
+  if (cleaned === '') return ''
+  const grossCents = Math.round(parseFloat(cleaned) * 100)
+  if (!Number.isFinite(grossCents) || grossCents <= 0) return cleaned
+  return (Math.round((grossCents * 2) / 3) / 100).toFixed(2)
+}
+function memberPaysKeeps(raw) {
+  const net = memberPaysRequest(raw)
+  const grossCents = Math.round(parseFloat(String(raw ?? '').replace(/[$,\s]/g, '')) * 100)
+  if (net === '' || !Number.isFinite(grossCents) || grossCents <= 0) return null
+  return (grossCents - Math.round(parseFloat(net) * 100)) / 100
+}
+
+// The client's-price box shown above the requested amount on a member-paying plan.
+function MemberGrossField({ label = "Client's price (gross)", hint, value, onChange, readOnly = false, inputStyle, readOnlyInput, labelStyle }) {
+  const keeps = memberPaysKeeps(value)
+  return (
+    <div style={{ marginBottom: '12px' }}>
+      <label style={labelStyle}>{label}</label>
+      <div style={{ position: 'relative' }}>
+        <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
+        <input
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          placeholder="0.00"
+          readOnly={readOnly}
+          style={{ ...(readOnly ? readOnlyInput : inputStyle), paddingLeft: '28px' }}
+        />
+      </div>
+      <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>
+        {keeps != null ? `The member keeps $${fmtMoney(keeps)} (1/3). We request the other 2/3 below.` : 'The full price the client is paying. The member keeps 1/3; we request the other 2/3 below.'}
+        {hint && !readOnly ? ` ${hint}` : ''}
+      </div>
+    </div>
+  )
+}
 
 // clients.id allowed to quote a CUSTOM initial retainer in place of the flat
 // $15,000 at the Tax 3 decision — Chris Colby (59481-002). Mirrors the edge
@@ -863,7 +909,7 @@ function PhasePill({ state, detail = '' }) {
 // (the custom initial retainer) — without it that caller would print the total's
 // range error under a perfectly good total. `children` renders between the hint
 // and the derived preview, so such a caller can put its own control there.
-function TotalFeeField({ label, hint, value, onChange, split, readOnly = false, projected = false, inputStyle, readOnlyInput, labelStyle, rangeInvalid = null, children = null }) {
+function TotalFeeField({ label, hint, value, onChange, split, readOnly = false, projected = false, inputStyle, readOnlyInput, labelStyle, rangeInvalid = null, note = null, children = null }) {
   const invalid = rangeInvalid !== null ? rangeInvalid : (!readOnly && !split && String(value || '').trim() !== '')
   return (
     <div>
@@ -878,6 +924,7 @@ function TotalFeeField({ label, hint, value, onChange, split, readOnly = false, 
           style={{ ...(readOnly ? readOnlyInput : inputStyle), paddingLeft: '28px', ...(invalid ? { borderColor: '#e74c3c' } : {}) }}
         />
       </div>
+      {note && <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>{note}</div>}
       {hint && !readOnly && <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>{hint}</div>}
       {invalid && <div style={{ color: '#e74c3c', fontWeight: 500, fontSize: '12px', marginTop: '6px' }}>{FEE_TOTAL_RANGE_MESSAGE}</div>}
       {children}
@@ -957,7 +1004,12 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
     implementation: plan?.implementation_charge_status === 'succeeded',
   }
 
-  const preview = mode === 'amend' ? amendFeePreview(plan, stage, totalInput) : null
+  // Member paying on a classic plan: the box takes the client's new price and the
+  // amendment is two thirds of it (see memberPaysRequest).
+  const grossMode = plan?.member_paying_on_behalf === true && plan?.tax_route !== 'direct'
+  const newTotal = grossMode ? memberPaysRequest(totalInput) : totalInput
+  const keeps = grossMode ? memberPaysKeeps(totalInput) : null
+  const preview = mode === 'amend' ? amendFeePreview(plan, stage, newTotal) : null
   const canSubmitAmend = !!preview?.split && !busy
 
   async function submit(kind) {
@@ -967,7 +1019,7 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
     try {
       const body = { tax_plan_id: plan.id, stage }
       if (kind === 'keep') body.keep = true
-      else body.new_total = totalInput
+      else body.new_total = newTotal
       const res = await callApi(act('automation_TAX_amend_fee'), body)
       // The server re-checks every money guard (retainer settled, decision not
       // yet sent, nothing in flight) — show its refusal verbatim and leave the
@@ -1082,7 +1134,7 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
           {current && <FeeBreakdown split={readOnly ? { ...current, refundOwed: 0 } : current} paidFlags={paidFlags} />}
           {mode === 'amend' && (
             <div style={{ marginTop: '10px' }}>
-              <label style={{ display: 'block', fontSize: '11px', color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>{plan?.member_paying_on_behalf === true ? `New ${MEMBER_PAYS_FEE_LABEL.toLowerCase()}` : 'New total fee'}</label>
+              <label style={{ display: 'block', fontSize: '11px', color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>{grossMode ? "New client's price (gross)" : 'New total fee'}</label>
               <div style={{ position: 'relative', display: 'inline-block' }}>
                 <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
                 <input
@@ -1092,6 +1144,12 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
                   style={{ ...amendInputStyle, paddingLeft: '28px', ...(preview?.error ? { borderColor: '#e74c3c' } : {}) }}
                 />
               </div>
+              {grossMode && keeps != null && (
+                <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', fontWeight: 600, marginTop: '6px' }}>
+                  {MEMBER_PAYS_REQUEST_LABEL}: ${fmtMoney(parseFloat(newTotal))}
+                  <span style={{ fontWeight: 400, color: 'var(--vfo-muted)' }}> · the member keeps ${fmtMoney(keeps)} (1/3)</span>
+                </div>
+              )}
               <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>
                 {stage === 'tax4' && amendToCents(plan?.initial_retainer_amount) > 0
                   ? 'At $31,000 or more the 50:50 split is re-derived from the new total; the initial retainer is already paid, so only the final retainer and the implementation fee move. Below $31,000 the plan is two payments: the initial retainer already paid becomes the whole retainer and the rest is the implementation fee (it converts back if amended to $31,000 or more).'
@@ -1184,7 +1242,9 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   const [taxRiskMindset, setTaxRiskMindset] = useState(existing.taxRiskMindset || '')
   const [retainerPayment] = useState(existing.retainerPayment || '')
   const [implementationFee] = useState(existing.implementationFee || '')
-  const [totalFeeInput, setTotalFeeInput] = useState(existing.totalFee || '')
+  // What the admin types: the client's price on a member-paying classic plan,
+  // else the total itself (grossMode below decides which).
+  const [typedFee, setTypedFee] = useState(existing.grossFee ?? existing.totalFee ?? '')
   // Custom INITIAL retainer, allowlisted clients only — NOT the revenue
   // `splitType === 'Custom'` further down. A completed form that stored one
   // re-opens with the toggle already on, so view mode shows what was quoted.
@@ -1201,7 +1261,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   const [strategicPartnerShare, setStrategicPartnerShare] = useState(existing.strategicPartnerShare || '')
   const [potentialTaxSavings, setPotentialTaxSavings] = useState(existing.potentialTaxSavings || '')
   const [initialRetainer] = useState(existing.initialRetainer || '')
-  const [projectedTotalInput, setProjectedTotalInput] = useState(existing.totalFee || '')
+  const [typedProjected, setTypedProjected] = useState(existing.grossFee ?? existing.totalFee ?? '')
   const [presentationLink, setPresentationLink] = useState(existing.presentationLink || '')
   const [discountToggle, setDiscountToggle] = useState((existing.discountApplied != null && existing.discountApplied !== '') ? 'Yes' : 'No')
   const [discountApplied, setDiscountApplied] = useState((existing.discountApplied != null && existing.discountApplied !== '') ? String(existing.discountApplied) : '')
@@ -1211,6 +1271,12 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   // 2026-08-25 on is driven by the single total the admin types.
   const isLegacyFees = isLegacyFeeNotes(existing)
   const isLegacyUndecided = existing.initialRetainer !== undefined
+  // Member paying on a classic plan: the typed figure is the client's price and the
+  // total is two thirds of it. A form saved before 2026-12-01 has no grossFee and
+  // re-opens showing its single stored total.
+  const grossMode = memberPayingOnBehalf === 'Yes' && !isDirectPlan && (!isViewMode || existing.grossFee != null)
+  const totalFeeInput = grossMode ? memberPaysRequest(typedFee) : typedFee
+  const projectedTotalInput = grossMode ? memberPaysRequest(typedProjected) : typedProjected
   // The flat-$15,000 schedule the total alone implies. Also the only test of
   // whether the TOTAL is in range, and the gate for offering a custom split at
   // all (the custom initial only exists on a 3-payment total).
@@ -1306,6 +1372,12 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
     if (decision === 'Rapid' && !window.confirm('Send the Rapid Route email?\n\nThe client (or the member, if the member is paying) receives the video, the agreement PDF and the Yes / I have questions / No buttons. The pricing above is saved now; the agreement goes out automatically if the client clicks Yes.')) return
     setSubmitting(true)
     const formData = { decision, presentationLink, memberPayingOnBehalf }
+    // Kept with the step's answers only, so the form re-opens on the client's price;
+    // the server reads totalFee (the requested amount) and ignores this key.
+    if (grossMode && (yesFields || decision === 'Undecided')) {
+      const gross = parseFloat(String(yesFields ? typedFee : typedProjected).replace(/[$,\s]/g, ''))
+      if (Number.isFinite(gross)) formData.grossFee = gross.toFixed(2)
+    }
     if (decision === 'Rapid') formData.videoLink = String(videoLink).trim()
     if (yesFields) {
       formData.taxRiskMindset = taxRiskMindset
@@ -1375,7 +1447,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
   const feeMissing = (yesFields && !feeSplit) || (decision === 'Undecided' && !projectedSplit)
   // The field prints the range error itself once something invalid is typed; this
   // only covers the still-blank case, so a greyed-out button always has a reason.
-  const feeBlank = feeMissing && String((yesFields ? totalFeeInput : projectedTotalInput) || '').trim() === ''
+  const feeBlank = feeMissing && String((yesFields ? typedFee : typedProjected) || '').trim() === ''
   // A requested custom initial retainer that is blank or out of range blocks the
   // submit (feeSplit is already null there — this states it in its own right so
   // the reason is not buried in feeMissing).
@@ -1461,18 +1533,28 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
                   </div>
                 </div>
               </>
-            ) : (
+            ) : (<>
+              {grossMode && (
+                <MemberGrossField
+                  value={typedFee}
+                  onChange={setTypedFee}
+                  readOnly={isViewMode}
+                  inputStyle={inputStyle}
+                  readOnlyInput={readOnlyInput}
+                  labelStyle={labelStyle}
+                />
+              )}
               <TotalFeeField
-                label={memberPaysSplit ? MEMBER_PAYS_FEE_LABEL : 'Total tax planning fee'}
-                hint={memberPaysSplit ? MEMBER_PAYS_FEE_HINT : undefined}
+                label={grossMode ? MEMBER_PAYS_REQUEST_LABEL : 'Total tax planning fee'}
                 value={totalFeeInput}
-                onChange={setTotalFeeInput}
+                onChange={setTypedFee}
                 split={feeSplit}
-                readOnly={isViewMode}
+                readOnly={isViewMode || grossMode}
                 inputStyle={inputStyle}
                 readOnlyInput={readOnlyInput}
                 labelStyle={labelStyle}
                 rangeInvalid={!isViewMode && !flatFeeSplit && String(totalFeeInput || '').trim() !== ''}
+                note={AGREEMENT_AMOUNT_NOTE}
               >
                 {customInitialOffered && (
                   <div style={{ marginTop: '10px' }}>
@@ -1516,7 +1598,7 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
                   </div>
                 )}
               </TotalFeeField>
-            )}
+            </>)}
           </div>
 
           <div style={sectionStyle}>
@@ -1640,15 +1722,25 @@ function TaxDecisionForm({ task, plan, saveTask, taxSpecialistId, existingData, 
           </div>
           {!isLegacyUndecided && (
             <div style={{ marginTop: '12px' }}>
+              {grossMode && (
+                <MemberGrossField
+                  label="Projected client's price (gross)"
+                  value={typedProjected}
+                  onChange={setTypedProjected}
+                  readOnly={isViewMode}
+                  inputStyle={inputStyle}
+                  readOnlyInput={readOnlyInput}
+                  labelStyle={labelStyle}
+                />
+              )}
               <TotalFeeField
-                label={memberPaysSplit ? `Projected ${MEMBER_PAYS_FEE_LABEL.toLowerCase()}` : 'Projected total tax planning fee'}
-                hint={memberPaysSplit
-                  ? `${MEMBER_PAYS_FEE_HINT} The member is quoted the initial retainer only.`
-                  : 'The client is quoted the initial retainer only — the rest of the schedule follows once they commit.'}
+                label={grossMode ? `Projected ${MEMBER_PAYS_REQUEST_LABEL.toLowerCase()}` : 'Projected total tax planning fee'}
+                note={UNDECIDED_QUOTE_NOTE}
                 value={projectedTotalInput}
-                onChange={setProjectedTotalInput}
+                onChange={setTypedProjected}
                 split={projectedSplit}
-                readOnly={isViewMode}
+                readOnly={isViewMode || grossMode}
+                rangeInvalid={!isViewMode && !projectedSplit && String(projectedTotalInput || '').trim() !== ''}
                 projected
                 inputStyle={inputStyle}
                 readOnlyInput={readOnlyInput}
@@ -1718,7 +1810,7 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
   const isDironInsley = memberNumber === DISCOUNT_MEMBER_NUMBER
   const needsPlannerAllocation = !plan?.tax_planner_id
   const [taxRiskMindset, setTaxRiskMindset] = useState('')
-  const [totalFeeInput, setTotalFeeInput] = useState('')
+  const [typedFee, setTypedFee] = useState('')
   const [splitType, setSplitType] = useState('')
   const [memberShare, setMemberShare] = useState('')
   const [taxPlannerShare, setTaxPlannerShare] = useState('')
@@ -1727,6 +1819,11 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
   const [discountToggle, setDiscountToggle] = useState('No')
   const [discountApplied, setDiscountApplied] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  // Member paying on a classic plan: the typed figure is the client's price and the
+  // total is two thirds of it (see memberPaysRequest).
+  const grossMode = plan?.member_paying_on_behalf === true && plan?.tax_route !== 'direct'
+  const totalFeeInput = grossMode ? memberPaysRequest(typedFee) : typedFee
 
   // This form only ever prices a NEW plan, so there is no legacy shape to render.
   const feeSplit = feeSplitFromInput(totalFeeInput)
@@ -1818,6 +1915,7 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
       await onSubmit({
         taxRiskMindset,
         totalFee: feeSplit.total.toFixed(2),
+        ...(grossMode ? { grossFee: parseFloat(String(typedFee).replace(/[$,\s]/g, '')).toFixed(2) } : {}),
         splitType: isDirectPlan ? 'Direct 45/45/10' : splitType,
         memberShare,
         taxPlannerShare,
@@ -1847,12 +1945,22 @@ function TaxPricingForm({ submitLabel = 'Submit', onSubmit, onCancel, memberCate
 
       <div style={sectionStyle}>
         <div style={{ fontSize: '12px', color: '#0095ff', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>Fee details</div>
+        {grossMode && (
+          <MemberGrossField
+            value={typedFee}
+            onChange={setTypedFee}
+            inputStyle={inputStyle}
+            labelStyle={labelStyle}
+          />
+        )}
         <TotalFeeField
-          label={memberPaysSplit ? MEMBER_PAYS_FEE_LABEL : 'Total tax planning fee'}
-          hint={memberPaysSplit ? MEMBER_PAYS_FEE_HINT : undefined}
+          label={grossMode ? MEMBER_PAYS_REQUEST_LABEL : 'Total tax planning fee'}
           value={totalFeeInput}
-          onChange={setTotalFeeInput}
+          onChange={setTypedFee}
           split={feeSplit}
+          readOnly={grossMode}
+          rangeInvalid={!feeSplit && String(totalFeeInput || '').trim() !== ''}
+          note={AGREEMENT_AMOUNT_NOTE}
           inputStyle={inputStyle}
           readOnlyInput={{ ...inputStyle, opacity: 0.6, pointerEvents: 'none' }}
           labelStyle={labelStyle}
