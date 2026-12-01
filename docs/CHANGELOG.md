@@ -9,6 +9,36 @@
 
 ---
 
+## 2026-12-01 (b) — Accountant decisions: PFT gets Tailored Route's decision email, with meeting buttons; no follow-up email — by Jake
+
+**Why.** When an accountant picked VFO FT or VFO Associate, the portal created the Accountant Onboarding record AND drafted a separate follow-up email (*"I don't need another meeting - confirm onboarding"* / *"I'd like another meeting"*). On live the draft sat unsent while the team worked the onboarding and the agreement went out. Jake: the end of Partnership Fast Track works exactly like Tailored Route, and the accountant answers once, from one email: a path with or without a meeting, No, or typed questions back and forth. The meeting is arranged inside Accountant Onboarding.
+
+**Backend.**
+- `automation_TRA_decisionemail` also serves PFT's decision step (task *Accountant decision confirmation email*); the row keeps `track='pft'`. Both programs send `TRA_decision`, `TRA_decision_reminder`, `TRA_question_reply` and `TRA_decision_no`; only the question bell differs (`PFT_question_asked`, *Answer the Partnership Fast Track question from*).
+- The email's buttons (`tailoredButtons`): each offered path as *No Meeting Needed* / *Meeting Requested* (`&meeting=no|yes`), then No, then I have questions.
+- `automation_PFT_undecided_response` takes `meeting`: stores it on `ft_response` (`confirm` / `another_meeting`) and writes the onboarding's empty Preliminary Meeting as *Request no meeting* or the new **Meeting requested**, which is not a done step (`stage1Steps`, both sides). The PF's pick bell says which; a meeting request links the onboarding record.
+- `pft/decision-email.ts`: a path pick creates and links the onboarding and sends nothing. `pft/sweep.ts`: the follow-up tiers are gone and the decision reminder is `TRA_decision_reminder` on both programs, paused while a question is open. `automation_PFT_ftresponse` is a no-op for old emails' buttons.
+- Client Overview: Tailored loses *Follow-up email response* / *Arrange another meeting*; PFT gains *Accountant's choice* and *Reply to the accountant's question* and loses *Fast Track response*.
+- Migration `20261201120000_pft_questions_no_followup.sql` (data only): the `PFT_question_asked` rule; inactive: the eight follow-up templates plus `PFT_decision_undecided` and `PFT_decision_no`; off: the four `PFT_ft_*` rules. Nothing deleted.
+
+**Website.**
+- `components/admin/pft/PostMeetingDecision.jsx`: Tailored's step + history, now used by both trackers. PFT shows its decision step as *Post Meeting Decision Email* and hides the two empty *New Member Setup* phases (the onboarding rows sit under the step). An older PFT row decided by the admin's buttons shows its handoff rows.
+- `components/shared/PathDecisionPage.jsx`: the page body of `/tailored-decide` and `/pft-decide`; passes `meeting` and words the confirm card and thank-you for it. `/pft-ft-decide` is a static *No Further Action Needed* note for old links.
+- Accountant Onboarding: the Preliminary Meeting step shows *Meeting requested by the accountant* and stays open.
+- The PFT automation panel shows the meeting answer and *Questions asked*; the Email Editor labels the retired templates.
+
+**Onboarding Stage 1, advisor and accountant.** The Preliminary Meeting is now a question, *Would the advisor / accountant like a preliminary meeting?* (*Meeting requested by the …* / *… requested to skip this meeting*), under a *Preliminary Meeting* heading, all in one tinted box of sub-steps: the question, then on a request Meeting Reminder Setup (advisor only) and *Preliminary Onboarding Meeting* (Send Deposit / No Deposit / No Show). Same column, no schema change: the question writes *Meeting requested* / *Request no meeting*, the outcome replaces *Meeting requested*. `stage1Steps` gains `meeting_q` on both sides; `save_*_prelim_meeting` locks the question behind Team Member and an outcome behind a requested meeting (and the advisor's reminder); `advisor/meeting-reminder.ts` needs a requested meeting. Screen: `PrelimMeetingSteps.jsx`.
+
+**Also fixed (found while testing).** After arriving by a deep link (`?tab=accountants&section=accountant_onboarding&onboarding=…`), opening a row on Advisor Onboarding jumped to the ACCOUNTANT onboarding with the same id. AdminPortal strips a consumed deep link with `history.replaceState`, which react-router never sees, so both onboarding screens rebuilt the URL from stale `searchParams` and re-fired the old link. They now build it from `window.location.search` (`liveParams`), on open and on Back.
+
+**Email wording.** The No button reads *No - Not Moving Forward*. `TRA_decision_reminder` drops its *If you have any questions…* line (the button says it).
+
+**Live data.** No accountant on either program was waiting on a decision email. Six have an old unanswered follow-up; their buttons now land on the note and change nothing. Live needs migration `20261201120000` at release, after the backend.
+
+**Tested** on the test site (dev server + `vfo-admin-api-jake` v128-v131, Jake): the PFT decision step and email, questions and reply on PFT, both meeting buttons, Stage 1 on accountant and advisor (skip, request, reminder skip, No Show), the old follow-up link, the id mix-up. Not exercised and first live use: Issue JLathamERT/vfo-edge-functions#672. The calendar link Ian asked for: #673. Gotchas #810-#812.
+
+---
+
 ## 2026-12-01 — Member-paying tax plans: type the client's price, the portal works out what we request — by Jake
 
 **Why.** The 2026-11-30 label (*Amount to request from the member*) still left the team doing the sum by hand. Tracy suggested typing the client's full price and letting the portal take off the member's third. Jake's rules: on a member-paying classic plan the member always keeps 1/3; everything (the 3-payment rule, the 50/50 Tax Planner / VFOS split) runs on the requested amount, as before. Direct plans were left as they are for now.

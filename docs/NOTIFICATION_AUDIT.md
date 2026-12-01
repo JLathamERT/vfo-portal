@@ -77,7 +77,7 @@
 > | **Membership Fees** | **8** *(7 re-derived live 2026-10-30 + `MONEY_MAPPING_ert_transfer_failed` from migration `20261030170000`, 2026-10-31 — not re-counted live)* | ✗ no section |
 > | **Notes** *(NEW area 2026-11-13)* | **1** | ✗ no section — `NOTES_mention`, the client-note tag bell: [flows/notifications.md](flows/notifications.md) *Client notes — @mentions* |
 > | **Portal Backlog** *(NEW area 2026-11-17)* | **5** | ✗ no section — the `BACKLOG_*` bells (team only, no email): [flows/portal-backlog.md](flows/portal-backlog.md) *Bells* |
-> | Partnership Fast Track | **12** *(+ `TRA_question_asked` 2026-11-12, `PFT_decision_picked` 2026-11-13 — not re-counted live)* | **10** |
+> | Partnership Fast Track | **12** *(+ `TRA_question_asked` 2026-11-12, `PFT_decision_picked` 2026-11-13, `PFT_question_asked` 2026-12-01; 4 `PFT_ft_*` switched off 2026-12-01 — not re-counted live)* | **10** |
 > | Payment Continuation | 2 | 2 ✓ |
 > | Payment Failure Alerts | **20** | **19** |
 > | Regular Priorities (MAP 4) | 4 | 4 ✓ |
@@ -336,13 +336,14 @@
 | **Discovery form submitted** — An accountant prospect submitted the PFT discovery form. | FYI | Assigned PF | Public /pft-discovery form submit — instant |
 | **Discovery form reminder email** — Reminder email to the accountant prospect to complete the discovery form. | Reminder email | The accountant (email) | Daily PFT sweep — after **2 business day(s)** (editable) |
 | **Discovery form stalled** — The discovery form is still incomplete after the reminder window - asks the PF to follow up. | FYI | Assigned PF | Daily PFT sweep — after **4 business day(s)** (editable) |
-| **Fast Track decision reminder email** — Reminder email re-sending the two VFO Fast Track decision buttons to the accountant prospect. | Reminder email | The accountant (email) | Daily PFT sweep — after **2 business day(s)** (editable) |
-| **Fast Track decision stalled** — The accountant has not clicked a VFO Fast Track decision button - asks the PF to follow up. | FYI | Assigned PF | Daily PFT sweep — after **4 business day(s)** (editable) |
+| **Fast Track decision reminder email** — Reminder email re-sending the two VFO Fast Track decision buttons to the accountant prospect. | Reminder email | The accountant (email) | Daily PFT sweep — after **2 business day(s)** (editable). **Retired 2026-12-01** (the follow-up email was removed; rule switched off). |
+| **Fast Track decision stalled** — The accountant has not clicked a VFO Fast Track decision button - asks the PF to follow up. | FYI | Assigned PF | Daily PFT sweep — after **4 business day(s)** (editable). **Retired 2026-12-01** (the follow-up email was removed; rule switched off). |
 | **VFO Associate confirmed** — An admin confirmed the prospect as a VFO Associate and handed off to Accountant Onboarding. | FYI | Assigned PF | Admin PFT decision step — instant. **No code fires this rule** (grep 2026-11-13); the pick bell below covers the accountant's own click |
-| **The accountant picked an option on the decision email** (`PFT_decision_picked`, NEW 2026-11-13, sort 65) — VFO FT / VFO Associate / No on the PFT or Tailored Route decision email. | FYI | Assigned PF (all admins when none) | `automation_PFT_undecided_response` after the pick — instant |
-| **Fast Track onboarding confirmed** — The accountant clicked Confirm Onboarding in the Fast Track email. | FYI | Assigned PF | Client click on Fast Track email — instant |
-| **Fast Track: another meeting requested** — The accountant clicked I'd Like Another Meeting in the Fast Track email. | FYI | Assigned PF | Client click on Fast Track email — instant |
+| **The accountant picked an option on the decision email** (`PFT_decision_picked`, NEW 2026-11-13, sort 65) — VFO FT / VFO Associate / No on the PFT or Tailored Route decision email. | FYI | Assigned PF (all admins when none) | `automation_PFT_undecided_response` after the pick — instant Since 2026-12-01 the title adds the meeting answer (*- no meeting needed* / *- meeting requested*); a meeting request links the onboarding record. |
+| **Fast Track onboarding confirmed** — The accountant clicked Confirm Onboarding in the Fast Track email. | FYI | Assigned PF | Client click on Fast Track email — instant. **Retired 2026-12-01** (the follow-up email was removed; rule switched off). |
+| **Fast Track: another meeting requested** — The accountant clicked I'd Like Another Meeting in the Fast Track email. | FYI | Assigned PF | Client click on Fast Track email — instant. **Retired 2026-12-01** (the follow-up email was removed; rule switched off). |
 | **Tailored Route: the accountant asked a question** (`TRA_question_asked`, NEW 2026-11-12, sort 90) — *I have questions* on the Tailored Route decision email. | **Action required** | Assigned PF (all admins when none) | `/tailored-decide` question submit — instant; cleared by the reply or the accountant's pick |
+| **Partnership Fast Track: the accountant asked a question** (`PFT_question_asked`, NEW 2026-12-01, sort 91) — *I have questions* on the PFT decision email (the Post Meeting Decision Email, shared with Tailored Route). | **Action required** | Assigned PF (all admins when none) | `/tailored-decide` question submit — instant; cleared by the reply or the accountant's pick |
 
 ### Growth Plan (2)
 

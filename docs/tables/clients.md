@@ -200,7 +200,7 @@ Per-accountant state for the Partnership Fast Track engagement track (added 2026
 | `discovery_email_sent_at` | timestamptz | Meeting-2 send timer (drives the 2-day reminder / 4-day PF notice) |
 | `discovery_reminder_sent_at` | timestamptz | 2-day reminder guard |
 | `discovery_pf_notified_at` | timestamptz | 4-day PF-notice guard |
-| `ft_response_token` | text | token for the VFO Fast Track email buttons (`/pft-ft-decide`) |
+| `ft_response_token` | text | token for the VFO Fast Track email buttons (`/pft-ft-decide`). **History only since 2026-12-01** (this and the other `ft_*` columns): the follow-up email was removed and nothing writes them. |
 | `ft_email_sent_at` | timestamptz | FT decision-email send timer |
 | `ft_response` | text | `confirm` \| `another_meeting` (idempotency) |
 | `ft_response_at` | timestamptz | |
@@ -218,4 +218,4 @@ Per-accountant state for the Partnership Fast Track engagement track (added 2026
 
 **Touched by:** `automation_PFT_meetingemail`, `automation_PFT_decisionemail`, `automation_PFT_ftresponse`, `automation_PFT_loaddiscovery`, `automation_PFT_submitdiscovery`, `automation_PFT_sweep`, `pft_load_engagement`, `automation_stall_ack`.
 
-> Also added 2026-06-05: `accountant_onboarding.accountant_type` (`'VFO FT'` | `'VFO Associate'` | NULL) — associates skip Stages 1-2; and `accountant_onboarding.prelim_meeting_status` gained the value `'Request no meeting'` (auto-set by the PFT FT "confirm" response).
+> Also added 2026-06-05: `accountant_onboarding.accountant_type` (`'VFO FT'` | `'VFO Associate'` | NULL) — associates skip Stages 1-2; and `accountant_onboarding.prelim_meeting_status` gained the value `'Request no meeting'` (auto-set by the PFT FT "confirm" response). **2026-12-01:** on both `accountant_onboarding` and `advisor_onboarding` the column also holds the Stage 1 meeting QUESTION — `'Meeting requested'` (outcome still to come) or `'Request no meeting'` (skip) — and an outcome replaces `'Meeting requested'`; read it through `meetingWanted` / `prelimOutcome` (#811, [flows/advisor-accountant-onboarding.md](../flows/advisor-accountant-onboarding.md)).
