@@ -23,6 +23,7 @@ import OnboardingHero from './OnboardingHero'
 import OnboardingAgreementName from './OnboardingAgreementName'
 import { cleanText, formatPersonName, nameHasBadChars, nameHasTwoPeople, NAME_CHARS_CONTACT_MESSAGE, ONE_MEMBER_NAME_MESSAGE } from '../../lib/formatters'
 import { stage1Lock, createMemberLock, isTier1Onboarding, isConnectedAssociate, tier1MonthlyFee, tier1AdvisorPays, paymentClearing } from './onboardingOrder'
+import PrelimMeetingSteps from './PrelimMeetingSteps'
 import { readable } from '../shared/readableColor'
 import { BackLink, cardBox, formInput, ProfileCard } from '../shared/ProfileKit'
 
@@ -93,8 +94,6 @@ function accountantTier1MoneyEmails(advisorPays) {
 
 // Rows written before the outcome was split into deposit/no-deposit carry the
 // bare 'Completed' — it means "no deposit", so it displays and gates as that.
-const LEGACY_PRELIM_STATUS = 'Completed'
-const PRELIM_NO_DEPOSIT = 'Completed - No Deposit'
 const PRELIM_SEND_DEPOSIT = 'Completed - Send Deposit'
 
 // A ?onboarding=<id> link opens its record ONCE per navigation. Tab switches do
@@ -102,6 +101,11 @@ const PRELIM_SEND_DEPOSIT = 'Completed - Send Deposit'
 // again — remembering the consumed location key sends the admin to the list
 // instead of back into the last person. A reload starts fresh and stays on it.
 let consumedOnboardingLinkKey = null
+// The URL to build on is the LIVE one. AdminPortal consumes a ?tab=&section= deep
+// link and strips it with history.replaceState, which react-router never sees, so
+// its searchParams still hold the old tab/section: writing them back re-fires that
+// link (2026-12-01: an advisor row opened the ACCOUNTANT onboarding with the same id).
+const liveParams = () => new URLSearchParams(window.location.search)
 
 export default function AccountantOnboarding() {
   const [view, setView] = useState('list')
@@ -174,11 +178,11 @@ export default function AccountantOnboarding() {
     return <OnboardingDetail id={selectedId} onBack={() => {
       setView('list'); setSelectedId(null); loadList()
       // Clear a consumed/stale deep-link param so a deleted id can't re-open.
-      if (searchParams.get('onboarding')) { const n = new URLSearchParams(searchParams); n.delete('onboarding'); n.delete('_n'); setSearchParams(n, { replace: true }) }
+      if (searchParams.get('onboarding')) { const n = liveParams(); n.delete('onboarding'); n.delete('_n'); setSearchParams(n, { replace: true }) }
     }} />
   }
 
-  const openOnboarding = (ob) => { setSelectedId(ob.id); setView('detail'); const n = new URLSearchParams(searchParams); n.set('onboarding', String(ob.id)); setSearchParams(n, { replace: true }) }
+  const openOnboarding = (ob) => { setSelectedId(ob.id); setView('detail'); const n = liveParams(); n.set('onboarding', String(ob.id)); setSearchParams(n, { replace: true }) }
 
   return (
     <div style={{ padding: '24px', maxWidth: '1500px', margin: '0 auto' }}>
@@ -457,7 +461,6 @@ function OnboardingDetail({ id, onBack }) {
   const depositSent = !!ob.deposit_email_sent_at
   const lockFor = (key) => stage1Lock(ob, 'accountant', key)
   const createLock = createMemberLock(ob, 'accountant')
-  const prelimSelectValue = prelimStatus === LEGACY_PRELIM_STATUS ? PRELIM_NO_DEPOSIT : (prelimStatus || '')
 
   const tdGreen = stepSend
 
@@ -670,16 +673,10 @@ function OnboardingDetail({ id, onBack }) {
             {ob.onboarding_team_member && !ONBOARDING_TEAM_MEMBER_NAMES.includes(ob.onboarding_team_member) && <option value={ob.onboarding_team_member}>{ob.onboarding_team_member}</option>}
           </select>
         </Row>
-        <Row label="Preliminary Meeting" done={!!prelimStatus} date={ob.prelim_meeting_status_at}
-          locked={!prelimStatus && !!lockFor('prelim')} lockedHint={lockFor('prelim')}>
-          <select value={prelimSelectValue} onChange={e => savePrelimMeeting(e.target.value)} disabled={saving || depositSent} title={depositSent ? 'A deposit link has already been sent' : undefined} style={{ ...selectStyle, color: 'var(--vfo-ink)' }}>
-            <option value="">-- Select --</option>
-            {(!tier1 || prelimStatus === PRELIM_SEND_DEPOSIT) && <option value={PRELIM_SEND_DEPOSIT}>{PRELIM_SEND_DEPOSIT}</option>}
-            <option value={PRELIM_NO_DEPOSIT}>{tier1 ? 'Completed' : PRELIM_NO_DEPOSIT}</option>
-            <option value="No Show">No Show</option>
-            <option value="Request no meeting">Requested no meeting</option>
-          </select>
-        </Row>
+        {/* The meeting question and, on a requested meeting, its outcome as a sub-step
+            (2026-12-01, PrelimMeetingSteps). The PFT / Tailored decision email's meeting
+            buttons answer the question too. */}
+        <PrelimMeetingSteps pipeline="accountant" ob={ob} tier1={tier1} saving={saving} depositSent={depositSent} lockFor={lockFor} selectStyle={selectStyle} onSave={savePrelimMeeting} />
         <Row label="Direct or Advisor Partnership" done={!!ob.accountant_partnership} date={ob.accountant_partnership_at}
           locked={!ob.accountant_partnership && !!lockFor('partnership')} lockedHint={lockFor('partnership')}>
           <select value={ob.accountant_partnership || ''} onChange={e => savePartnership(e.target.value)} disabled={saving || depositSent} title={depositSent ? 'A deposit link has already been sent' : undefined} style={{ ...selectStyle, color: 'var(--vfo-ink)' }}>
