@@ -9,6 +9,24 @@
 
 ---
 
+## 2026-12-02 — Two-step sign-in for the admin and tax planner portals; Sign out and passcode changes end sessions — by Jake
+
+**Why.** The 2026-12-02 security review (ledger Issue #696) found that no portal had two-step sign-in (#682) and that sessions outlived Sign out and passcode changes (#681): Sign out only cleared the browser copy, so a stolen token stayed valid for up to 8 hours even after a reset. Members are phase 2 (#698).
+
+**What changed.**
+- **Emailed sign-in code (admin + tax planner).** After a correct passcode, `admin_login` / `tax_planner_login` email a 6-digit code (template `LOGIN_SETUP` / `LOGIN_sign_in_code`, wording approved by Jake, To the person only, send mode) and answer `needs_code` + a random challenge. The new pre-auth `login_code_verify` takes challenge + code and only then creates the `admin_sessions` row. Same rules as the decision codes: newest code only, 15 minutes, single use, locked after 5 wrong tries; code stored as an HMAC, challenge as a SHA-256; at most 10 codes per person per hour. New `utils/login-code.ts`; `sameHex` exported from `utils/decision-code.ts`.
+- **Trust this device for 30 days.** A random 32-byte token kept in the browser (`localStorage`, per portal and email), stored hashed in `trusted_devices`; fixed 30 days. The passcode is still asked; only the code is skipped.
+- **`logout`** (pre-auth) deletes the session row; every Sign out calls it through `endSession()` in `src/lib/api.js`: the five portal shells plus the client page and the planner's member view.
+- **Passcode change or reset ends sessions.** New `utils/end-sessions.ts endSessionsFor`, called from `update_my_passcode`, the four `*_update_login` (the session making the change stays), `submit_login_setup` and the admin's `update_member_login` (all sessions end). For admin and tax planner it also forgets the person's trusted devices (Jake's call).
+- **Legacy `login` switched off** (Jake's call): it minted an admin session from the passcode alone and nothing called it; it now answers 410 (gotcha #817).
+- **Website:** `LoginCodeStep` (code box from `DecisionCodeCard`, trust choice as `SettingRow` + `Switch`) on `/admin/login` and `/tax-planner/login`; `login_code_verify` joins `LOGIN_ACTIONS` (#144). The pages also accept the old one-step answer, so the website ships first and the backend second.
+- **Scripts:** `smoke-pipelines.ps1` and the 11 other scripts that sign in as admin stop once for the code; the smoke gate gained two checks (a made-up challenge is 401, legacy `login` is 410).
+- **Database:** migration `20261202180000_login_codes_trusted_devices.sql` (two deny-all tables + the email template), applied on the test site 2026-12-02; live at release. Both tables join `STAGING_KEEP_TABLES`. Action count 741 → 743.
+
+**Tested (test site, Jake's copy `vfo-admin-api-jake` v140 + the dev server).** Right code signs in; 5 wrong codes lock it and the right code is then refused; an expired code is refused; Send a new code works; a trusted device skips the code (no code row, no email); Sign out deletes the session row (admin, tax planner, member checked in the database); a passcode change ended the other window's session and every older admin session and forgot the trusted device, and the next sign-in asked for a code; tax planner sign-in by code. Smoke gate against v140: 25/25 PASS. Anon probe of both tables `*/0`; security advisor at baseline. **Not click-tested:** the two inner Sign Out buttons (client page, planner member view), wired after the click-through with the same call; client and specialist Sign out (same code path as member).
+
+**Docs:** `architecture/04-auth-and-sessions.md`, `05-api-action-catalog.md`, `02-frontend-shell.md`, `03-edge-functions.md`, `tables/auth.md`, TEAM_RULES §4 (the smoke gate asks for the code; `-BaseUrl` for your own copy), gotcha #817, hub (#11 and #664 demoted from the curated list for size).
+
 ## 2026-12-02 — Security review: a lock on the public chain targets, a central storage-path guard — by Jake
 
 **Why.** Members kept asking how the portal protects their data and documents (access controls, encryption, hosting), and one wanted a document for his own compliance file. Jake asked for a whole-system security look first. Five read-only reviews ran in parallel (hosting and data flows, logins and sessions, access control, documents, website / secrets / supply chain), and every finding was then checked against the code or the live database before it was believed. Everything still open is a private Issue: ledger JLathamERT/vfo-edge-functions#696, follow-ups #679–#695, and #353 (this repo public) re-rated fix-now.

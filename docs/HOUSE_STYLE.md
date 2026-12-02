@@ -270,6 +270,7 @@ A square checkbox for a step, a step without `vfo-stepname`, a date in a differe
 - **Form:** `PageHeading`, `FormGrid` of `formLabel` + `formInput` (`formReadOnly` for locked fields), `ChoiceButtons`, `Switch`, `SaveBar` at the bottom. Not the older 10px 14px `inputStyle` copies (the 29 of them became `formInput`, 2026-11-28).
 - **Modal:** `shared/Modal.jsx` (moved from `backlog/BacklogModal.jsx`, 2026-11-28): overlay, 16px card, title with ×, the buttons in a footer bar, Escape or a click on the overlay closes it; a dialog that must not close mid-save passes an `onClose` that ignores the call while busy. Its `fieldLabel` / `inputStyle` / `errorText` go with it. Every centred pop-up is one; a side drawer (the backlog's), the Help document viewer and the phone nav drawer are not pop-ups.
 - **Automation & Config:** `PanelHero` (white card, gradient strip, stats) and `TableCard`.
+- **Sign-in code step** (admin and tax planner sign-in, 2026-12-02): `shared/LoginCodeStep.jsx` inside the sign-in page's `AuthShell`: the big 6-digit box of `DecisionCodeCard`, a `SettingRow` + `Switch` for "Trust this device for 30 days", one `btnPrimary`, and "Send a new code" as a text link. A future code step (members) reuses it.
 - **Emailed link and pay pages:** `TokenShell`; the lock emoji in the header of every `/…-pay` page (TEAM_RULES §2). Phone layout rules apply (TEAM_RULES §9).
 
 ---
