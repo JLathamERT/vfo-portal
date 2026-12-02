@@ -1,8 +1,10 @@
 # Events (the Elite VFO Collective)
 
-Tickets and registration for an event, built for the Elite VFO Collective 2027 (2026-11-25). Three screens: the member portal's **Events** tab, the public **`/events`** page and the admin **More ▾ → Events**. Tables: [../tables/events.md](../tables/events.md).
+Tickets and registration for an event, built for the Elite VFO Collective 2027 (2026-11-25). Four screens: the member portal's **Events** tab, the public **`/events`** page, the **Fusion page `/events/fusion`** (2026-12-02) and the admin **More ▾ → Events**. Tables: [../tables/events.md](../tables/events.md).
 
-**The switch.** `portal_feature_flags.events` (More ▾ → Feature Switches → *Events*, Off / On only). Off = no member tab, the public page is a plain *"There are no events open right now"* (the Black Friday page's no-sale look; nothing names the event, the tab title included), and every buy / register / search action refuses. More ▾ → Events works either way, and a buyer back from paying still gets the thank-you.
+**The switch.** `portal_feature_flags.events` (More ▾ → Feature Switches → *Events*, Off / On only). Off = no member tab, the public page and the Fusion page are a plain *"There are no events open right now"* (the Black Friday page's no-sale look; nothing names the event, the tab title included), and every buy / register / search / link action refuses. More ▾ → Events works either way, and a buyer back from paying still gets the thank-you.
+
+**The header** (`EventFacts`, every screen): the logo, the dates, the place, then `events.description` as a small italic line (the accredited sessions' dates, *"Special Accredited Member Sessions 8/17-8/18"*, Lindsay 2026-12-02), then `date_note`. Both are rows, changed without a release; `date_note` also goes into the emails' `[Event Location]`, `description` does not.
 
 ## Who pays
 
@@ -26,7 +28,8 @@ Tickets and registration for an event, built for the Elite VFO Collective 2027 (
 |---|---|
 | `EVENT_ticket_invoicereceipt` | Card at once, bank when it clears: the confirmation with **`INV-VFOC-<order>-NNNN`** / **`REC-VFOC-<order>-NNNN`** (`utils/events-html.ts`), latch `docs_emailed_at`. A portal order's pair is also filed in the member's ERT/VFOS Documentation vault |
 | `EVENT_ticket_ach_confirmation` | Bank payment on its way, latch `confirmation_sent_at` |
-| `EVENT_registration_confirmation` | A free registration saved or changed. `[ALSO_ATTENDING]` lists the people the member bought tickets for, or nothing |
+| `EVENT_registration_confirmation` | A free registration saved or changed (portal tab or Fusion page). `[ALSO_ATTENDING]` lists the people the member bought tickets for, or nothing. Says changes are made on the Events tab *"or from the registration link we emailed you"* (2026-12-02) |
+| `EVENT_registration_link` | The Fusion page's link (2026-12-02). To the member's own address only: no Cc, no Bcc, no `MEMBER` token, because the link is the credential |
 | `EVENT_refund_confirmation` | A refund, latch `event_refunds.email_sent_at` |
 
 `MEMBER` is filled only on a member's own portal order, so their additional contacts are Cc'd on theirs and never on a public buyer's.
@@ -36,6 +39,14 @@ Tickets and registration for an event, built for the Elite VFO Collective 2027 (
 `events_register` keeps ONE `event_orders` row per event and member (`kind='complimentary'`, unique index) and re-writes its people: rows are updated, added or cancelled, never duplicated. Nobody already checked in can be taken off. Nobody left = `cancelled`.
 
 **A member who leaves Tier 3** keeps their free places and can no longer edit them; Attendees flags them *No longer comes free* (Jake, 2026-11-25).
+
+## The Fusion page (`/events/fusion`, 2026-12-02)
+
+A link the team posts where only Fusion members read it (the Fusion Skool thread), for Tier 3 members with no portal sign-in yet (Jena). No sign-in and no admin check: the member proves who they are by opening their own inbox.
+
+1. **Ask for a link** (`events_fusion_request_link`): they type an email. If exactly ONE Tier 3 member has it as their `members.email`, `members.personal_email` or `member_logins.email` (case-blind exact match), `EVENT_registration_link` goes to that address with `/events/fusion?t=<token>`. Whatever happens, the answer is the same (*"If that email belongs to a membership that includes complimentary registration, we've sent it a link"*), with a 1.2 s floor, so the page cannot be used to find out who is a member (#355). Two Tier 3 members sharing an email get nothing (logged). Rate limits: 5 an hour per IP, and 3 an hour per email answered silently. The page then says *Check your inbox* and offers *Didn't get it? ... support@elitert.com*.
+2. **The link** (`utils/event-access-link.ts`): signed, not stored, `<base64url(member_number.expiry)>.<base64url(HMAC-SHA256)>` keyed on the service role key, good for **7 days**; a new one can be asked for any time. It names ONE member and reaches only their free registration. Refused when bad (404), expired (410), or the member no longer comes free (403); the page then shows the reason above the email form.
+3. **The registration** (`events_fusion_load` / `events_fusion_register`): the portal tab's own form (`MemberEvents` with `token`): self, corporate members, up to `free_guests` guests. The two actions run `eventsMemberLoad` / `eventsRegister` with the token's member number, so every rule above applies unchanged; the load drops the purchases and the email. No ticket buying here (a line points to `/events` for more guests).
 
 ## More ▾ → Events (admin, every admin)
 
@@ -52,10 +63,10 @@ Event tickets and their refunds also show in Accounting → Payments (`all_payme
 
 ## Auth
 
-`events_public_load`, `events_member_search`, `events_public_checkout` and `automation_EVENT_invoicereceipt` (service role or an admin session) are PUBLIC. `events_member_load`, `events_create_checkout`, `events_register` are `MEMBER_SCOPED_ACTIONS` (they read and write by `member_number` alone) and NOT in `MEMBER_TIER2_ACTIONS`: Tier 1 members see Events. `events_admin_load`, `events_allocate_order`, `events_check_in`, `events_refund_order` are `ADMIN_ONLY_ACTIONS` with no tab key, so that list is their whole gate.
+`events_public_load`, `events_member_search`, `events_public_checkout`, `events_fusion_request_link`, `events_fusion_load`, `events_fusion_register` and `automation_EVENT_invoicereceipt` (service role or an admin session) are PUBLIC. The two Fusion token actions never read `body.member_number`: the signed token is the whole credential (#310). `events_member_load`, `events_create_checkout`, `events_register` are `MEMBER_SCOPED_ACTIONS` (they read and write by `member_number` alone) and NOT in `MEMBER_TIER2_ACTIONS`: Tier 1 members see Events. `events_admin_load`, `events_allocate_order`, `events_check_in`, `events_refund_order` are `ADMIN_ONLY_ACTIONS` with no tab key, so that list is their whole gate.
 
 ## Code
 
-Edge: `utils/events.ts`, `events-emails.ts`, `events-html.ts`, `events-webhook.ts`, `public-member-search.ts`; `actions/events/*`. Website: `components/events/*`, `member/MemberEvents.jsx`, `pages/EventsPage.jsx`, `pages/EventPayPage.jsx`, `admin/EventsAdminPage.jsx` + `EventAttendeesTable` / `EventPurchasesTable` / `EventConnectionCell` / `EventRefundDialog` / `EventCheckIn` / `EventTiles` / `eventRows.js`, `lib/events.js`. The shimmering tab label is `components/events/EventsNavLabel.jsx` (still for reduced motion); a collapsed nav bar keeps it beside Menu (`CollapsibleNavBar collapsedExtra`).
+Edge: `utils/events.ts`, `events-emails.ts`, `events-html.ts`, `events-webhook.ts`, `event-access-link.ts`, `public-member-search.ts`; `actions/events/*` (`fusion.ts` = the Fusion page). Website: `components/events/*`, `member/MemberEvents.jsx`, `pages/EventsPage.jsx`, `pages/EventsFusionPage.jsx`, `pages/EventPayPage.jsx`, `admin/EventsAdminPage.jsx` + `EventAttendeesTable` / `EventPurchasesTable` / `EventConnectionCell` / `EventRefundDialog` / `EventCheckIn` / `EventTiles` / `eventRows.js`, `lib/events.js`. The shimmering tab label is `components/events/EventsNavLabel.jsx` (still for reduced motion); a collapsed nav bar keeps it beside Menu (`CollapsibleNavBar collapsedExtra`).
 
 **Not exercised:** Issue JLathamERT/vfo-edge-functions#648.

@@ -9,6 +9,22 @@
 
 ---
 
+## 2026-12-02 — Events: the Fusion page (/events/fusion), the accredited sessions line, Early Bird to 02/28 — by Jake
+
+Marketing (Lindsay, Jena, Anton) asked for changes before the Early Bird email.
+
+- **Early Bird ends 02/28/2027 11:59 PM Pacific, Regular opens 03/01/2027** (was 12/31/2026 / 01/01/2027), because the event moved two months. A data change on `event_tickets`, made on both sites on 2026-12-02 before this release; Regular and Late keep their ends.
+- **The accredited sessions line.** `events.description` is now the header's small italic line under the dates, above `date_note` (it was a larger paragraph, and empty). Set to *"Special Accredited Member Sessions 8/17-8/18"* on the test site; on live after the website release. Not put in `date_note`, which also fills the emails' `[Event Location]`.
+- **The Fusion page, `/events/fusion`.** Jena wanted a link to post in the Fusion-only Skool thread for Tier 3 members with no portal sign-in. A member types their email; if exactly one Tier 3 member has it (main, personal or sign-in email), they get a 7-day signed link (`utils/event-access-link.ts`, HMAC, nothing stored) that opens their free registration: the portal tab's own form (`MemberEvents` in token mode), run through `eventsMemberLoad` / `eventsRegister` with the token's member number. Same answer whatever the email, 1.2 s floor (#355), 5 an hour per IP and 3 per email. Three new PUBLIC actions (`events_fusion_request_link`, `events_fusion_load`, `events_fusion_register`): action count 738 → 741. Route pages 56 → 57. Chosen over an admin-approval queue (Jake): it needs no new table and no team work.
+- **Emails (Jake approved both):** new `EVENT_registration_link` (To the member only, no Cc / Bcc, since the link is the credential); `EVENT_registration_confirmation` now says changes can be made *"or from the registration link we emailed you"*. Migrations `20261202120000` (insert) and `20261202120100` (wording), applied on the test site, on live at release.
+- **Look (Jake):** after sending, the intro paragraph goes and a *Check your inbox* block (envelope icon) shows, then *Didn't get it? ... try the email on your membership, or contact us at support@elitert.com*.
+- **Not built: the HubSpot connection** (registrants marked General Admission / Accredited for Lindsay's lists). Waiting on HubSpot super admin access for Jake and Lindsay's answers: Issue JLathamERT/vfo-edge-functions#677.
+- **The `events` switch stays Off on live** until Lindsay's OK (Jake).
+
+Test site: `vfo-admin-api-jake` v135, then v136 (personal email + the support line). Jake's 12-step click-through passed; phone checked at 390 and 360 (one fix: the *events page* link wrapped). The test site's 7 old event orders were deleted for a clean run, and test member 10001 was Fusion for the test and is back to Catalyst. New gotcha #814 (a piped `Select-Object -First` ended a deploy early).
+
+Not exercised: a link after 7 days (410), the per-email and per-IP limits, a match on `personal_email` or a sign-in email that differs from `members.email`, one email on two Tier 3 members, a member who leaves Tier 3 holding a link (403), and the link email on live. Issue JLathamERT/vfo-edge-functions#648.
+
 ## 2026-12-01 (c) — Tax 3 Undecided is priced with the email; Edit pricing; the agreement email lists what changed — by Jake
 
 **Why.** An Undecided decision quoted only a projected fee, so when the client clicked Yes the PF still had to open a pricing form before the agreement could go out: a wait, and a second bell, between the client's yes and their agreement. The Rapid Route already did it the other way (priced with the email, the agreement sent on the client's Yes).
