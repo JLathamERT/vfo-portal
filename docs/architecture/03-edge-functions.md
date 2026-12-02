@@ -99,6 +99,7 @@ serve(req)
   │      • malformed JSON → 400 { error: "Invalid JSON body" } (was 200 {ok:true})
   │      • clientIp = (x-forwarded-for ?? "").split(",")[0].trim()
   │      const { action } = body
+  │      • utils/storage-path.ts::bodyHasUnsafePath(body) → 400 "Invalid path" (2026-12-02, #816)
   │
   ├─ 3. Inline login handlers (admin_login / member_login / client_login / specialist_login / login)
   │      Pre-webhook order preserved (an admin login request never reaches BoldSign-shape detection)
@@ -109,7 +110,8 @@ serve(req)
   │      • Returns Response or null
   │
   ├─ 5. PUBLIC_HANDLERS[action]  (from router/dispatch.ts)
-  │      • 145 entries (2026-09-18): public-token + server-to-server chain-callable (6 Tax actions moved to AUTH 2026-06-16; +2 Phase D card-change legs 2026-06-16; +2 tax-intake client-link legs 2026-09-17)
+  │      • 190 entries (2026-12-02): public-token + server-to-server chain-callable
+  │      • A name in SERVER_OR_ADMIN_PUBLIC_ACTIONS first passes serviceOrAdminRefusal (service-role bearer or an admin-portal session, else 401; 2026-12-02, #815)
   │      • Dispatched ctx: { body, supabase, json, req }
   │
   ├─ 6. await middleware/auth.ts::authenticate(action, body, supabase, json)
