@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { getSession, callApi, loadCachedData, getLastSeen, setLastSeen, clearActionCache, clearLastSeen } from '../lib/api'
+import { getSession, callApi, loadCachedData, getLastSeen, setLastSeen, clearActionCache, clearLastSeen, endSession } from '../lib/api'
 import { usePortalTheme } from '../lib/theme'
 import ClientTrackViewV2 from '../components/admin/map1/ClientTrackViewV2'
 import RegularPrioritiesTab from '../components/admin/regular/RegularPrioritiesTab'
@@ -364,7 +364,7 @@ export default function ClientDetail() {
             else if (isMember) { sessionStorage.setItem('memberOpenView', 'settings'); navigate('/member') }
             else { sessionStorage.setItem('adminOpenView', 'settings'); navigate('/admin') }
           } },
-          { key: 'signout', label: 'Sign Out', onClick: () => { sessionStorage.clear(); navigate(isMember ? '/member/login' : isPlanner ? '/tax-planner/login' : '/admin/login') } },
+          { key: 'signout', label: 'Sign Out', onClick: async () => { await endSession(); sessionStorage.clear(); navigate(isMember ? '/member/login' : isPlanner ? '/tax-planner/login' : '/admin/login') } },
         ]}>
         {isAdmin && <AdminNavBar session={session} activeTab={portalNavTab} onSelect={(tab, section) => { openAdminSection(tab, section); navigate('/admin') }} />}
         {isMember && <MemberNavBar activeTab={portalNavTab} onSelect={key => { sessionStorage.setItem('memberActiveTab', key); navigate('/member') }} programs={memberNav.programs} websiteEnabled={memberNav.websiteEnabled} tier1={memberNav.tier1} eventsEnabled={memberNav.eventsEnabled} />}

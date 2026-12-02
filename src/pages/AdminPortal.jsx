@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, useLayoutEffect, useRef } from 'react'
 import { timeGreeting } from '../lib/greeting'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { getSession, clearSession, loadCachedData, hasCachedData, getLastSeen, setLastSeen } from '../lib/api'
+import { getSession, endSession, loadCachedData, hasCachedData, getLastSeen, setLastSeen } from '../lib/api'
 import { usePortalTheme } from '../lib/theme'
 import { useSettingsReturn } from '../components/shared/ProfileKit'
 import SpecialistsPanel from '../components/admin/SpecialistsPanel'
@@ -302,7 +302,7 @@ export default function AdminPortal() {
     )))
   }
 
-  function signOut() { clearSession(); navigate('/') }
+  async function signOut() { await endSession(); navigate('/') }
   function handleTitleClick() { setShowEditor(false); setShowSettings(false); setActiveTab(null); sessionStorage.removeItem('adminActiveTab') }
   // Settings keeps the page you were on (drawn hidden underneath, or the Admin
   // Editor) so Back returns to it.

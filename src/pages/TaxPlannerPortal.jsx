@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { timeGreeting } from '../lib/greeting'
 import { useNavigate } from 'react-router-dom'
-import { getSession, clearSession } from '../lib/api'
+import { getSession, endSession } from '../lib/api'
 import PortalHeader from '../components/shared/PortalHeader'
 import PlannerNavBar from '../components/tax-planner/PlannerNavBar'
 import ChangePasswordCard from '../components/shared/ChangePasswordCard'
@@ -33,7 +33,7 @@ export default function TaxPlannerPortal() {
 
   if (!session || session.role !== 'tax_planner') return null
 
-  function signOut() { clearSession(); navigate('/tax-planner/login') }
+  async function signOut() { await endSession(); navigate('/tax-planner/login') }
 
   function openSettings() { if (tab !== 'settings') { settingsReturn.open(); tabBeforeSettings.current = tab } setTab('settings') }
   function closeSettings() { settingsReturn.back(() => setTab(tabBeforeSettings.current)) }

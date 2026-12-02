@@ -12,7 +12,7 @@ Stores live admin tokens. Cleaned up by the `auto_cleanup_expired_sessions` migr
 | `email` | text | not null. Admin's email; joined to `allowed_admins`. |
 | `expires_at` | timestamptz | not null. |
 | `created_at` | timestamptz | default `now()`. |
-| `login_type` | text | **Added 2026-08-20** (migration `20260820210000_add_login_type_to_admin_sessions.sql`). Nullable, CHECK `admin\|member\|client\|specialist\|tax_planner`. **The portal the session was actually minted from** — stamped by all six login actions. `middleware/auth.ts` resolves the caller's role from this column *first* (re-verified against the matching `*_logins` table; 401 rather than fall-through when that identity row is gone), so an email holding two portal identities acts as the one it logged in with. The old `allowed_admins → client → specialist → tax_planner → member` email probe survives only as the fallback for legacy NULL rows, which age out within the 8h TTL. See [../architecture/04-auth-and-sessions.md](../architecture/04-auth-and-sessions.md) and gotcha #425. |
+| `login_type` | text | **Added 2026-08-20** (migration `20260820210000_add_login_type_to_admin_sessions.sql`). Nullable, CHECK `admin\|member\|client\|specialist\|tax_planner`. **The portal the session was actually minted from** — stamped by every path that mints one (the login actions, and `login_code_verify` for admin / tax planner since 2026-12-02). Rows are deleted early by `logout` and by a passcode change or reset (`endSessionsFor`, 2026-12-02). `middleware/auth.ts` resolves the caller's role from this column *first* (re-verified against the matching `*_logins` table; 401 rather than fall-through when that identity row is gone), so an email holding two portal identities acts as the one it logged in with. The old `allowed_admins → client → specialist → tax_planner → member` email probe survives only as the fallback for legacy NULL rows, which age out within the 8h TTL. See [../architecture/04-auth-and-sessions.md](../architecture/04-auth-and-sessions.md) and gotcha #425. |
 
 **Touched by:** `admin_login`, `member_login`, `login`, `client_login`, `specialist_login`, `tax_planner_login` (all six stamp `login_type`), every authenticated `vfo-admin-api` action (token validation), `update_my_passcode`.
 
@@ -113,7 +113,7 @@ Brute-force throttle ledger for all six login handlers (H1, added 2026-06-18; `t
 
 **Throttle rule:** a login is blocked (handler returns **429**) when ≥5 failures for the `identifier` OR ≥20 failures for the `ip` occurred in the last 15 minutes. `checkLoginThrottle` runs before the credential check; `recordLoginFailure` inserts on each 401; `clearLoginFailures` deletes the identifier's rows on a successful login.
 
-**Touched by:** `admin_login`, `member_login`, `client_login`, `specialist_login`, `tax_planner_login`, `login` (all via `utils/login-throttle.ts`).
+**Touched by:** `admin_login`, `member_login`, `client_login`, `specialist_login`, `tax_planner_login` (all via `utils/login-throttle.ts`). The legacy `login` action no longer touches it: it answers 410 since 2026-12-02. A wrong emailed sign-in code is NOT recorded here (`login_codes.attempts` locks it instead).
 
 ---
 
@@ -134,10 +134,51 @@ Rolling-window hit log for **public (no-session) actions** — today only the VF
 
 ---
 
+## `login_codes` (added 2026-12-02)
+
+Emailed sign-in codes for the admin and tax planner portals (two-step sign-in, Issue #682). Migration `20261202180000_login_codes_trusted_devices.sql`; RLS enabled, **deny-all** in the same migration. Written by `admin_login` / `tax_planner_login` (`sendLoginCode`), consumed by `login_code_verify` (`consumeLoginCode`), both in `utils/login-code.ts`. Only a person's NEWEST row is valid.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial | pk. |
+| `login_type` | text | not null, CHECK `admin\|tax_planner`. |
+| `email` | text | not null, lowercased. The person signing in. |
+| `challenge_hash` | text | not null, unique. SHA-256 of the random challenge the browser holds; the code is only accepted with it. |
+| `code_hash` | text | not null. HMAC-SHA256 (service-role secret) of `login:<type>:<email>:<challenge_hash>:<code>`. Never the code. |
+| `sent_to` | text | The address it went to. |
+| `attempts` | integer | not null, default 0. Locked at 5. |
+| `expires_at` | timestamptz | not null. Sent + 15 minutes. |
+| `used_at` | timestamptz | Set when accepted; single use. |
+| `request_ip_hash` | text | `hashIp` of the sign-in's IP. |
+| `created_at` | timestamptz | not null, default `now()`. 10 per person per hour at most; rows older than a day are pruned on the next send. |
+
+**Index:** `login_codes_person_idx` (`login_type, email, created_at desc`).
+
+---
+
+## `trusted_devices` (added 2026-12-02)
+
+"Trust this device for 30 days" on the admin and tax planner sign-in. Same migration; RLS **deny-all**. The browser keeps the raw token (`localStorage`); a trusted device still needs the passcode and skips only the emailed code.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial | pk. |
+| `login_type` | text | not null, CHECK `admin\|tax_planner`. |
+| `email` | text | not null, lowercased. |
+| `token_hash` | text | not null, unique. SHA-256 of the 32-byte device token. |
+| `expires_at` | timestamptz | not null. Trusted + 30 days, fixed (not sliding). An expired row is deleted when presented. |
+| `last_used_at` | timestamptz | Each trusted sign-in. |
+| `user_agent` | text | The browser that was trusted (first 500 characters). |
+| `created_at` | timestamptz | not null, default `now()`. |
+
+**Deleted by:** `endSessionsFor` (`utils/end-sessions.ts`) on every passcode change or reset of that person's admin or planner login. Sign out does not delete it. **Index:** `trusted_devices_person_idx` (`login_type, email`).
+
+---
+
 ## Token flow
 
-1. Client calls `admin_login` / `member_login` with `{email, passcode}`.
-2. Edge function fetches the row by email, verifies the passcode against the salted `passcode_hash` (PBKDF2) via `verifyPasscode()`, inserts a row into `admin_sessions` with a generated token + **8h** expiry, returns the token.
+1. Client calls the portal's login action with `{email, passcode}` (admin and tax planner add `device_token`).
+2. Edge function fetches the row by email, verifies the passcode against the salted `passcode_hash` (PBKDF2) via `verifyPasscode()`, inserts a row into `admin_sessions` with a generated token + **8h** expiry, returns the token. **Admin and tax planner since 2026-12-02:** unless the device is trusted, it emails a code and answers `needs_code` + a challenge instead, and `login_code_verify` inserts the session (see `login_codes` above).
 3. Frontend stashes `{token, email, name, role, ...}` in `sessionStorage` under key `vfo_session` ([api.js:5](src/lib/api.js)).
 4. Every subsequent `callApi(action, payload)` includes `token` in the request body.
 5. Edge function does its own session check on each action. On 401, `callApi` clears the session and hard-redirects to `/` ([api.js:17-21](src/lib/api.js)).

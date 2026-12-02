@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { getSession, callApi } from '../lib/api'
+import { getSession, callApi, endSession } from '../lib/api'
 import { usePortalTheme } from '../lib/theme'
 import { MemberProfileDetailsSkeleton } from '../components/shared/Skeleton'
 import { HeroAvatar } from '../components/shared/TrackKit'
@@ -65,7 +65,7 @@ export default function PlannerMemberView() {
     <div style={{ minHeight: '100vh', background: 'var(--vfo-page)', color: 'var(--vfo-ink)', fontFamily: 'Inter, sans-serif' }}>
       <PortalHeader name={session?.name || ''} onTitleClick={() => { sessionStorage.removeItem('taxPlannerActiveTab'); navigate('/tax-planner') }} actions={[
         { key: 'settings', label: 'Settings', onClick: () => { rememberSettingsReturn(); sessionStorage.setItem('taxPlannerActiveTab', 'settings'); navigate('/tax-planner') } },
-        { key: 'signout', label: 'Sign Out', onClick: () => { sessionStorage.clear(); navigate('/tax-planner/login') } },
+        { key: 'signout', label: 'Sign Out', onClick: async () => { await endSession(); sessionStorage.clear(); navigate('/tax-planner/login') } },
       ]} />
 
       <div style={{ maxWidth: '900px', margin: '0 auto', padding: '24px' }}>
