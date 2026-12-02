@@ -4,7 +4,7 @@ import PhoneInput from '../shared/PhoneInput'
 import { btnDanger, btnOutline, BTN_SMALL } from '../shared/buttonStyles'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { EVENT_HERO_BG } from '../../lib/eventBg'
-import { blankPerson, eventDatesText, eventMoney, ticketWindowText } from '../../lib/events'
+import { blankGuest, eventDatesText, eventMoney, GUEST_TYPES, ticketWindowText } from '../../lib/events'
 
 // The Elite VFO Collective look (2026-11-25), shared by the member portal's Events
 // tab, its admin preview and the public /events page: the event's own logo, a deep
@@ -118,10 +118,17 @@ export function GuestList({ guests, onChange, max, addLabel = 'Add a guest', idP
             <button type="button" onClick={() => onChange(guests.filter((_, k) => k !== i))} style={{ ...btnDanger, ...BTN_SMALL }}>Remove</button>
           </div>
           <PersonFields value={g} onChange={v => onChange(guests.map((x, k) => k === i ? v : x))} idPrefix={`${idPrefix}-${i}`} />
+          <div style={{ marginTop: '12px' }}>
+            <label style={evLabel} htmlFor={`${idPrefix}-${i}-type`}>What best describes this guest? <span style={req}>*</span></label>
+            <select id={`${idPrefix}-${i}-type`} value={g.guest_type || ''} onChange={e => onChange(guests.map((x, k) => k === i ? { ...x, guest_type: e.target.value } : x))} style={{ ...evInput, cursor: 'pointer' }}>
+              <option value="" disabled>Choose one</option>
+              {GUEST_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
         </div>
       ))}
       {guests.length < max && (
-        <div><button type="button" onClick={() => onChange([...guests, blankPerson()])} style={btnOutline}>{addLabel}</button></div>
+        <div><button type="button" onClick={() => onChange([...guests, blankGuest()])} style={btnOutline}>{addLabel}</button></div>
       )}
     </div>
   )

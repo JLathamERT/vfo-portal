@@ -33,6 +33,7 @@ const EXPORT_COLUMNS = [
   { header: 'Phone', value: r => r.phone },
   { header: 'Type', value: r => r.type },
   { header: 'Guest Of', value: r => r.guest_of },
+  { header: 'Guest Type', value: r => r.guest_type || '' },
   { header: 'Member Number', value: r => r.member_number || '' },
   { header: 'Ticket', value: r => r.order.ticket_name },
   { header: 'Status', value: r => r.status },
@@ -113,7 +114,7 @@ export default function EventAttendeesTable({ data, onOpenPurchases }) {
           {lapsed && lapsedTag}
         </span>
       </span>
-      <span style={{ color: 'var(--vfo-muted)' }}>{p.coming_as}</span>
+      <span style={{ color: 'var(--vfo-muted)' }}>{p.coming_as}{p.guest_type && <span style={small}>{p.guest_type}</span>}</span>
       <span>{p.order.ticket_name}{p.status === 'Bank payment clearing' && <span style={{ ...small, color: '#b45309', fontWeight: 600 }}>Bank payment clearing</span>}</span>
       <span>{guest ? '' : guests > 0 ? guests : <span style={{ color: 'var(--vfo-faint)' }}>None</span>}</span>
       <span>{howOf(p.order)}</span>

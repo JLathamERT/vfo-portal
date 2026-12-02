@@ -9,6 +9,19 @@
 
 ---
 
+## 2026-12-02 — Events: every guest says what best describes them — by Jake
+
+**Why.** Lindsay asked for a guest question with four answers, for marketing and the HubSpot lists (Issue JLathamERT/vfo-edge-functions#677). She also asked whether members can see who they registered: they already can (*My Tickets* on the Events tab, and the *Attending* list in every confirmation email), so nothing changed for that.
+
+**What changed.**
+- **The question.** Every guest box (portal registration, portal tickets, the public page, the Fusion page) asks *What best describes this guest?*: Accountant Partner / EA Partner / Personal Guest / VFO Specialist, required. One list, `GUEST_TYPES`, in `utils/events.ts` (`readGuests` refuses a guest without one) and `src/lib/events.js` (`guestsProblem`, `blankGuest`).
+- **Stored** as `event_attendees.guest_type`, check-constrained to the four (migration `20261202190000_event_attendees_guest_type.sql`). Guests saved before it have none; the member is asked for one the next time they save.
+- **Shown** after the guest's name in the member's *My Tickets*, under *Coming as* on Admin > Events > Attendees, and in the export's new *Guest Type* column. Not in the emails. No new actions (741).
+
+**Tested** on the test site (dev server + `vfo-admin-api-jake` v141, Jake): the public page refuses a guest with no answer and goes on to bank or card with one; the 10001 registration (10001 Fusion for the test, back to Catalyst after) refuses a guest with no answer, saves two guests with types, and *My Tickets* shows them; Attendees shows the type and the export has the column; phone at 390 and 360. **Live:** the migration is applied before the backend release.
+
+---
+
 ## 2026-12-02 — Two-step sign-in for the admin and tax planner portals; Sign out and passcode changes end sessions — by Jake
 
 **Why.** The 2026-12-02 security review (ledger Issue #696) found that no portal had two-step sign-in (#682) and that sessions outlived Sign out and passcode changes (#681): Sign out only cleared the browser copy, so a stolen token stayed valid for up to 8 hours even after a reset. Members are phase 2 (#698).
