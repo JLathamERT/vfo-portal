@@ -52,6 +52,7 @@ function PublicTaxDiagnostic() {
   const [heardFrom, setHeardFrom] = useState('')
   const [heardFromOther, setHeardFromOther] = useState('')
   const [website, setWebsite] = useState('')
+  const [yearEndNotice, setYearEndNotice] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -60,6 +61,7 @@ function PublicTaxDiagnostic() {
         const { ok, data } = await post({ action: 'tax_diagnostic_load' })
         if (!live) return
         if (!ok) { setError(data?.error || 'This form is not available.'); setStatus('error'); return }
+        setYearEndNotice(!!data?.year_end_notice)
         setStatus('form')
       } catch {
         if (!live) return
@@ -225,6 +227,7 @@ function PublicTaxDiagnostic() {
         allowTestFill={import.meta.env.DEV}
         clientFilling={completedBy === 'client'}
         memberFilling={completedBy === 'member'}
+        yearEndNotice={yearEndNotice}
       />
     </TokenShell>
   )
@@ -322,6 +325,7 @@ function PersonalTaxForm({ token }) {
         submitLabel="Submit"
         allowTestFill={import.meta.env.DEV}
         clientFilling={completedBy === 'client'}
+        yearEndNotice={!!info?.year_end_notice}
       />
     </TokenShell>
   )

@@ -70,6 +70,17 @@ const CARDS = [
     onConfirm: 'ON for every member and the public page, starting immediately.',
     offConfirm: 'OFF: the bar, the free credits and the public page disappear.',
   },
+  {
+    id: 'tax_year_end_notice',
+    keys: ['tax_year_end_notice'],
+    title: 'Tax year-end notice',
+    on: [
+      [null, 'From Monday 7 December 2026, the "Important Notice - 2026 Tax Planning Timeline" pop-up shows over the tax form the moment it opens: the member portal (Tax Diagnostic tab, + Add Client), the public vfoportal.com/tax-diagnostic page, a client\'s personal link and the link a member sends their client. It closes with "I understand".'],
+    ],
+    off: 'No pop-up. The tax form works exactly as before.',
+    onConfirm: 'ON: the pop-up shows on every tax form from 7 December 2026.',
+    offConfirm: 'OFF: the pop-up disappears from every tax form.',
+  },
 ]
 
 // Switches that are permanently ON and must not be flipped from this tab (Jake):

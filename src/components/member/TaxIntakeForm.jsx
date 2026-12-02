@@ -22,6 +22,7 @@ import { cleanText, formatPersonName, formatPreferredName, nameProblem } from '.
 import { useIsPhone } from '../../lib/useMediaQuery'
 import TaxFormPlanPicker, { planPickBody, planPickProblem } from '../shared/TaxFormPlanPicker'
 import { cardBox, formInput } from '../shared/ProfileKit'
+import TaxYearEndNotice from './TaxYearEndNotice'
 
 // The VFO Tax Planning intake form (q1-q39).
 //
@@ -46,7 +47,22 @@ import { cardBox, formInput } from '../shared/ProfileKit'
 
 const green = '#1b9254'
 
-export default function TaxIntakeForm({
+// The tax year-end notice (2026-12-02) pops up over the form the moment it opens, on
+// every surface: a public page passes its load's `year_end_notice` as
+// `yearEndNotice`; the member portal's comes back on tax_intake_eligibility.
+export default function TaxIntakeForm(props) {
+  const [memberNotice, setMemberNotice] = useState(false)
+  const [noticeClosed, setNoticeClosed] = useState(false)
+  const showNotice = !noticeClosed && (props.publicMode ? !!props.yearEndNotice : memberNotice)
+  return (
+    <>
+      <TaxIntakeFormBody {...props} onEligibility={d => setMemberNotice(!!d?.year_end_notice)} />
+      {showNotice && <TaxYearEndNotice onClose={() => setNoticeClosed(true)} />}
+    </>
+  )
+}
+
+function TaxIntakeFormBody({
   member,
   onCancel,
   onDone,
@@ -84,6 +100,7 @@ export default function TaxIntakeForm({
   // the caller's own), both routes send client_id, and the server puts the case
   // on that client instead of creating one.
   existingClientId = null,
+  onEligibility = null,
 }) {
   const isPhone = useIsPhone()
   const [step, setStep] = useState(() => (publicMode ? 'form' : 'choose'))
@@ -146,6 +163,7 @@ export default function TaxIntakeForm({
       .then(d => {
         if (!live) return
         setEligibility(d)
+        onEligibility?.(d)
         const c = existingClientId ? d?.client : null
         if (!c) return
         setAnswers(a => ({ ...a, q2: c.first_name || a.q2, q3: c.last_name || a.q3, q4: c.email || a.q4, q5: c.phone || a.q5 }))

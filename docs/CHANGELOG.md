@@ -9,6 +9,19 @@
 
 ---
 
+## 2026-12-02 — Tax form: the 2026 year-end notice pop-up, on every route — by Jake
+
+**Why.** Tracy's *Important Notice – 2026 Tax Planning Timeline* (approved by Anton and Paul on 2026-12-01) must greet anyone filling in the tax form from Monday 7 December, wherever they fill it in: past 7 Dec the six steps cannot be promised before year-end, and from 14 Dec the Rapid Route is strongly recommended. Jake promised it in place by Monday.
+
+**What changed.**
+- **One pop-up, every route.** The member portal (Tax Diagnostic tab, MSM *+ Add Client*, a client's Vault start), the public `/tax-diagnostic`, the personal `?client=` link and the client's `/tax-intake` link all render `TaxIntakeForm`, so its default export now wraps the form and shows `TaxYearEndNotice` (the house `Modal`, the wording verbatim, **I understand**) as the form opens. The page behind does not scroll while it is open (Jake, after the first click-through).
+- **New switch `tax_year_end_notice`** (card *Tax year-end notice*, Off / On only), seeded On on both copies (migration `20261202200000_tax_year_end_notice_switch.sql`). On live it also waits for Mon 2026-12-07 00:00 Pacific (`utils/tax-year-end-notice.ts`), so it starts by itself; the test site ignores the date.
+- **No new action** (743): `year_end_notice` rides the four loads the form opens from (`tax_intake_eligibility`, `tax_diagnostic_load`, `tax_holistic_form_load`, `tax_intake_link_load`).
+
+**Tested** on the test site (Jake's copy, `vfo-admin-api-jake` v143): all four routes showed it, the switch Off hid it and On brought it back, phone widths fine, the page behind stays still. Not seen on live before 7 Dec by design (Issue filed to watch the first day).
+
+---
+
 ## 2026-12-02 — Events: every guest says what best describes them — by Jake
 
 **Why.** Lindsay asked for a guest question with four answers, for marketing and the HubSpot lists (Issue JLathamERT/vfo-edge-functions#677). She also asked whether members can see who they registered: they already can (*My Tickets* on the Events tab, and the *Attending* list in every confirmation email), so nothing changed for that.
