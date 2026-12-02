@@ -1,6 +1,6 @@
 import { useEffect, useState, useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { getSession, clearSession, callApi, loadCachedData, loadCachedAction, clearCachedData, getLastSeen, setLastSeen } from '../lib/api'
+import { getSession, endSession, callApi, loadCachedData, loadCachedAction, clearCachedData, getLastSeen, setLastSeen } from '../lib/api'
 import MemberWebsitePlugin from '../components/shared/MemberWebsitePlugin'
 import MemberVault from '../components/shared/MemberVault'
 import MemberCIQ from '../components/shared/MemberCIQ'
@@ -150,7 +150,7 @@ export default function MemberPortal() {
     setFeatures(enabledData.features || {})
   }
 
-  function signOut() { clearSession(); navigate('/') }
+  async function signOut() { await endSession(); navigate('/') }
   function handleTitleClick() { setShowSettings(false); setActiveTab('profile') }
   // Settings keeps the tab you were on (drawn hidden underneath) so Back returns to it.
   const settingsReturn = useSettingsReturn(navigate)

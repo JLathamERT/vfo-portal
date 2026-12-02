@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useLayoutEffect, Suspense } from 'react'
 import { timeGreeting } from '../lib/greeting'
 import { useNavigate } from 'react-router-dom'
-import { getSession, clearSession, callApi, getLastSeen, setLastSeen } from '../lib/api'
+import { getSession, endSession, callApi, getLastSeen, setLastSeen } from '../lib/api'
 import ClientVault from '../components/client/ClientVault'
 import MemberShowroom from '../components/member/MemberShowroom'
 import CollapsibleNavBar from '../components/shared/CollapsibleNavBar'
@@ -136,7 +136,7 @@ export default function ClientPortal() {
 
   if (!session || session.role !== 'client') return null
 
-  function signOut() { clearSession(); navigate('/client/login') }
+  async function signOut() { await endSession(); navigate('/client/login') }
 
   function openSettings() { if (tab !== 'settings') { settingsReturn.open(); tabBeforeSettings.current = tab } chooseTab('settings') }
   function closeSettings() { settingsReturn.back(() => chooseTab(tabBeforeSettings.current)) }

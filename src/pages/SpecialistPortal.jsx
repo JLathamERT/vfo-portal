@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { callApi, getSession, clearSession, getLastSeen, setLastSeen } from '../lib/api'
+import { callApi, getSession, endSession, getLastSeen, setLastSeen } from '../lib/api'
 import SpecialistVault from '../components/specialist/SpecialistVault'
 import SpecialistShared from '../components/specialist/SpecialistShared'
 import ChangePasswordCard from '../components/shared/ChangePasswordCard'
@@ -71,7 +71,7 @@ export default function SpecialistPortal() {
 
   if (!session || session.role !== 'specialist') return null
 
-  function signOut() { clearSession(); navigate('/specialist/login') }
+  async function signOut() { await endSession(); navigate('/specialist/login') }
 
   function openSettings() { if (tab !== 'settings') { settingsReturn.open(); tabBeforeSettings.current = tab } setTab('settings') }
   function closeSettings() { settingsReturn.back(() => setTab(tabBeforeSettings.current)) }

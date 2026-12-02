@@ -87,8 +87,9 @@ function isReadAction(action) {
 
 // Login actions return 401 on bad credentials — that's a wrong-password, NOT an
 // expired session, so callApi must surface it inline on the login page instead of
-// redirecting to the portal-selection page.
-const LOGIN_ACTIONS = ['admin_login', 'member_login', 'client_login', 'specialist_login', 'tax_planner_login', 'login']
+// redirecting to the portal-selection page. login_code_verify is the emailed-code
+// step of the admin and tax planner sign-in (2026-12-02): a wrong code is a 401 too.
+const LOGIN_ACTIONS = ['admin_login', 'member_login', 'client_login', 'specialist_login', 'tax_planner_login', 'login', 'login_code_verify']
 
 // Counts every non-read call this tab has made. A screen that remembers the
 // count when it loaded can tell whether anything was saved or sent since.
@@ -215,6 +216,35 @@ export function clearSession() {
   cachedDataPromise = null
   keyedCaches.clear()
   lastSeen.clear()
+}
+
+// Sign out: ends the session on the server too (logout, 2026-12-02), so the token
+// stops working at once instead of living out its 8 hours. Waits at most 3 seconds
+// for the server; the browser copy is cleared whatever happens. A trusted device
+// (below) is kept: signing out does not make the next sign-in ask for a code.
+export async function endSession() {
+  try {
+    await Promise.race([callApi('logout', {}, 1), new Promise(r => setTimeout(r, 3000))])
+  } catch { /* signing out locally is enough */ }
+  clearSession()
+}
+
+// "Trust this device for 30 days" on the admin and tax planner sign-in
+// (2026-12-02). The server keeps only a hash; this browser keeps the token, one per
+// portal and email, and sends it with the passcode so the emailed code is skipped.
+// The server forgets it after 30 days or on a passcode change, and the next
+// sign-in then asks for a code again and this copy is dropped.
+function trustedDeviceKey(portal, email) {
+  return `vfo_trusted_device:${portal}:${String(email || '').toLowerCase().trim()}`
+}
+export function getTrustedDevice(portal, email) {
+  try { return localStorage.getItem(trustedDeviceKey(portal, email)) || undefined } catch { return undefined }
+}
+export function setTrustedDevice(portal, email, token) {
+  try {
+    if (token) localStorage.setItem(trustedDeviceKey(portal, email), token)
+    else localStorage.removeItem(trustedDeviceKey(portal, email))
+  } catch { /* private mode: the code is simply asked each time */ }
 }
 
 let cachedDataPromise = null
