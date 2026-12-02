@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-01 → 6 + 732 = **738**; past values in CHANGELOG)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-02 → 6 + 735 = **741**; past values in CHANGELOG)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -49,7 +49,7 @@ $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatc
 # 4. Type-check baseline — must be 0; --no-lock avoids the v5 deno.lock the bundler rejects (#112)
 & "$env:USERPROFILE\.deno\bin\deno.exe" check --no-lock supabase/functions/vfo-admin-api/index.ts   # or plain `deno` when it is on PATH
 
-# 5. Frontend build — expect exit 0. (v: 2026-11-25 → **56** route pages, the dev-only `/phone-preview` never among them; whether it is PUBLISHED is answered by the live-* tag in step 2, never by this line)
+# 5. Frontend build — expect exit 0. (v: 2026-12-02 → **57** route pages, never the dev-only `/phone-preview`; whether it is PUBLISHED is the live-* tag's answer (step 2), never this line's)
 cd C:\vfo-react; npm run build
 
 # 6. Pipeline smoke gate — hand it to the person running the chat in EXACTLY this form: THEIR portal email (TEAM table, TEAM_RULES.md), a literal <password>, never a token, never Read-Host
@@ -197,7 +197,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | CIQ · the **$25/month CIQ licence** (Premium client portal — *Standard* until 2026-10-28 — `ciq_licence`, portal licensing L4 — turn on/off, `/portal-license-pay`, Update payment method, failed-payment email + reminder, tax takeover, My One Page Plan … | [flows/ciq.md](flows/ciq.md) · [tables/ciq.md](tables/ciq.md) · licence → [flows/ciq-licence.md](flows/ciq-licence.md) |
 | 90 Day Plan / training tracks · the MSM Home meeting log + meeting types (*v: 2026-11-11*) | [flows/msm-tracking.md](flows/msm-tracking.md) |
 | Growth Credits · the Black Friday sale + Purchases (Flow F) | [flows/gift-credits.md](flows/gift-credits.md) · [tables/marketplace-gc.md](tables/marketplace-gc.md) |
-| **Events** — tickets, free registration, `/events`, More ▾ → Events (*v: 2026-11-25*) | [flows/events.md](flows/events.md) · [tables/events.md](tables/events.md) |
+| **Events** — tickets, free registration, `/events`, `/events/fusion` (*v: 2026-12-02*), More ▾ → Events | [flows/events.md](flows/events.md) · [tables/events.md](tables/events.md) |
 | The member / client **Help (?) buttons** / the **FAQ Editor** tab (two portals, tiers per FAQ, *v: 2026-11-27*) / `faq_items` + `faq_categories` / FAQ PDF documents / any new grantable tab key | [flows/member-help-faq.md](flows/member-help-faq.md) · [tables/faq.md](tables/faq.md) |
 | **Member Activity log** — admin Profile ▾ → Activity, `member_activity_log` (*v: 2026-11-27*) | [flows/member-activity.md](flows/member-activity.md) |
 | Card/bank updates, Payment Continuation · the global **Payments** ledger (Accounting → Payments, `all_payments_load` — every charge, payout and refund, #646, *v: 2026-10-21*) → [architecture/05-api-action-catalog.md](architecture/05-api-action-catalog.md) | [flows/payment-method-change.md](flows/payment-method-change.md) |

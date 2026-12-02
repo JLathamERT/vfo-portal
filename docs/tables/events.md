@@ -4,11 +4,11 @@ Migration `20261125210000_events.sql`. All five are RLS on + deny-all (anon prob
 
 ## `events`
 
-One row per event. `key` (unique), `name`, `starts_on`, `ends_on` (CHECK not before the start), `location`, `date_note` (*"Dates and location to be confirmed"*), `description`, `free_guests` (default 4), `active`. The current event is the first active one that is not over, Pacific date (`loadActiveEvent`). Seeded: `vfo_collective_2027`.
+One row per event. `key` (unique), `name`, `starts_on`, `ends_on` (CHECK not before the start), `location`, `date_note` (*"Dates and location to be confirmed"*), `description` (since 2026-12-02 the header's small italic line, the accredited sessions' dates; not in emails), `free_guests` (default 4), `active`. The current event is the first active one that is not over, Pacific date (`loadActiveEvent`). Seeded: `vfo_collective_2027`.
 
 ## `event_tickets`
 
-The price phases. `event_id`, `key` (unique per event: `early_bird`, `regular`, `late`), `name`, `price`, `opens_at` (NULL = open from the start), `closes_at` (exclusive), `sort_order`. Seeded Pacific: $395 to 12/31/2026, $549 to 04/30/2027, $699 to 06/21/2027.
+The price phases. `event_id`, `key` (unique per event: `early_bird`, `regular`, `late`), `name`, `price`, `opens_at` (NULL = open from the start), `closes_at` (exclusive), `sort_order`. Seeded Pacific: $395 to 12/31/2026, $549 to 04/30/2027, $699 to 06/21/2027. Early Bird moved to end 02/28/2027 11:59 PM, Regular from 03/01/2027, on both sites (Lindsay, 2026-12-02).
 
 ## `event_orders`
 
@@ -35,4 +35,4 @@ One row per PERSON (a paid order has exactly one per ticket). `order_id` (cascad
 
 One row per Refund click. `order_id` (cascade), `amount`, `stripe_refund_id` (unique), `status` `pending` (claimed, Stripe not answered) \| `succeeded` \| `failed`, `error`, `refunded_by` (a NAME), `email_sent_at`.
 
-Also: `document_numbers.event_order_id` ([documents.md](documents.md)), `pipeline_sandbox_config` row `EVENTS` (`stripe_account='ert'`), switch `events`, four `email_templates` rows (pipeline `EVENTS`, `20261125211000_event_email_templates.sql`).
+Also: `document_numbers.event_order_id` ([documents.md](documents.md)), `pipeline_sandbox_config` row `EVENTS` (`stripe_account='ert'`), switch `events`, five `email_templates` rows (pipeline `EVENTS`: four in `20261125211000_event_email_templates.sql`, `EVENT_registration_link` in `20261202120000_event_registration_link_template.sql`; the confirmation's wording change is `20261202120100_...`).

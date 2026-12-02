@@ -18,6 +18,8 @@ const ROUTES = [
   // The public events page and its bank-or-card page (2026-11-25).
   'events',
   'event-pay',
+  // The Fusion members' registration page and its emailed link (2026-12-02).
+  'events/fusion',
   'accountant-pay',
   'advisor-decide',
   'advisor-pay',
@@ -94,7 +96,7 @@ for (const route of ROUTES) {
 // The Black Friday and events pages are dark: each file paints the same background
 // until React draws into #root (the rule stops matching then), so it never opens on
 // white.
-for (const [route, bg] of [['black-friday', BF_HERO_BG], ['events', EVENT_HERO_BG]]) {
+for (const [route, bg] of [['black-friday', BF_HERO_BG], ['events', EVENT_HERO_BG], ['events/fusion', EVENT_HERO_BG]]) {
   const page = join(dist, route, 'index.html')
   const html = readFileSync(page, 'utf8')
   if (!html.includes('</head>')) {
