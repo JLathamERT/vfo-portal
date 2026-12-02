@@ -21,6 +21,8 @@ The whole routing switches on only when the page sends **`pay_first: true`** (on
 
 The admin tab stays usable and shows an amber "public page is switched off" banner. **Switch = the superadmin Feature Switches tab (More ▾ → Feature Switches, 2026-09-28) — this card has Off for all / On for all only, no test-member position — or `update portal_feature_flags set enabled_for_all=<true|false>, updated_at=now() where key='tax_diagnostic'`; no deploy either way.** See [tax-planning.md → Feature Switches](tax-planning.md#feature-switches-2026-09-28).
 
+**The year-end notice (2026-12-02)** is a separate switch, `tax_year_end_notice`: a pop-up over this page's form and the personal link's, answered as `year_end_notice` by `tax_diagnostic_load` / `tax_holistic_form_load` — [tax-intake.md → The year-end notice](tax-intake.md#the-year-end-notice-2026-12-02).
+
 ## The public page
 
 [src/pages/TaxDiagnosticPage.jsx](../../src/pages/TaxDiagnosticPage.jsx) renders `TaxIntakeForm` in public mode with a `prelude` of three questions and the numbering continued after them (`numberOffset` 1–3 depending on the prelude answers; q20's follow-ups q21–q23 show only on a Yes and are lettered, e.g. 17a–17c — see [tax-intake.md](tax-intake.md#the-form--one-definition-mirrored)). It is not a token page, but it uses raw `fetch` like the token pages do.
