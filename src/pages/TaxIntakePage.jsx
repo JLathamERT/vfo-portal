@@ -108,6 +108,7 @@ export default function TaxIntakePage() {
         onPublicSubmit={submitAnswers}
         onDone={() => setStatus('thanks')}
         clientFilling
+        yearEndNotice={!!intake?.year_end_notice}
       />
     </TokenShell>
   )
