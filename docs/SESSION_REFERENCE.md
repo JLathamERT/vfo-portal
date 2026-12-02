@@ -63,7 +63,7 @@ select jobname, schedule from cron.job order by jobid;
 select pipeline, sandbox_mode, stripe_account from pipeline_sandbox_config order by pipeline;
 ```
 
-**9. Security advisor** — MCP `get_advisors { project_id: "ejpsprsmhpufwogbmxjv", type: "security" }`. **GREEN baseline = deny-all `rls_enabled_no_policy` INFO ×5 + the `pg_net` `extension_in_public` WARN, and nothing else.** Any `rls_disabled_in_public` / `sensitive_columns_exposed` ERROR or `rls_policy_always_true` WARN = a table regressed to anon-reachable → STOP. *(v: 2026-11-25, GREEN at the exact baseline on both.)*
+**9. Security advisor** — MCP `get_advisors { project_id: "ejpsprsmhpufwogbmxjv", type: "security" }`. **GREEN baseline = deny-all `rls_enabled_no_policy` INFO ×5 + the `pg_net` `extension_in_public` WARN, and nothing else.** Any `rls_disabled_in_public` / `sensitive_columns_exposed` ERROR or `rls_policy_always_true` WARN = a table regressed to anon-reachable → STOP. *(v: 2026-12-02, GREEN at the exact baseline on both.)*
 
 ---
 
@@ -121,7 +121,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 - **#256** — a gate entry matching no dispatched action protects nothing; grep `dispatch.ts` for the EXACT registered name. **#167** — a new action behind a tab-gated surface must join `TAB_ACTIONS[...]` or granted admins 403 (only four tabs are gated; the rest: `ADMIN_ONLY_ACTIONS`, **#795**).
 - **#338** — the `accounting` grant is the WHOLE boundary for every control in the tab, money included. **#353** — the add-member restriction is FRONTEND-ONLY:
 - **#807** — a corporate session acts as its LEAD and refuses unlisted actions: name a read like a read; acting as the person = `CORPORATE_OWN_ACTIONS`.
-- **#355** — `request_password_reset` is anti-enumeration by construction (always `{success:true}`, 1200 ms floor, throttle counts every request). **#144** — new login-type actions must join `LOGIN_ACTIONS`. **#259** — a new restricted role that allowlists the bell must scope BOTH load and mark-read to email, or admin broadcasts leak.
+- **#815 / #816** — a PUBLIC chain target needs `SERVER_OR_ADMIN_PUBLIC_ACTIONS` (or `serviceRoleRefusal`); a new body path key, `PATH_KEYS`. **#144** — new login-type actions must join `LOGIN_ACTIONS`. **#259** — a new restricted role that allowlists the bell must scope BOTH load and mark-read to email, or admin broadcasts leak.
 - **#425 / #426** — **a session's role comes from `admin_sessions.login_type`, the portal that minted it, re-verified against that login table (row gone ⇒ 401, never a …**
 - **#11** — a handler chaining another AUTH handler must forward `body.token`, not just the header.
 - **#448** — **a predicate is only as good as the SELECT feeding it.** **#451 is the defensive half:** when you add an optional column to a SHARED RESOLVER's input type, make it `T | null | undefined` and branch on all three — `undefined` …

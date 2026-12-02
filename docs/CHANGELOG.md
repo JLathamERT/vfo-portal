@@ -9,7 +9,21 @@
 
 ---
 
-## 2026-12-02 — Events: the Fusion page (/events/fusion), the accredited sessions line, Early Bird to 02/28 — by Jake
+## 2026-12-02 — Security review: a lock on the public chain targets, a central storage-path guard — by Jake
+
+**Why.** Members kept asking how the portal protects their data and documents (access controls, encryption, hosting), and one wanted a document for his own compliance file. Jake asked for a whole-system security look first. Five read-only reviews ran in parallel (hosting and data flows, logins and sessions, access control, documents, website / secrets / supply chain), and every finding was then checked against the code or the live database before it was believed. Everything still open is a private Issue: ledger JLathamERT/vfo-edge-functions#696, follow-ups #679–#695, and #353 (this repo public) re-rated fix-now.
+
+**What was verified good (2026-12-02).** All 130 live tables have RLS on; an anon-key probe of every table returned nothing but the three widget tables that are public by design, and the private buckets list nothing. The 8 public buckets hold only blank sample agreements, photos, logos and the widget. Downloads are 300 s signed URLs minted after a per-role ownership check. No member-to-member IDOR was found in the 113 member-reachable, non-member-scoped actions. Passcodes are PBKDF2-SHA256 at 210k iterations. No secret is in either repo or its history. Card and bank numbers never touch our code (Stripe-hosted). The portal makes no LLM calls. Supabase is on Pro, with daily database backups kept 7 days; point-in-time recovery is off, and Storage objects are not in those backups (#685).
+
+**What changed (backend only, 4 files).**
+- **Chain-target lock (#815).** `constants/role-gates.ts` gains `SERVER_OR_ADMIN_PUBLIC_ACTIONS` (46 names). `index.ts` runs the new `utils/service-role-only.ts serviceOrAdminRefusal` before dispatching any of them: the service-role bearer, or an unexpired `login_type='admin'` session whose email is still on `allowed_admins`, else 401. Before this, 32 of them (receipts, confirmation and payment emails, CEO countersign, Stripe customer, send agreement, login set-up emails, across CONTRACT / TAX / ADVISOR / ACCOUNTANT / PIP / SPECREV) checked no credential, and 14 (the specialist onboarding Stage 3-5 chain, the two decline emails, `automation_TAX_refund`, `automation_TAX_amendedinvoice`) accepted any portal's session. Every caller was traced first: all server callers send the service-role key, and the one website caller (`automation_PIP_stripecustomer`) is an admin screen.
+- **Storage-path guard (#816).** New `utils/storage-path.ts`. `index.ts` refuses, with 400 "Invalid path", any body whose path-like key holds a `.` or `..` segment, a backslash, an encoded dot or slash, or a control character, before the login handlers. A query showed no live object name would be refused.
+- Docs: `architecture/07-server-chains.md` (the new lock paragraph), `architecture/03-edge-functions.md` (request order), gotchas #815 / #816, hub curated line (#355 demoted).
+
+**Tested (test site, Jake's own copy `vfo-admin-api-jake` v137; final build v138 differs by two header comments only, re-probed).** From outside: with no login, `automation_TAX_ceocountersign` / `_invoicereceipt` / `automation_PIP_stripecustomer` are 401; a made-up token on `automation_SPECIALIST_sendagreement` is 401; `../` and `%2e%2e` paths on `vault_download` are 400; public pages (events, GC promo) still 200. Jake's click-through: (A) a member vault upload and download still work; (B) a member session calling `automation_SPECIALIST_deniedemail` is 401; (C) an admin session gets past the lock (the handler's own 404), and the PIP purchase decision created the Stripe customer and the chained payment email (`pip_payment_email_sent_at` stamped), proving the service-role chain passes. 13 path-guard unit cases pass; `deno check` 0; action count 741 (unchanged). **Not exercised:** a webhook-driven chain on the shared test backend (same service-role code path as C), and an emailed-code decision page.
+
+**Member document.** A 3-page *Information Security Overview* on ERT letterhead was drafted for the member, kept outside the repos. It is to be sent only after this change is live (#695).
+
 
 Marketing (Lindsay, Jena, Anton) asked for changes before the Early Bird email.
 
