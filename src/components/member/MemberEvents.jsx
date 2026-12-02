@@ -18,11 +18,15 @@ import { ProfileCard } from '../shared/ProfileKit'
 //
 // preview = 'paying' | 'complimentary': the admin Events page's Member preview. Same
 // screen on made-up details; nothing can be saved or bought.
+//
+// token: the Fusion page's emailed link (/events/fusion?t=, 2026-12-02). No sign-in; the
+// token names the member, and only the free registration shows (no purchases).
+// onTokenError(message) lets that page offer a new link when the token is refused.
 
 const PREVIEW_ME = { first_name: 'Alex', last_name: 'Member', email: 'alex.member@example.com', phone: '' }
 const PREVIEW_CORPORATE = [{ member_number: 'p1', name: 'Sam Colleague' }, { member_number: 'p2', name: 'Jordan Partner' }]
 
-export default function MemberEvents({ memberNumber, preview = null, previewEvent = null }) {
+export default function MemberEvents({ memberNumber, preview = null, previewEvent = null, token = null, onTokenError = null }) {
   const isPhone = useIsPhone()
   const [data, setData] = useState(() => preview
     ? { event: previewEvent, me: PREVIEW_ME, complimentary: preview === 'complimentary', corporate: preview === 'complimentary' ? PREVIEW_CORPORATE : [], registration: null, holds_ticket: false, orders: [] }
@@ -32,24 +36,30 @@ export default function MemberEvents({ memberNumber, preview = null, previewEven
 
   useLayoutEffect(() => {
     if (preview) return
-    const snap = getLastSeen(`memberevents:${memberNumber}`)
+    const snap = token ? null : getLastSeen(`memberevents:${memberNumber}`)
     if (snap) setData(snap)
     load()
-  }, [memberNumber])
+  }, [memberNumber, token])
 
   async function load() {
     try {
-      const res = await callApi('events_member_load', { member_number: memberNumber })
+      const res = token
+        ? await callApi('events_fusion_load', { token }, 1)
+        : await callApi('events_member_load', { member_number: memberNumber })
       setData(res)
-      setLastSeen(`memberevents:${memberNumber}`, res)
+      if (!token) setLastSeen(`memberevents:${memberNumber}`, res)
       setError('')
-    } catch (e) { setError(e?.message || 'The event could not be loaded.') }
+    } catch (e) {
+      const message = e?.message || 'The event could not be loaded.'
+      if (token && onTokenError) onTokenError(message)
+      else setError(message)
+    }
   }
 
   // Stripe returns the buyer to /member?event_paid=1&m=<method>. A card order is
   // booked by the webhook within seconds, so the list is read again for half a minute.
   useEffect(() => {
-    if (preview) return
+    if (preview || token) return
     const params = new URLSearchParams(window.location.search)
     if (params.get('event_paid') !== '1') return
     const method = params.get('m')
@@ -83,8 +93,8 @@ export default function MemberEvents({ memberNumber, preview = null, previewEven
         <EventBand><div style={{ padding: isPhone ? '30px 18px' : '44px 28px' }}><EventFacts event={event} /></div></EventBand>
       </div>
       <MyTickets data={data} isPhone={isPhone} />
-      {complimentary && <Registration data={data} memberNumber={memberNumber} preview={!!preview} onSaved={load} isPhone={isPhone} />}
-      <BuyTickets data={data} memberNumber={memberNumber} preview={!!preview} isPhone={isPhone} />
+      {complimentary && <Registration data={data} memberNumber={memberNumber} token={token} preview={!!preview} onSaved={load} isPhone={isPhone} />}
+      {!token && <BuyTickets data={data} memberNumber={memberNumber} preview={!!preview} isPhone={isPhone} />}
     </div>
   )
 }
@@ -141,7 +151,7 @@ function MyTickets({ data, isPhone }) {
   )
 }
 
-function Registration({ data, memberNumber, preview, onSaved, isPhone }) {
+function Registration({ data, memberNumber, token, preview, onSaved, isPhone }) {
   const { event, me, corporate, registration: reg } = data
   const initial = () => ({
     attending: reg ? reg.attending : true, phone: me.phone || '', corporate: reg ? reg.corporate : [], guests: reg ? reg.guests : [],
@@ -165,7 +175,9 @@ function Registration({ data, memberNumber, preview, onSaved, isPhone }) {
     if (problem) { setError(problem); return }
     setBusy(true); setError('')
     try {
-      const res = await callApi('events_register', { member_number: memberNumber, ...form }, 1)
+      const res = token
+        ? await callApi('events_fusion_register', { token, ...form }, 1)
+        : await callApi('events_register', { member_number: memberNumber, ...form }, 1)
       setSaved(res.total > 0 ? `Registered: ${res.total} ${res.total === 1 ? 'person' : 'people'}. We've emailed you a confirmation.` : 'Your registration has been cancelled.')
       await onSaved()
     } catch (e) { setError(e?.message || 'Your registration could not be saved.') }
@@ -198,6 +210,7 @@ function Registration({ data, memberNumber, preview, onSaved, isPhone }) {
 
       <div style={sub}>Your guests ({form.guests.length} of {event.free_guests})</div>
       <GuestList guests={form.guests} onChange={guests => set({ guests })} max={event.free_guests} idPrefix="reg-guest" />
+      {token && <p style={{ ...help, margin: '12px 0 0' }}>Bringing more than {event.free_guests} guests? Buy tickets for the others on the <a href="/events" style={{ color: 'var(--vfo-link)', fontWeight: 600 }}>events page</a>.</p>}
 
       <div style={{ display: 'grid', gap: '12px', marginTop: '22px' }}>
         <ErrorLine>{error}</ErrorLine>
