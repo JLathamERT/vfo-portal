@@ -6,6 +6,10 @@ export const EVENT_ORDER_KEY = 'eventOrder'      // what the pay page reads back
 export const EVENT_PUBLIC_FORM_KEY = 'eventPublicForm'
 
 export const blankPerson = () => ({ first_name: '', last_name: '', email: '', phone: '' })
+// What best describes a guest (Lindsay, 2026-12-02). The server keeps the same list
+// (utils/events.ts GUEST_TYPES); guests saved before it have none.
+export const GUEST_TYPES = ['Accountant Partner', 'EA Partner', 'Personal Guest', 'VFO Specialist']
+export const blankGuest = () => ({ ...blankPerson(), guest_type: '' })
 
 export const eventMoney = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 export const eventMoney2 = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -43,8 +47,10 @@ export function personProblem(p, who) {
 }
 export function guestsProblem(guests) {
   for (let i = 0; i < guests.length; i++) {
-    const problem = personProblem(guests[i], guests.length > 1 ? `Guest ${i + 1}` : 'Guest')
+    const who = guests.length > 1 ? `Guest ${i + 1}` : 'Guest'
+    const problem = personProblem(guests[i], who)
     if (problem) return problem
+    if (!GUEST_TYPES.includes(guests[i].guest_type)) return `${who}: please choose what best describes them.`
   }
   return ''
 }

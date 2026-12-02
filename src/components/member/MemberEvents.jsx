@@ -112,7 +112,7 @@ function MyTickets({ data, isPhone }) {
   const free = reg ? [
     ...(reg.attending ? [`${me.first_name} ${me.last_name}`] : []),
     ...(reg.corporate_names || []).map(n => `${n} (corporate member)`),
-    ...reg.guests.map(g => `${g.first_name} ${g.last_name} (guest)`),
+    ...reg.guests.map(g => `${g.first_name} ${g.last_name} (guest${g.guest_type ? `, ${g.guest_type}` : ''})`),
   ] : []
   if (!orders.length && !free.length) return null
   return (
@@ -134,7 +134,7 @@ function MyTickets({ data, isPhone }) {
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--vfo-ink)' }}>{o.quantity} x {o.ticket_name}</div>
                 {o.people.map(p => (
-                  <div key={p.id} style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '3px', textDecoration: p.cancelled ? 'line-through' : 'none' }}>{p.name}{p.kind === 'guest' ? ' (guest)' : ''}</div>
+                  <div key={p.id} style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '3px', textDecoration: p.cancelled ? 'line-through' : 'none' }}>{p.name}{p.kind === 'guest' ? ` (guest${p.guest_type ? `, ${p.guest_type}` : ''})` : ''}</div>
                 ))}
               </div>
               <div style={{ textAlign: isPhone ? 'left' : 'right', flexShrink: 0 }}>
