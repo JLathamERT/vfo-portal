@@ -146,7 +146,10 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
     [...allExperts]
       .filter(e => e && e.name)
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-      .map(e => ({ key: `e:${e.id}`, label: `${e.name}${e.status && e.status !== 'Active' ? ` — ${e.status}` : ''}`, expert: e }))
+      .map(e => {
+        const note = e.status && e.status !== 'Active' ? e.status : e.hidden_from_showrooms ? 'Hidden' : ''
+        return { key: `e:${e.id}`, label: `${e.name}${note ? ` — ${note}` : ''}`, expert: e }
+      })
   ), [allExperts])
 
   // Recipient dropdown — advisors + accountants + strategic members + specialists, one list.
