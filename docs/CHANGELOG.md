@@ -9,6 +9,15 @@
 
 ---
 
+## 2026-12-03 — Members: Connections in the member Export; the account-setup button says "sent" — by Jake
+
+**Why (Jake):** the team is about to reach out to the VFO Associates and needs each one's connected Advisor in a spreadsheet, and the setup-email button told admins to send a draft that had already gone.
+
+- **Connections column** in the Export on Advisor / Accountant / Strategic Member Search (`MembersPanel.jsx` `memberExportColumns`), unticked by default: everyone the member is paired with in `member_connections`, corporate members included, in one cell as `Name (number, member type)` split by `; `, A-Z. A pair has no kind of its own, so the member type is what tells an Associate from an advisor or a corporate member. Strategic Member Search gets it too because the three lists share one Export.
+- **Send account-setup email** (`SendSetupEmailButton.jsx`, member / specialist / tax planner / client Settings): `MANUAL_login_setup` (id 158) has been in Send mode on live since 2026-08-03 and is on the test site, so the email goes at once. The button now reads *Sending…*, then *Setup email sent to <email>.*, and the hint *Emails them a secure link* (it said *drafted, review and send it from Gmail*). Wording only; the handler is unchanged.
+- Website only, no backend or database change. **Tested** on the test site by Jake: the Advisor Search export with Connections (a member with two connections, their partners, a member with none) and the Accountant Search column; the button's new wording and a real send to the clicker. the hint on the specialist, tax planner and client pages. Not exercised: Strategic Member Search's export.
+- Other admin screens that still say *drafted* (PaymentContinuation, specialist background check, specialist payments, specialist decline): Issue JLathamERT/vfo-edge-functions#713.
+
 ## 2026-12-03 — Accounting: every payment filed in the month it was made (made dates, arrival date, backfill) — by Jake
 
 **Why (Jake):** an ACH started in one month and cleared in the next showed in the wrong month (a SpecRev bank transfer that arrived Nov 12 was filed when it was marked received). Every Accounting money screen now files a payment under the day it was made; a check or bank transfer under the day the money arrived, which the admin types. Plan of record [plans/accounting-payment-month/README.md](plans/accounting-payment-month/README.md) (decisions 1-6); how it works: [flows/accounting-payment-month.md](flows/accounting-payment-month.md). Built over two chats (handoff in between).
