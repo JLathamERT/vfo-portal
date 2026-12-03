@@ -82,6 +82,12 @@ A single OAuth refresh token covers all three Google APIs.
 
 > **Naming inconsistency:** the variable is `GMAIL_CLIENT_ID` etc. but it's actually the **Google** OAuth client used for Gmail + Sheets + Drive. Renaming would break the deployed function; documented as-is.
 
+### HubSpot (2026-12-03)
+
+| Var | Required by | Notes |
+|---|---|---|
+| `HUBSPOT_TOKEN` | `utils/events-hubspot.ts` via `integrations/hubspot/client.ts` | A HubSpot **service key** made in marketing's HubSpot (Settings → Integrations; HubSpot no longer lets anyone create the old "private apps"). Scopes: `crm.objects.contacts.read/write`, `crm.schemas.contacts.read/write`. **Set on live only.** Unset (the test site) = nothing is ever sent to HubSpot; Send to HubSpot lists who it would send. [hubspot.md](hubspot.md) |
+
 ### PDF generation
 
 | Var | Required by | Notes |

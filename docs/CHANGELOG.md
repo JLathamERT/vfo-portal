@@ -9,6 +9,21 @@
 
 ---
 
+## 2026-12-03 — Events: registrants go to HubSpot for marketing's lists — by Jake
+
+**Why.** Lindsay wants everyone who registers for the Elite VFO Collective on two HubSpot lists, Accredited and General Admission (Issue JLathamERT/vfo-edge-functions#677). Direct from the portal, no Zapier (Jake). Jena answered the open questions on 2026-12-02: the accredited sessions (8/17-8/18) are included and member-only, every accredited member who registers attends them, and only the member goes to HubSpot, never their guests.
+
+- **The key.** HubSpot no longer lets anyone create a "private app"; Jena made a **service key** on a Zoom call (contacts read/write, contact schemas read/write) and Jake set it as `HUBSPOT_TOKEN` on **live only**. The test site has no key, so it never writes to the real HubSpot.
+- **What it writes.** One dropdown field per event on the contact, *Elite VFO Collective 2027* (`vfo_event_vfo_collective_2027`, made by the portal the first time): **Accredited** (`members.vfo_accredited_date` set), **General Admission** or **Cancelled**. Lindsay builds the two lists from it. An existing contact gets only that field; a new one also gets name and phone.
+- **When.** After a payment is booked or a bank payment clears, a free registration is saved (portal or Fusion page), a refund (button, Stripe dashboard, or a failed refund giving tickets back) and an allocation, in the background (`hubspotAfterOrder`, `utils/events-hubspot.ts`). Each send works the answer out again from the database per email across the whole event, so it is safe to repeat and someone on two orders is right. Cancelled only goes to someone who once had a confirmed place.
+- **Send to HubSpot** on More ▾ → Events (`events_hubspot_sync`, every admin): sends everyone again (the catch-up after a failure, and the first proof on live). On the test site it sends nothing and lists who it would, with each value. Action count 744 → 745.
+- **Failures** ring Jake's new `FAILURE_hubspot_sync` bell (migration `20261203150000`, a `notification_rules` row; on the test site, on live at release). The registration itself never waits on HubSpot.
+- **Not built:** the confirmation email mentioning the accredited sessions (Jena said yes; needs wording approved), owed on Issue JLathamERT/vfo-edge-functions#705.
+
+Test site: `vfo-admin-api-jake` v148. Jake's click-through passed: Send to HubSpot listed only Jake Member (Accredited) and not his two guests; untick *I'm attending* → Cancelled; tick again → Accredited. **Not exercised:** a real write to HubSpot, the paid / refund / allocation triggers and the failure bell (the test site has no key); the first press on live after the release proves the key and creates the field. Test member 10001 was Fusion for the test, then back to Catalyst with yesterday's leftover free registration cancelled (new gotcha #818).
+
+---
+
 ## 2026-12-03 — Portal Backlog: backlog reviewers can approve or deny a team request (Jena) — by Jake
 
 **Why.** Jake wanted Jena Wilson to be able to approve team requests without the rest of the superadmin board controls.

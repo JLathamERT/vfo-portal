@@ -137,6 +137,8 @@
 > **`FAILURE_documents_missing`** (sort 220) — the daily `automation_DOCS_missing_sweep` (jobid 20), one per paid payment
 > with no receipt or receipt email. Also **`MEMBERSHIP_gc_renewal_short`** (`Membership Fees`, sort 22, Tray) — a Growth
 > Credit membership short of credits at renewal (migration `20261022120000`).
+> **`FAILURE_hubspot_sync`** (sort 230, 2026-12-03, migration `20261203150000`) — an event order that HubSpot refused or could not be
+> reached for (`utils/events-hubspot.ts`); the registration itself is saved, and Send to HubSpot on More ▾ → Events catches it up.
 >
 > **The 2026-10-16 addition (portal licensing L4, the $25 CIQ licence), no section below:** `Client Portal` **2 → 3**
 > — **`FAILURE_ciq_licence`** (sort 355, `default_recipients ["jlatham@elitert.com"]`, dismissible FYI; migration
