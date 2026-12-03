@@ -349,6 +349,8 @@ For each payment cycle (P1 for one-time, P1+P2+P3+P4 for quarterly), the row sho
 
 **Handler: `automation_CONTRACT_checkcleared`** ([actions/pipeline/contract-checkcleared.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/pipeline/contract-checkcleared.ts)) — admin-only.
 
+**Arrival date (2026-12-03):** the button opens a date pop-up (`shared/ArrivalDateDialog.jsx`, default today) and sends `arrived_on`; the handler writes it into `pay{N}_made_at` at 17:00 UTC, and Accounting files the payment in that month. `pay{N}_date` and the receipt dates are unchanged. See [accounting-payment-month.md](accounting-payment-month.md).
+
 **What it does:**
 1. Validates `payment_method_type='check'` and `pay{N}_status` is NULL or `'check_pending'`.
 2. Sets `pay{N}_status='succeeded'`. For N=1 also sets `confirmation_status='Confirmation Needed'`.

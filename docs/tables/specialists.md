@@ -73,6 +73,8 @@ Many-to-many tag table — which `experts` belong to which "ecosystem" (a free-f
 
 ## `specialist_onboarding`
 
+> **Made date (2026-12-03):** `bg_payment_made_at` — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
+
 Multi-stage onboarding workflow. Stages 1..N are application-defined; each stage has its own task list (in `specialist_onboarding_progress`), meeting log, and vote tally.
 
 | Column | Type | Notes |
@@ -129,6 +131,8 @@ Per-task progress within a stage of an onboarding.
 ---
 
 ## `specialist_bg_requests` (2026-09-23)
+
+> **Made date (2026-12-03):** `payment_made_at` — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
 
 Admin-sent, one-time, any-amount **VFO Specialist Background Check payment requests** (Accounting → Specialists → VFO Specialist Background Checks). **Independent of `specialist_onboarding.bg_*`** (the onboarding Core/Max check). One row = one request = one payment. Migration `20260923130000_specialist_bg_requests.sql` — **RLS enabled + `"Deny all access"` policy in the same migration** (SECURITY INVARIANT 1). Flow: [../flows/specialist-bg-requests.md](../flows/specialist-bg-requests.md).
 

@@ -292,6 +292,10 @@ Each update is matched by `stripe_customer_id` and further narrowed with `.not(<
 
 ---
 
+## Made dates (2026-12-03)
+
+Every branch that books a payment also stamps that payment's `*_made_at` column through `utils/made-at.ts` `stampMadeAt` (written only while empty, so a redelivery never moves it, #327 / #470): a card at success, an ACH at `payment_intent.processing` (the PaymentIntent's own `created`, so a late `succeeded` lands on the same moment), recurring SpecRev and the licence at the invoice's `finalized_at`. Every failure branch (Branch C, the first-payment failure resolver `firstPaymentMadeColumn`, GC / BG / membership declines) clears the made column, so the retry stamps afresh. Only where Accounting files a payment reads these: [accounting-payment-month.md](accounting-payment-month.md).
+
 ## Tables touched (across all branches)
 
 - **Read:** `pipeline_map1`, `pipeline_sandbox_config`, `gc_balances`, `client_tax_plans`, `tax_intake_requests` (A1½).

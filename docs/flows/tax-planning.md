@@ -1118,6 +1118,8 @@ Visible when `payment_method_type='check'` AND `retainer_status='check_pending'`
 
 **Handler:** [`automation_TAX_checkcleared`](../../supabase/functions/vfo-admin-api/actions/tax/checkcleared.ts) — admin-only.
 
+**Arrival date (2026-12-03):** the Check cleared button asks for the day the check arrived (`arrived_on`, default today) and the handler writes it into `retainer_made_at`; Accounting files the retainer in that month, `retainer_date` is unchanged. See [accounting-payment-month.md](accounting-payment-month.md).
+
 **What it does:**
 1. Sets `retainer_status='succeeded'`, `retainer_confirmation_status='Confirmation Needed'`.
 2. **Chains** `automation_TAX_confirmationemail` (uses `TAX_confirmationemail|check` template — `[PROCESSING_TIME]` substituted to "Your check has been received and cleared."). **The check path is deliberately EXEMPT from the card receipt-only policy** — a cleared check still gets both the confirmation and the docs.
