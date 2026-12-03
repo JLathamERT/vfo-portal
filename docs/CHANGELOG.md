@@ -9,6 +9,17 @@
 
 ---
 
+## 2026-12-03 — Accounting: VFOS IAG Inter-Company Transfers get their own tab; none of it, nor SDP ATSG, in Payments — by Jake
+
+**Why (Jake):** inter-company transfers and SDP ATSG are kept completely apart from everything else in Accounting. Only where they are seen and sent moves; how they work does not.
+
+- **New tab, More → Accounting → VFOS IAG Inter-Company Transfers** (between Specialists and SDP ATSG), four sub-tabs: **Revenue** (VFO Specialist Revenue's Revenue screen, inter-company requests only: `SpecialistRevenuePanel interCompany`), **New Payment** (the same form, VFOS IAG Inter-Company Transfer the only method, chosen and fixed: `SpecialistPaymentInput interCompanyOnly`), **Outstanding Payment Links** (requests waiting on IAG, *Requested from IAG*: `accounting_outstanding_links_load` gains an `intercompany:{requests}` half, `kind="intercompany"`) and **Held Payouts** (`held_payouts_load {engine:'intercompany'}`, a view over the `specrev` holds whose request is inter-company, with Retry now). Section keys `iag_intercompany_*`.
+- **Taken out of VFO Specialist Revenue:** its Revenue, Reconciliation, Outstanding Payment Links and Held Payouts no longer list inter-company requests or shares, and its New Payment no longer offers the method (`isInterCompanyRequest`, `specialistRevenueShared.jsx`).
+- **Accounting → Payments** (`all_payments_load`) skips every inter-company request and its payouts. **SDP ATSG was already out** (the loader reads no `sdp_atsg_*` table); a header comment now says both are left out on purpose.
+- The IAG bells (`SPECREV_inter_company_denied` / `_failed`) open the new tab's Revenue instead of Accounting's first page.
+- No schema, email or bell-rule change; sending, IAG's accept / deny, the money proof, invoice and receipt, shares and the sweep are untouched.
+- **Tested** on the test site (Jake's copy, `vfo-admin-api-jake` v151): the tab, its Revenue, the fixed New Payment, Specialist Revenue without inter-company. **Not exercised:** a new request sent to IAG (Jake chose not to send one), the new Outstanding Payment Links and Held Payouts lists (the test site lists no sandbox SpecRev request there and has no held SpecRev share), and Payments, whose test-site rows were sandbox and so never listed. Live proof: the live $9,100 inter-company transfer drops out of Payments after the release (Issue #645).
+
 ## 2026-12-03 — Events: CPE/CE designations for everyone coming, CFP guest type, new ticket windows — by Jake
 
 **Why.** Lindsay: the in-person event offers CPE credits for CPAs and CE credits for CFPs and EAs, so marketing needs each attendee's designations; and CFP as a guest type.

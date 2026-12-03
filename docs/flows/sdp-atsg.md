@@ -11,7 +11,7 @@ A one-off track for the tax planning partner **SDP Personalized Planning**. SDP'
 3. **Payments** — the first on the client's link; every later one, this year's and the following years', charged automatically by the daily sweep on the saved card or bank.
 4. **Strategy Impact Fees** — any number of one-off fees (amount, meeting date, strategy name), each with its own pay link. Locked until retainer payment 1 is paid.
 
-**Entirely separate from our own clients by design (Jake):** its own tables (`sdp_atsg_*`), its own invoice / receipt numbering (`INV-` / `REC-<client_ref>-NNNN` on the payment row — never `document_numbers`), its own held shares (on the payment row — never `member_held_shares`; since 2026-11-19 each held leg is also noted in `payout_holds`, which is only a list, so it shows under Accounting > SDP ATSG > Held Payouts). Nothing here reads or writes `clients`, `client_tax_plans` or any program. Client refs are `<member>-SDP001`, `-SDP002`...
+**Entirely separate from our own clients by design (Jake):** its own tables (`sdp_atsg_*`), its own invoice / receipt numbering (`INV-` / `REC-<client_ref>-NNNN` on the payment row — never `document_numbers`), its own held shares (on the payment row — never `member_held_shares`; since 2026-11-19 each held leg is also noted in `payout_holds`, which is only a list, so it shows under Accounting > SDP ATSG > Held Payouts). Nothing here reads or writes `clients`, `client_tax_plans` or any program, and none of it shows in Accounting → Payments (`all_payments_load` never reads an `sdp_atsg_*` table, Jake 2026-12-03). Client refs are `<member>-SDP001`, `-SDP002`...
 
 ## Who can use it
 
