@@ -12,7 +12,7 @@ const REQUEST_TIMEOUT_MS = 15000;
 const INTERNAL_ECOSYSTEM = 'Member Services';
 
 const EXPERTS_PATH =
-  '/rest/v1/experts?select=id,name,short_bio,long_bio,headshot_image,status,sort_order,vfo_accredited' +
+  '/rest/v1/experts?select=id,name,short_bio,long_bio,headshot_image,status,sort_order,vfo_accredited,hidden_from_showrooms' +
   '&order=sort_order.asc,name.asc';
 const ASSIGNMENTS_PATH = '/rest/v1/vfo_ecosystem_assignments?select=expert_id,name';
 
@@ -100,6 +100,7 @@ export async function loadSpecialists() {
     .filter((ex) => (ex.status || 'Active') === 'Active')
     .filter((ex) => !(ecoMap[ex.id] || []).includes(INTERNAL_ECOSYSTEM))
     .filter((ex) => !ex.vfo_accredited)
+    .filter((ex) => !ex.hidden_from_showrooms)
     .map((ex) => toSpecialist(ex, (ecoMap[ex.id] || []).filter((name) => ECOSYSTEMS.includes(name))))
     .filter((specialist) => specialist.categories.length > 0);
 
