@@ -4,7 +4,7 @@ import PhoneInput from '../shared/PhoneInput'
 import { btnDanger, btnOutline, BTN_SMALL } from '../shared/buttonStyles'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { EVENT_HERO_BG } from '../../lib/eventBg'
-import { blankGuest, eventDatesText, eventMoney, GUEST_TYPES, ticketWindowText } from '../../lib/events'
+import { blankGuest, DESIGNATIONS, DESIGNATIONS_NOTE, eventDatesText, eventMoney, GUEST_TYPES, ticketWindowText } from '../../lib/events'
 
 // The Elite VFO Collective look (2026-11-25), shared by the member portal's Events
 // tab, its admin preview and the public /events page: the event's own logo, a deep
@@ -106,6 +106,26 @@ export function PersonFields({ value, onChange, idPrefix, autoComplete = false, 
   )
 }
 
+// The CPE / CE credits paragraph, once per form, above the people (Lindsay, 2026-12-03).
+export function DesignationsNote({ style }) {
+  return <p style={{ fontSize: '13px', color: 'var(--vfo-muted)', lineHeight: 1.55, margin: '0 0 16px', ...style }}>{DESIGNATIONS_NOTE}</p>
+}
+
+// One person's designations: CPA / CFP / EA, tick all that apply, optional.
+export function DesignationsPicker({ value, onChange, idPrefix, style }) {
+  const list = Array.isArray(value) ? value : []
+  return (
+    <div role="group" aria-labelledby={`${idPrefix}-des`} style={style}>
+      <div id={`${idPrefix}-des`} style={evLabel}>Designations (select all that apply)</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px' }}>
+        {DESIGNATIONS.map(d => (
+          <CheckLine key={d} checked={list.includes(d)} onChange={on => onChange(on ? DESIGNATIONS.filter(x => x === d || list.includes(x)) : list.filter(x => x !== d))}>{d}</CheckLine>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // The guests on an order or a registration: one box each, Add and Remove.
 export function GuestList({ guests, onChange, max, addLabel = 'Add a guest', idPrefix }) {
   const isPhone = useIsPhone()
@@ -125,6 +145,7 @@ export function GuestList({ guests, onChange, max, addLabel = 'Add a guest', idP
               {GUEST_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
+          <DesignationsPicker value={g.designations} onChange={v => onChange(guests.map((x, k) => k === i ? { ...x, designations: v } : x))} idPrefix={`${idPrefix}-${i}`} style={{ marginTop: '14px' }} />
         </div>
       ))}
       {guests.length < max && (
