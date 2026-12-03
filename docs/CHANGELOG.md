@@ -9,6 +9,16 @@
 
 ---
 
+## 2026-12-03 — Events: guests sent to HubSpot as General Admission — by Jake
+
+**Why (Jena):** this year there is no separate Fusion day, so everyone coming is on one list for Aug 19-20 and Accredited is its own list for Aug 17-18. Guests were left out until now (her 2026-12-02 answer).
+
+- **Guests sent** (`utils/events-hubspot.ts` `SENT_KINDS` = buyer, corporate, guest): always General Admission unless the same email is an accredited member coming; a removed guest becomes Cancelled like anyone else. Accredited members are at the main days too, so the all-attendees list in HubSpot needs Accredited or General Admission.
+- **Swapping a person** on a free registration (`actions/events/member.ts` `eventsRegister`): a row edited to a different email is cancelled and a new row added, so the old email goes Cancelled instead of staying on the list; someone already checked in is corrected in place.
+- Backend only, no database change. **Tested** on the test site by Jake (`vfo-admin-api-jake` v156, test member 10001 made Fusion for the test): Send to HubSpot dry run listing old guests as Cancelled, a registration with two guests (member Accredited, guests General Admission), a guest edited to a new email (old Cancelled, new General Admission), a guest removed (Cancelled). Afterwards the test registration (order 8, the only event order on the test site) was deleted and 10001 put back to Catalyst (gotcha #818). Not exercised: guests on a paid public order.
+
+---
+
 ## 2026-12-03 — Members: Connections in the member Export; the account-setup button says "sent" — by Jake
 
 **Why (Jake):** the team is about to reach out to the VFO Associates and needs each one's connected Advisor in a spreadsheet, and the setup-email button told admins to send a draft that had already gone.
