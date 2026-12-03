@@ -67,9 +67,9 @@ const NONTAX_CONTENT_KEYS = ['short_bio', ...ECO_DB_KEYS]
 const CONTENT_KEYS = [...NONTAX_CONTENT_KEYS, ...TAX_KEYS]
 // personal_email is record-only: it loads/saves through the shared block but is
 // never emailed and is stripped from every non-admin payload (see load-data.ts).
-const SHARED_KEYS = ['name', 'email', 'personal_email', 'status', 'leave_date', 'join_date', 'revenue_decision', 'long_bio', 'background_check', 'top_of_t', 'vfo_accredited']
+const SHARED_KEYS = ['name', 'email', 'personal_email', 'status', 'leave_date', 'join_date', 'revenue_decision', 'long_bio', 'background_check', 'top_of_t', 'vfo_accredited', 'hidden_from_showrooms']
 // Boolean shared flags (default false, coerced on load/blank).
-const BOOL_KEYS = ['top_of_t', 'vfo_accredited']
+const BOOL_KEYS = ['top_of_t', 'vfo_accredited', 'hidden_from_showrooms']
 const uniqueEcos = arr => [...new Set(arr || [])]
 
 // first_name / last_name are FORM-ONLY (2026-11-26): experts stores one `name`,
@@ -199,6 +199,7 @@ export default function SpecialistsPanel({ allExperts, ecoMap, onDataChange, sec
   const specFilterGroups = [
     { key: 'status', label: 'Status', options: ['Active', 'Lost', 'Removed'], get: e => e.status || 'Active' },
     { key: 'ecosystem', label: 'Ecosystem', options: ECOSYSTEMS, get: e => ecoMap[e.id] || [] },
+    { key: 'showrooms', label: 'Showrooms', options: ['Shown', 'Hidden'], get: e => (e.hidden_from_showrooms ? 'Hidden' : 'Shown') },
   ]
   // The search list as searched + sorted; the rows add the filters, the Export
   // window takes the filters itself (pre-set to these).
@@ -540,8 +541,11 @@ export default function SpecialistsPanel({ allExperts, ecoMap, onDataChange, sec
           <SettingRow title="Top of the T">
             <Switch on={!!shared.top_of_t} label="Top of the T" onClick={() => setShared(p => ({ ...p, top_of_t: !p.top_of_t }))} />
           </SettingRow>
-          <SettingRow title="VFO Accredited Professional Specialist" hint="Hidden from every Showroom — member, client, specialist, admin preview, and the public website widget. Still appears in Specialist Search and stays selectable in Holistic (Regular & Tax) and Tax Planning specialist pickers.">
+          <SettingRow title="VFO Accredited Professional Specialist" hint="Shown in the member Showroom only. Hidden from the client and specialist portals, the public website widget and the store. Still appears in Specialist Search and stays selectable in Holistic (Regular & Tax) and Tax Planning specialist pickers.">
             <Switch on={!!shared.vfo_accredited} color="#002973" label="VFO Accredited Professional Specialist" onClick={() => setShared(p => ({ ...p, vfo_accredited: !p.vfo_accredited }))} />
+          </SettingRow>
+          <SettingRow title="Hide from showrooms" hint="Hidden from every member, client, specialist and tax planner screen, the public website widget and the store. Admins still see them everywhere, so VFO Specialist Revenue can request money from them.">
+            <Switch on={!!shared.hidden_from_showrooms} color="#5b6b8c" label="Hide from showrooms" onClick={() => setShared(p => ({ ...p, hidden_from_showrooms: !p.hidden_from_showrooms }))} />
           </SettingRow>
         </div>
         </ProfileCard>
@@ -850,6 +854,7 @@ function SpecialistProfileView({ expert, ecos: ecosProp, connectBusy = false, co
         facts={[
           { label: 'Status', value: <DotText color={STATUS_COLORS[expert.status] || '#1b9254'}>{expert.status || 'Active'}</DotText> },
           { label: 'Top of the T', value: expert.top_of_t ? <DotText color="#e06717">Yes</DotText> : null },
+          { label: 'Showrooms', value: expert.hidden_from_showrooms ? <DotText color="#5b6b8c">Hidden</DotText> : null },
           { label: 'Background check', value: expert.background_check || null },
         ]}
       />
