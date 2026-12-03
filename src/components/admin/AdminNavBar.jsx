@@ -320,6 +320,7 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
         { key: 'acct:payments', label: 'Payments' },
         { key: 'acct:manual_connect_payment', label: 'Manually sent Stripe Connect Payment' },
         ...accountingSubmenus.map(item => ({ key: 'more_' + item.key, label: item.submenuLabel, submenu: item.submenu.map(o => ({ ...o, key: 'acct:' + o.key })) })),
+        { key: 'acct:iag_intercompany_revenue', label: 'VFOS IAG Inter-Company Transfers' },
         { key: 'acct:sdp_atsg_revenue', label: 'SDP ATSG' },
       ],
     }] : []),

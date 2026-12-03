@@ -190,6 +190,10 @@ export function isUnpaidDirect(request) {
     && !request?.stripe_payment_intent_id
 }
 
+// A VFOS IAG Inter-Company Transfer. These have their own Accounting tab and are left out
+// of every VFO Specialist Revenue screen (Jake 2026-12-03).
+export const isInterCompanyRequest = r => r?.payment_method_type === 'inter_company'
+
 // An inter-company transfer IAG has not answered yet. Deleting it takes it out of IAG's
 // portal first, and is refused once they have started paying.
 export function isOpenInterCompany(request) {

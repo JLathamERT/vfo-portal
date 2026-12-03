@@ -84,8 +84,10 @@ const ACCOUNTING_SECTIONS = [
   'advisor_onboarding_fees', 'advisor_membership_fees',
   'accountant_onboarding_fees', 'accountant_membership_fees',
   'gc_accounting', 'mm_accounting',
+  'iag_intercompany_revenue', 'iag_intercompany_payment_input', 'iag_intercompany_outstanding_links', 'iag_intercompany_held_payouts',
   'sdp_atsg_revenue', 'sdp_atsg_held_payouts',
 ]
+const IAG_INTERCOMPANY_SECTIONS = ['iag_intercompany_revenue', 'iag_intercompany_payment_input', 'iag_intercompany_outstanding_links', 'iag_intercompany_held_payouts']
 
 export default function AdminPortal() {
   const navigate = useNavigate()
@@ -280,7 +282,7 @@ export default function AdminPortal() {
   // every other panel loads its own data and mounts without waiting for it.
   const viewNeedsLoadData = ['specialists', 'member_overview', 'advisors', 'accountants', 'strategic'].includes(activeTab) ||
     (activeTab === 'accounting' && ['specialist_revenue', 'specialist_payment_input', 'specialist_recurring', 'specialist_deposits', 'specialist_reconciliation', 'specialist_held_payouts',
-      'specialist_license', 'specialist_bg', 'advisor_membership_fees', 'accountant_membership_fees'].includes(accountingSection))
+      'specialist_license', 'specialist_bg', 'advisor_membership_fees', 'accountant_membership_fees', ...IAG_INTERCOMPANY_SECTIONS].includes(accountingSection))
 
   // The return leg of openMemberProfile's `origin`: put the admin back on the tab
   // they jumped from. The profile's Back handler has already cleared the selection
@@ -811,6 +813,18 @@ export default function AdminPortal() {
                 { key: 'pip_reconciliation', label: 'Reconciliation', render: () => <PipReconciliationPanel embedded /> },
                 { key: 'pip_outstanding_links', label: 'Outstanding Payment Links', render: () => <OutstandingLinksPanel kind="pip" embedded /> },
                 { key: 'pip_held_payouts', label: <HeldPayoutsLabel engine="pip" />, render: () => <HeldPayoutsPanel engine="pip" embedded /> },
+              ]}
+            />
+          )}
+          {activeTab === 'accounting' && !loading && canSeeTab('accounting') && IAG_INTERCOMPANY_SECTIONS.includes(accountingSection) && (
+            <AccountingCombinedPanel
+              breadcrumb="Accounting · VFOS IAG Inter-Company Transfers" title="VFOS IAG Inter-Company Transfers"
+              maxWidth="1200px" initialKey={accountingSection}
+              tabs={[
+                { key: 'iag_intercompany_revenue', label: 'Revenue', render: () => <SpecialistRevenuePanel allExperts={allExperts} allMembers={allMembers} interCompany embedded /> },
+                { key: 'iag_intercompany_payment_input', label: 'New Payment', render: () => <SpecialistPaymentInput allExperts={allExperts} allMembers={allMembers} interCompanyOnly embedded /> },
+                { key: 'iag_intercompany_outstanding_links', label: 'Outstanding Payment Links', render: () => <OutstandingLinksPanel kind="intercompany" embedded /> },
+                { key: 'iag_intercompany_held_payouts', label: <HeldPayoutsLabel engine="intercompany" />, render: () => <HeldPayoutsPanel engine="intercompany" embedded /> },
               ]}
             />
           )}
