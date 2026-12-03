@@ -519,7 +519,7 @@ export default function ClientDetail() {
             {activeTab === 'payments' && isAdmin && <ClientPaymentsTab clientId={parseInt(clientId)} sectionStyle={sectionStyle} />}
             {activeTab === 'settings' && isAdmin && (
               <ProfileCard icon="lock" title="Client Login" sub="Send a setup email so this client can create their own portal passcode.">
-                <SendSetupEmailButton loginType="client" subjectId={parseInt(clientId)} hint="Drafts a Gmail with a secure link. The client sets their own passcode." />
+                <SendSetupEmailButton loginType="client" subjectId={parseInt(clientId)} hint="Emails them a secure link. The client sets their own passcode." />
               </ProfileCard>
             )}
             {activeTab === 'continuation' && isAdmin && session?.is_superadmin && (
