@@ -3,7 +3,7 @@ import { callApi } from '../../lib/api'
 import { KpiHero } from './KpiKit'
 import { btnPrimary, btnSecondary } from '../shared/buttonStyles'
 import { PORTAL_DEPARTMENTS } from './backlog/portalDepartments'
-import { LENSES, LENS_PREDICATE, lensCounts, EMPTY_BACKLOG_FILTER, backlogFilterGroups, filterIsOn, isPool, isTask, likeable, likeCounts } from './backlog/backlogModel'
+import { LENSES, LENS_PREDICATE, lensCounts, EMPTY_BACKLOG_FILTER, backlogFilterGroups, filterIsOn, isPool, isTask, likeable, likeCounts, LIVE_WHATS_NEW_DAYS, liveWithin } from './backlog/backlogModel'
 import LikeCapDialog from './backlog/LikeCapDialog'
 import ListFilterButton, { matchesFilter } from './ListFilterButton'
 import BacklogBoard from './backlog/BacklogBoard'
@@ -101,7 +101,8 @@ export default function PortalBacklogPanel({ link }) {
   const filtered = useMemo(() => pool.filter((r) => matchesFilter(r, filterGroups, filter)), [pool, filterGroups, filter])
   const scoped = useMemo(() => filtered.filter(LENS_PREDICATE[lens]), [filtered, lens])
   // The What's new pill: Ready to announce + Live, tasks included.
-  const whatsNewCount = useMemo(() => pool.filter((r) => LENS_PREDICATE.ready(r) || LENS_PREDICATE.live(r)).length, [pool])
+  // Live counts its last 30 days; the older ones sit behind What's new's Show older.
+  const whatsNewCount = useMemo(() => pool.filter((r) => LENS_PREDICATE.ready(r) || (LENS_PREDICATE.live(r) && liveWithin(r, LIVE_WHATS_NEW_DAYS))).length, [pool])
 
   // An open Requests row that the filter or lens hides closes.
   useEffect(() => {
@@ -301,7 +302,6 @@ export default function PortalBacklogPanel({ link }) {
   }))
   const reopen = async (r) => { await quiet(act(r, 'portal_request_review', { id: r.id, decision: 'reopen' })); setArchiveKey((k) => k + 1) }
   const resort = (progress, assignee) => quiet(act(null, 'portal_backlog_resort', { progress, assignee_admin_id: assignee }))
-  const resortLikes = (progress, assignee) => quiet(act(null, 'portal_backlog_resort', { progress, assignee_admin_id: assignee, order_by: 'likes' }))
   const restore = async (r) => { await quiet(act(r, 'portal_request_restore', { id: r.id })); setArchiveKey((k) => k + 1) }
   const withdraw = async (r) => {
     if (!window.confirm('Withdraw this request? It will disappear from the backlog.')) return
@@ -324,7 +324,7 @@ export default function PortalBacklogPanel({ link }) {
     }
   }
 
-  // A task (Backlog 4b): Add task puts it at the top of the creator's own To do;
+  // A task (Backlog 4b): a lane's + puts it at the top of that person's To do;
   // Edit keeps it where it is. The page stays on the board.
   const saveTask = async (fields) => {
     if (addingTask) {
@@ -384,7 +384,6 @@ export default function PortalBacklogPanel({ link }) {
     )
   }
 
-  const showAssignFor = (r) => r === 'new' || (me && r.requester_admin_id === me.admin_id && r.review_status === 'pending')
 
   return (
     <div style={pageStyle}>
@@ -409,9 +408,10 @@ export default function PortalBacklogPanel({ link }) {
             <ListFilterButton groups={filterGroups} value={filter} onChange={setFilter} align="left" />
           )}
           <button style={btnSecondary} onClick={showArchive ? closeArchive : openArchive}>{showArchive ? 'Close archive' : 'Archive'}</button>
-          {view === 'tasks' && !showArchive && likesLeftText}
         </div>
-        {(view === 'requests' || view === 'tasks') && !showArchive && (
+        {/* Tasks has no "+ Add task" (Jake 2026-12-03): the + on each person's
+            To do adds one to that lane. Likes belong to Requests. */}
+        {view === 'requests' && !showArchive && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
             {canManage && (
               <button type="button" onClick={() => setCapOpen(true)} title="How many likes each person can have on open requests"
@@ -419,12 +419,7 @@ export default function PortalBacklogPanel({ link }) {
                 Likes: {likeCap} each
               </button>
             )}
-            {view === 'requests' && (
-              <button style={btnPrimary} onClick={() => setEditing('new')}>+ New request</button>
-            )}
-            {view === 'tasks' && canManage && (
-              <button style={btnPrimary} onClick={() => setAddingTask({ assignee: me?.admin_id ?? null })}>+ Add task</button>
-            )}
+            <button style={btnPrimary} onClick={() => setEditing('new')}>+ New request</button>
           </div>
         )}
       </div>
@@ -447,9 +442,10 @@ export default function PortalBacklogPanel({ link }) {
           onOpen={(r) => setOpenId(r.id)} onRestore={restore} onReopen={reopen} onBack={closeArchive} onLoaded={onArchiveLoaded}
           department={archiveDepartment} onDepartmentChange={setArchiveDepartment} />
       ) : view === 'tasks' ? (
-        <BacklogBoard requests={filtered} assignees={assignees} people={people} canManage={canManage} me={me} likeFor={likeFor}
-          onOpen={(r) => setOpenId(r.id)} onMove={move} onResort={resort} onResortLikes={resortLikes} onAnnounce={setAnnouncing} onArchive={archive}
-          onAddTask={canManage ? (assignee) => setAddingTask({ assignee }) : null} />
+        <BacklogBoard requests={filtered} assignees={assignees} people={people} canManage={canManage}
+          onOpen={(r) => setOpenId(r.id)} onMove={move} onResort={resort} onAnnounce={setAnnouncing} onArchive={archive}
+          onAddTask={canManage ? (assignee) => setAddingTask({ assignee }) : null}
+          onShowWhatsNew={() => { setView('announce'); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
       ) : view === 'announce' ? (
         <AnnounceTab requests={filtered} people={people} canManage={canManage} busyId={busyId}
           onOpen={(r) => setOpenId(r.id)} onAnnounce={setAnnouncing} onArchive={archive} />
@@ -466,11 +462,12 @@ export default function PortalBacklogPanel({ link }) {
       )}
 
       {(addingTask || (editing && isTask(editing))) && (
-        <TaskModal initial={addingTask ? null : editing} assignees={assignees} me={me} presetAssignee={addingTask?.assignee}
+        <TaskModal initial={addingTask ? null : editing} assignees={assignees} me={me} people={people} presetAssignee={addingTask?.assignee}
           onSave={saveTask} onClose={() => { setAddingTask(null); setEditing(null) }} />
       )}
       {editing && !isTask(editing) && (
-        <NewRequestModal initial={editing === 'new' ? null : editing} assignees={assignees} showAssign={showAssignFor(editing)}
+        <NewRequestModal initial={editing === 'new' ? null : editing}
+          people={people} requesterId={editing === 'new' ? me?.admin_id : editing.requester_admin_id}
           onSave={saveRequest} onClose={() => setEditing(null)} />
       )}
       {denying && (

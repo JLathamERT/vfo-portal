@@ -1,8 +1,7 @@
 import { hexA } from '../KpiKit'
 
-// Release importance (Backlog 5b): the gold "Big news" badge on the Requests
-// rows, the archive and the drawer; `ReleaseImportancePill` below shows every
-// level on the Tasks board and What's new cards.
+// Release importance (Backlog 5b): the gold "Big news" badge, the one tag the
+// Portal Backlog keeps everywhere (Jake 2026-12-03).
 export const GOLD = '#c98a14'
 
 export default function BigNewsBadge({ request: r, size = 'sm' }) {
@@ -19,35 +18,10 @@ export default function BigNewsBadge({ request: r, size = 'sm' }) {
   )
 }
 
-// Every level as a pill, on the Tasks board cards and the What's new cards
-// (Paxton 2026-11-23): gold Big news, blue Normal, grey Minor.
-const LEVEL_PILL = {
-  big: { label: 'Big news', color: GOLD, text: 'var(--vfo-gold-text)', weight: 800 },
-  normal: { label: 'Normal', color: '#125ecc', text: 'var(--vfo-link)', weight: 700 },
-}
+// The Tasks board and What's new cards showed every level as a pill (Paxton
+// 2026-11-23); since Jake 2026-12-03 (too many tags) only Big news is a tag, and
+// Normal and Minor show nothing there (the drawer's Announcement card names the
+// level, and What's new still mutes a Minor card).
 export function ReleaseImportancePill({ request: r }) {
-  const level = r?.release_importance || 'normal'
-  if (level === 'minor') return <MinorTag />
-  const p = LEVEL_PILL[level] || LEVEL_PILL.normal
-  return (
-    <span title={`Release importance: ${p.label}`} style={{
-      display: 'inline-flex', alignItems: 'center', borderRadius: '999px', whiteSpace: 'nowrap', verticalAlign: 'middle',
-      padding: '2px 8px', fontSize: '11px', fontWeight: p.weight, letterSpacing: '0.3px', lineHeight: 1.4,
-      background: hexA(p.color, level === 'big' ? 0.16 : 0.1), border: `1px solid ${hexA(p.color, level === 'big' ? 0.6 : 0.35)}`, color: p.text,
-    }}>
-      {p.label}
-    </span>
-  )
-}
-
-export function MinorTag() {
-  return (
-    <span title="Release importance: Minor" style={{
-      display: 'inline-flex', alignItems: 'center', borderRadius: '999px', whiteSpace: 'nowrap', verticalAlign: 'middle',
-      padding: '2px 8px', fontSize: '11px', fontWeight: 700, letterSpacing: '0.3px', lineHeight: 1.4,
-      background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-chip)', color: 'var(--vfo-faint)',
-    }}>
-      Minor
-    </span>
-  )
+  return <BigNewsBadge request={r} />
 }

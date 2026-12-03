@@ -1,17 +1,16 @@
 import { useRef } from 'react'
-import { departmentChipStyle } from './portalDepartments'
+import { departmentsText } from './portalDepartments'
 import { isTask } from './backlogModel'
 import ScorePill from './ScorePill'
-import { DueChip, TaskTag } from './TaskBits'
-import { ReleaseImportancePill } from './BigNewsBadge'
-import LikeButton from './LikeButton'
+import { DueChip, KindLabel } from './TaskBits'
+import BigNewsBadge from './BigNewsBadge'
 import { formatDate } from '../../../lib/dates'
 
-// One request on the board or in a list, Workbench style: the title, who asked
-// and when, then the key pills (departments, urgency, importance). The
-// description and everything else live in the drawer. A task (Backlog 4a) has
-// its Task tag before the title and a due-date chip in place of the scores.
-export default function BacklogCard({ request: r, people, onOpen, draggable, onDragStart, onDragEnd, dragging, showDoneBy, footer, like }) {
+// One request or task on the board: the title, then its key details as
+// labelled lines of text (Jake 2026-12-03: "Requested by: Name", "Date
+// requested: date", "Department: dep" — the page had too many tags). Only Big
+// news stays a tag. The description and everything else live in the drawer.
+export default function BacklogCard({ request: r, people, onOpen, draggable, onDragStart, onDragEnd, dragging, showDoneBy, footer }) {
   const task = isTask(r)
   const requestedFor = r.review_status === 'pending' && r.requested_assignee_admin_id != null
     ? people[r.requested_assignee_admin_id] : null
@@ -21,7 +20,8 @@ export default function BacklogCard({ request: r, people, onOpen, draggable, onD
     ? (people[r.requester_admin_id] || 'a former admin') : null
   const needsWriteup = !task && r.review_status === 'approved' && !r.archived_at && r.progress === 'done' && !String(r.announcement || '').trim()
   const liveOn = r.progress === 'live' && r.live_at ? formatDate(String(r.live_at).slice(0, 10), '–') : null
-  // A press on the like button never starts a drag of the card (Backlog 7a).
+  const departments = departmentsText(r.departments)
+  // A press on a button inside never starts a drag of the card.
   const pressOnButton = useRef(false)
   return (
     <div
@@ -40,36 +40,39 @@ export default function BacklogCard({ request: r, people, onOpen, draggable, onD
         opacity: dragging ? 0.45 : 1, minWidth: 0,
       }}
     >
-      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '6px' }}>
-        {task && <TaskTag />}
-        <ReleaseImportancePill request={r} />
-        {like && <span style={{ marginLeft: 'auto' }}><LikeButton {...like} /></span>}
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '5px' }}>
+        <KindLabel request={r} />
+        <BigNewsBadge request={r} />
       </div>
       <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--vfo-ink)', lineHeight: 1.35, letterSpacing: '-0.01em', overflowWrap: 'anywhere' }}>{r.title}</div>
-      <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', fontWeight: 600, marginTop: '5px', overflowWrap: 'anywhere' }}>
-        {r.requester_name} · {formatDate(r.requested_on, '–')}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '8px' }}>
+        <Line label={task ? 'Added by' : 'Requested by'}>{r.requester_name || 'A former admin'}</Line>
+        <Line label={task ? 'Date added' : 'Date requested'}>{formatDate(r.requested_on, '–')}</Line>
+        {departments && <Line label="Department">{departments}</Line>}
+        {!task && (
+          <div style={{ fontSize: '12.5px', lineHeight: 1.45 }}>
+            <span style={{ color: 'var(--vfo-muted)', fontWeight: 600 }}>Urgency: </span><ScorePill label="Urgency" value={r.urgency} numberOnly />
+            <span style={{ color: 'var(--vfo-faint)' }}>{'  ·  '}</span>
+            <span style={{ color: 'var(--vfo-muted)', fontWeight: 600 }}>Importance: </span><ScorePill label="Importance" value={r.importance} numberOnly />
+          </div>
+        )}
+        {task && r.due_on && <Line label="Due"><DueChip request={r} /></Line>}
+        {requestedFor && <Line label="Requested for">{requestedFor}</Line>}
+        {from && <Line label="From">{from}</Line>}
+        {doneBy && <Line label="Done by">{doneBy}</Line>}
+        {liveOn && <Line label="Live">{liveOn}</Line>}
+        {needsWriteup && <span style={{ fontSize: '12.5px', color: '#c98a14', fontWeight: 700 }}>Needs its write-up</span>}
       </div>
-      {(!task || (r.departments || []).length > 0 || r.due_on) && (
-        <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '10px' }}>
-          {(r.departments || []).map((d) => <span key={d} style={departmentChipStyle(d)}>{d}</span>)}
-          {task ? <DueChip request={r} /> : (
-            <>
-              <ScorePill label="Urgency" value={r.urgency} />
-              <ScorePill label="Importance" value={r.importance} />
-            </>
-          )}
-        </div>
-      )}
-      {(requestedFor || from || doneBy || needsWriteup || liveOn) && (
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '9px' }}>
-          {requestedFor && <span style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', fontWeight: 600 }}>Requested for: {requestedFor}</span>}
-          {from && <span style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', fontWeight: 600 }}>From {from}</span>}
-          {doneBy && <span style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', fontWeight: 600 }}>Done by {doneBy}</span>}
-          {liveOn && <span style={{ fontSize: '12.5px', color: '#0e8a8a', fontWeight: 700 }}>Live {liveOn}</span>}
-          {needsWriteup && <span style={{ fontSize: '12.5px', color: '#c98a14', fontWeight: 700 }}>Needs its write-up</span>}
-        </div>
-      )}
-      {footer && <div onClick={(e) => e.stopPropagation()} style={{ marginTop: '9px' }}>{footer}</div>}
+      {footer && <div onClick={(e) => e.stopPropagation()} style={{ marginTop: '10px' }}>{footer}</div>}
+    </div>
+  )
+}
+
+function Line({ label, children }) {
+  return (
+    <div style={{ fontSize: '12.5px', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+      <span style={{ color: 'var(--vfo-muted)', fontWeight: 600 }}>{label}: </span>
+      <span style={{ color: 'var(--vfo-ink)', fontWeight: 600 }}>{children}</span>
     </div>
   )
 }

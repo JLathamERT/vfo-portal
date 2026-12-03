@@ -39,43 +39,63 @@ export function KpiHeroSkeleton({ title, subtitle, chips = 6 }) {
   )
 }
 
-// Mirrors BacklogCard (admin/backlog): title, "requester · date", then a
-// department chip and the Urgency / Importance pills.
+// Mirrors BacklogCard (admin/backlog): the title, then its labelled text lines
+// (Requested by, Date requested, Department, Urgency · Importance; 2026-12-03).
 export function BacklogCardSkeleton({ titleWidth = '85%' }) {
   return (
     <div style={{ background: 'var(--vfo-card)', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', boxShadow: '0 2px 8px rgba(20,45,95,0.06)', padding: '14px 15px', minWidth: 0 }}>
       <Skeleton width={titleWidth} height={16} style={{ display: 'block' }} />
-      <Skeleton width="55%" height={12} style={{ display: 'block', marginTop: '9px' }} />
-      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '12px' }}>
-        <Skeleton width={74} height={20} style={{ borderRadius: '999px' }} />
-        <Skeleton width={78} height={20} style={{ borderRadius: '999px' }} />
-        <Skeleton width={90} height={20} style={{ borderRadius: '999px' }} />
-      </div>
+      {['70%', '60%', '55%', '75%'].map((w, i) => (
+        <Skeleton key={i} width={w} height={11} style={{ display: 'block', marginTop: i ? '6px' : '10px' }} />
+      ))}
     </div>
   )
 }
 
-function BacklogColumnSkeleton({ cards, inLane, tall, label = 110, twoCol = false }) {
-  const list = Array.from({ length: cards }).map((_, i) => <BacklogCardSkeleton key={i} titleWidth={i % 2 ? '70%' : '88%'} />)
+// `asList`: Approved but unassigned's list (Jake 2026-12-03), a ListTable card.
+function BacklogListSkeleton({ rows }) {
+  return (
+    <div style={{ border: '1px solid var(--vfo-border-soft)', borderRadius: '14px', background: 'var(--vfo-card)', boxShadow: 'var(--vfo-shadow-card)', overflow: 'hidden' }}>
+      <div style={{ padding: '12px 18px', background: 'var(--vfo-input)', borderBottom: '1px solid var(--vfo-border-soft)' }}>
+        <Skeleton width={70} height={10} />
+      </div>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 18px', borderBottom: '1px solid var(--vfo-border-soft)' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Skeleton width={i % 2 ? '60%' : '80%'} height={13} style={{ display: 'block' }} />
+            <Skeleton width="40%" height={10} style={{ display: 'block', marginTop: '6px' }} />
+          </div>
+          <Skeleton width={26} height={20} style={{ borderRadius: '999px' }} />
+          <Skeleton width={26} height={20} style={{ borderRadius: '999px' }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function BacklogColumnSkeleton({ cards, inLane, tall, label = 110, asList = false }) {
+  const list = asList
+    ? <BacklogListSkeleton rows={cards} />
+    : Array.from({ length: cards }).map((_, i) => <BacklogCardSkeleton key={i} titleWidth={i % 2 ? '70%' : '88%'} />)
   return (
     <div style={{ background: inLane ? 'var(--vfo-card)' : 'var(--vfo-tint)', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0, minHeight: tall ? '100%' : '90px', boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
         <Skeleton width={label} height={11} />
         <Skeleton width={26} height={18} style={{ borderRadius: '999px' }} />
       </div>
-      {twoCol ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px', alignItems: 'start' }}>{list}</div> : list}
+      {list}
     </div>
   )
 }
 
 // Mirrors BacklogBoard at its breakpoints: Approved but unassigned (two columns
-// wide, cards two across, from 1280px) | the superadmin lanes (To do / Working on
+// wide from 1280px, a list) | the superadmin lanes (To do / Working on
 // / Review) | Ready to announce | Live. Two lanes, since the real assignees are
 // unknown until the load lands.
 export function PortalBacklogBoardSkeleton({ lanes = 2 }) {
   const wide = useMediaQuery('(min-width: 1280px)')
   const tablet = useMediaQuery('(min-width: 768px)')
-  const unassigned = <BacklogColumnSkeleton cards={wide ? 4 : 3} tall={wide} label={150} twoCol={wide} />
+  const unassigned = <BacklogColumnSkeleton cards={wide ? 6 : 4} tall={wide} label={150} asList />
   const ready = <BacklogColumnSkeleton cards={2} tall={wide} label={120} />
   const live = <BacklogColumnSkeleton cards={1} tall={wide} label={40} />
   const laneBoxes = Array.from({ length: tablet ? lanes : 1 }).map((_, i) => (

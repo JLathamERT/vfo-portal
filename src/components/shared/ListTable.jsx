@@ -11,7 +11,7 @@ import { statusPillStyle } from './statusColors'
 //
 // columns: [{ key, label, width ('1fr', '120px'...), render(row),
 //             get(row) -> value  (optional: makes the header sortable),
-//             type ('text' | 'number' | 'date'), align ('right'),
+//             type ('text' | 'number' | 'date'), align ('right' | 'center'),
 //             stop (true: a click in this cell never opens the row, for a cell
 //                   holding its own control - a select, a button) }]
 // rows arrive already searched, filtered and sorted by the page's own Sort; a
@@ -20,7 +20,9 @@ import { statusPillStyle } from './statusColors'
 // remembers the header sort passes its own `useHeaderSort()` as `headerSort`.
 // `renderExpanded(row)` draws what an opened row shows under it (null = closed);
 // `dense` is the smaller table used inside an opened row.
-export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, dense = false, style }) {
+// `rowProps(row)` adds attributes to a row (Portal Backlog's draggable rows:
+// draggable, drag handlers, data-*); its `style` is laid over the row's own.
+export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, rowProps, dense = false, style }) {
   const own = useHeaderSort()
   const { sort, onSort, reset } = headerSort || own
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -29,7 +31,8 @@ export default function ListTable({ columns, rows, rowKey, onRowClick, empty = '
   const shown = sortByColumn(rows, sort, sortable)
   const grid = columns.map(c => c.width || '1fr').join(' ')
   const pad = dense ? '14px' : '18px'
-  const cellAlign = c => (c.align === 'right' ? { justifySelf: 'end', textAlign: 'right' } : null)
+  const cellAlign = c => (c.align === 'right' ? { justifySelf: 'end', textAlign: 'right' }
+    : c.align === 'center' ? { justifySelf: 'center', textAlign: 'center' } : null)
 
   return (
     <div style={{ overflowX: 'auto', border: '1px solid var(--vfo-border-soft)', borderRadius: dense ? '10px' : '14px', background: 'var(--vfo-card)', boxShadow: dense ? 'none' : 'var(--vfo-shadow-card)', ...style }}>
@@ -44,10 +47,11 @@ export default function ListTable({ columns, rows, rowKey, onRowClick, empty = '
         )}
         {shown.map(row => {
           const expanded = renderExpanded ? renderExpanded(row) : null
+          const { style: extraStyle, ...extra } = rowProps ? (rowProps(row) || {}) : {}
           return (
             <div key={rowKey(row)}>
-              <div onClick={e => onRowClick && onRowClick(row, e)} {...(onRowClick ? rowHoverProps : {})}
-                style={{ ...(onRowClick ? clickableRowStyle : {}), display: 'grid', gridTemplateColumns: grid, gap: '10px', padding: dense ? `9px ${pad}` : `11px ${pad}`, borderBottom: '1px solid var(--vfo-border-soft)', alignItems: 'center', fontSize: dense ? '12.5px' : '13px', color: 'var(--vfo-ink)', background: 'var(--vfo-card)' }}>
+              <div {...extra} onClick={e => onRowClick && onRowClick(row, e)} {...(onRowClick ? rowHoverProps : {})}
+                style={{ ...(onRowClick ? clickableRowStyle : {}), display: 'grid', gridTemplateColumns: grid, gap: '10px', padding: dense ? `9px ${pad}` : `11px ${pad}`, borderBottom: '1px solid var(--vfo-border-soft)', alignItems: 'center', fontSize: dense ? '12.5px' : '13px', color: 'var(--vfo-ink)', background: 'var(--vfo-card)', ...extraStyle }}>
                 {columns.map(c => (
                   <span key={c.key} onClick={c.stop ? e => e.stopPropagation() : undefined}
                     style={{ minWidth: 0, ...cellAlign(c), ...(c.stop ? { cursor: 'default' } : null) }}>{c.render(row)}</span>

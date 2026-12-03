@@ -53,12 +53,28 @@ const approved = (r) => r.review_status === 'approved' && !r.archived_at
 // review, always in a lane. The hero counts requests only (Paxton 2026-11-23).
 export const isTask = (r) => r?.kind === 'task'
 
-// Likes (Backlog 7a / 7b). Requests only, never a task (Paxton 2026-11-23). A
-// request can be liked until it is archived, withdrawn or denied; a like counts
-// toward the cap only while the request waits for review or sits in To do /
-// Working on. Mirrors the server's portal_request_like_set.
-export const likeable = (r) => !!r && !isTask(r) && !r.archived_at && (r.review_status === 'pending' || r.review_status === 'approved')
-export const likeCounts = (r) => likeable(r) && (r.review_status === 'pending' || r.progress === 'todo' || r.progress === 'working')
+// What each kind is called on screen (Jake 2026-12-03): a request comes from the
+// team; a task is Jake's or Paxton's own work. Stored kinds stay 'request' / 'task'.
+export const KIND_LABELS = { request: 'Team request', task: 'Dev task' }
+export const kindLabel = (r) => (isTask(r) ? KIND_LABELS.task : KIND_LABELS.request)
+
+// Likes (Backlog 7a / 7b). Requests only, never a task (Paxton 2026-11-23), and
+// only while the request waits for review (Jake 2026-12-03: likes show what is
+// popular and should be approved, so they live on the Requests tab). A like
+// counts toward the cap only then; once the request is reviewed it frees up and
+// still shows. Mirrors the server's portal_request_like_set.
+export const likeable = (r) => !!r && !isTask(r) && !r.archived_at && r.review_status === 'pending'
+export const likeCounts = likeable
+
+// Live keeps growing until someone archives (Jake 2026-12-03), so the board's
+// Live column shows the last 14 days and What's new the last 30 (with Show
+// older). Older items stay Live and in the archive's reach.
+export const LIVE_BOARD_DAYS = 14
+export const LIVE_WHATS_NEW_DAYS = 30
+export function liveWithin(r, days, now = Date.now()) {
+  if (!r?.live_at) return true
+  return now - new Date(r.live_at).getTime() <= days * 86400000
+}
 
 // "You, Ana Ruiz and Sam Lee": you first, then A to Z.
 export function likedByText(r, people, me) {
@@ -109,8 +125,8 @@ export function lensCounts(rows) {
 // shows requests or tasks alone (Backlog 4a); a task with no department matches
 // no Department tick.
 export const EMPTY_BACKLOG_FILTER = { type: [], department: [], requester: [], assignee: [] }
-export const TYPE_REQUESTS = 'Requests'
-export const TYPE_TASKS = 'Tasks'
+export const TYPE_REQUESTS = 'Team requests'
+export const TYPE_TASKS = 'Dev tasks'
 export const UNASSIGNED = 'Unassigned'
 
 export const filterIsOn = (f) => Object.values(f).some((v) => v.length > 0)
