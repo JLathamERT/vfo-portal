@@ -323,6 +323,7 @@ export default function MemberShowroom({ experts = [], exclusions = [], ecoMap =
   const shown = experts
     .filter(ex => !excluded.has(ex.id))
     .filter(ex => (ex.status || 'Active') === 'Active') // Feature C: only Active specialists appear in any showroom
+    .filter(ex => !ex.hidden_from_showrooms) // Hide from showrooms (billed through SpecRev only), the admin previews too
     .filter(ex => showAccredited || !ex.vfo_accredited) // VFO Accredited Professional Specialists: members (and the admin views of the member Showroom) only; hidden from the client + specialist portals
     .map(ex => ({ ...ex, categories: ecoMap[ex.id] || [] }))
     // Internal-only: hide Member-Services specialists where the category isn't shown.

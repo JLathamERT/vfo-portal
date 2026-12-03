@@ -9,6 +9,19 @@
 
 ---
 
+## 2026-12-03 — Specialists: Hide from showrooms switch — by Jake
+
+**Why (Jake):** the team wants to add a specialist only so VFO Specialist Revenue can request money from them, without members (or anyone else outside the team) seeing them.
+
+- **New column** `experts.hidden_from_showrooms` (boolean, default false, anon-readable for the widget and store), migration `20261203230000_experts_hidden_from_showrooms`. Status (Lost / Removed) already hid people, but marking a paying specialist Lost was wrong and labelled them so in SpecRev.
+- **Admin profile** (`SpecialistsPanel.jsx`): a **Hide from showrooms** switch under VFO Accredited, a "Showrooms: Hidden" fact on the profile, and a Showrooms filter (Shown / Hidden) on Specialist Search. The VFO Accredited hint was stale since 2026-11-10 (members do see them) and now says so.
+- **Hidden everywhere outside admin:** `load_data`'s non-admin branch (member Showroom + the member's client pickers), `client_showroom_load`, `client_request_introduction` (404), `specialist_showroom_load`, `showroom_vault_list` / `_download`, `tax_planner_portal_experts` (Tax 5 picker), `MemberShowroom.jsx` (so the admin previews match), `widget/vfo-widget.js`, `public/store/data.js`.
+- **Still shown to admins:** admin `load_data` is unfiltered, so SpecRev New Payment lists them as "Name — Hidden", and Background Checks, License and Specialist Search are unchanged.
+- **Widget status check:** the widget now also drops non-Active specialists itself. This is belt and braces, not a fix: the `experts` "Public read" policy (`status = 'Active'`) already hides Lost and Removed rows from the anon key, so they never showed (found at release, 2026-12-03).
+- **Tested** on the test site by Jake (`vfo-admin-api-jake` v158): the switch on and off, the profile fact and list filter, the admin preview, SpecRev New Payment listing and sending to a hidden specialist, the member Showroom and client tax-plan picker as 10001, the client portal Showroom as 10001-002. **Not exercised:** the tax planner portal picker, the widget (its file is uploaded at release) and `/store/` (it reads live, which has no column until release, #821): Issue JLathamERT/vfo-edge-functions#715.
+
+---
+
 ## 2026-12-03 — Events: guests sent to HubSpot as General Admission — by Jake
 
 **Why (Jena):** this year there is no separate Fusion day, so everyone coming is on one list for Aug 19-20 and Accredited is its own list for Aug 17-18. Guests were left out until now (her 2026-12-02 answer).
