@@ -8,7 +8,7 @@ One row per event. `key` (unique), `name`, `starts_on`, `ends_on` (CHECK not bef
 
 ## `event_tickets`
 
-The price phases. `event_id`, `key` (unique per event: `early_bird`, `regular`, `late`), `name`, `price`, `opens_at` (NULL = open from the start), `closes_at` (exclusive), `sort_order`. Seeded Pacific: $395 to 12/31/2026, $549 to 04/30/2027, $699 to 06/21/2027. Early Bird moved to end 02/28/2027 11:59 PM, Regular from 03/01/2027, on both sites (Lindsay, 2026-12-02).
+The price phases. `event_id`, `key` (unique per event: `early_bird`, `regular`, `late`), `name`, `price`, `opens_at` (NULL = open from the start), `closes_at` (exclusive), `sort_order`. Seeded Pacific: $395 to 12/31/2026, $549 to 04/30/2027, $699 to 06/21/2027. Early Bird moved to end 02/28/2027 11:59 PM, Regular from 03/01/2027, on both sites (Lindsay, 2026-12-02). Regular to end 05/31/2027 11:59 PM and Late to run 06/01 to 08/01/2027 11:59 PM, on both sites (Lindsay, 2026-12-03).
 
 ## `event_orders`
 
@@ -29,7 +29,7 @@ The price phases. `event_id`, `key` (unique per event: `early_bird`, `regular`, 
 
 ## `event_attendees`
 
-One row per PERSON (a paid order has exactly one per ticket). `order_id` (cascade), `kind` `buyer` \| `guest` \| `corporate`, `member_number` (the buyer who is a member, a corporate member), `first_name`, `last_name`, `email`, `phone`, `guest_type` (a guest only: `Accountant Partner` \| `EA Partner` \| `Personal Guest` \| `VFO Specialist`, check-constrained; null for everyone else and for guests saved before 2026-12-02, `20261202190000_event_attendees_guest_type.sql`), `refund_id` (→ `event_refunds`, set null), `cancelled_at` (no longer coming), `checked_in_at`, `checked_in_by` (a NAME).
+One row per PERSON (a paid order has exactly one per ticket). `order_id` (cascade), `kind` `buyer` \| `guest` \| `corporate`, `member_number` (the buyer who is a member, a corporate member), `first_name`, `last_name`, `email`, `phone`, `guest_type` (a guest only: `Accountant Partner` \| `CFP` \| `EA Partner` \| `Personal Guest` \| `VFO Specialist`, check-constrained; null for everyone else and for guests saved before 2026-12-02, `20261202190000_event_attendees_guest_type.sql`; CFP added 2026-12-03), `designations` (`text[]`, anyone coming: any of `CPA` \| `CFP` \| `EA`, check-constrained, null = none ticked or saved before 2026-12-03; `20261203190000_event_attendees_designations.sql`), `refund_id` (→ `event_refunds`, set null), `cancelled_at` (no longer coming), `checked_in_at`, `checked_in_by` (a NAME).
 
 ## `event_refunds`
 
