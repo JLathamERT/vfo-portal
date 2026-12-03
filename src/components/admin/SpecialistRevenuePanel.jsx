@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useLayoutEffect } from 'react'
 import { CARD_FEE_COL, CARD_FEE_LABEL } from './cardFeeColumn'
 import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
-import { money, requestDate, RequestRow, MarkReceivedButton, DeleteRequestButton, canDeleteSpecrevRequest, memberShareNote, shareNoteStyle, isHeldLine } from './specialistRevenueShared'
+import { money, requestDate, RequestRow, MarkReceivedButton, DeleteRequestButton, canDeleteSpecrevRequest, memberShareNote, shareNoteStyle, isHeldLine, isInterCompanyRequest } from './specialistRevenueShared'
 import { PENDING_COLOR } from './shareLegState'
 import { AccountingTableSkeleton } from '../shared/Skeleton'
 import { MemberNameLink, SpecialistNameLink } from '../shared/personLinks'
@@ -22,9 +22,12 @@ import { formatDate } from '../../lib/dates'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
-export default function SpecialistRevenuePanel({ allExperts = [], allMembers = [], embedded = false }) {
+// interCompany: the same screen for Accounting → VFOS IAG Inter-Company Transfers, which
+// lists ONLY those requests; without it, they are left out (Jake 2026-12-03).
+export default function SpecialistRevenuePanel({ allExperts = [], allMembers = [], embedded = false, interCompany = false }) {
   const [viewMode, setViewMode] = useState('specialist') // 'specialist' | 'member'
-  const [requests, setRequests] = useState([])
+  const [allRequests, setRequests] = useState([])
+  const requests = useMemo(() => allRequests.filter(r => isInterCompanyRequest(r) === interCompany), [allRequests, interCompany])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const now = new Date()
@@ -147,7 +150,7 @@ export default function SpecialistRevenuePanel({ allExperts = [], allMembers = [
             <span />
           </div>
           {filtered.length === 0 && (
-            <div style={emptyRowStyle}>No specialist payments for this period.</div>
+            <div style={emptyRowStyle}>{interCompany ? 'No inter-company transfers for this period.' : 'No specialist payments for this period.'}</div>
           )}
           {filtered.map(r => (
             <RequestRow key={r.id} request={r} grid={SPECIALIST_GRID} actions={({ request }) => (
@@ -181,7 +184,7 @@ export default function SpecialistRevenuePanel({ allExperts = [], allMembers = [
             <span style={{ textAlign: 'right' }}>{money(periodVfos)}</span>
           </div>
           {memberGroups.length === 0 && (
-            <div style={emptyRowStyle}>No specialist payments for this period.</div>
+            <div style={emptyRowStyle}>{interCompany ? 'No inter-company transfers for this period.' : 'No specialist payments for this period.'}</div>
           )}
           {memberGroups.map(g => <MemberGroupRow key={g.key} group={g} />)}
         </div>

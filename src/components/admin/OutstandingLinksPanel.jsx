@@ -34,6 +34,7 @@ const BADGE_FAILED = { label: 'Payment failed', color: '#ef4444' }
 const BADGE_ATSG_FIRST = { label: 'First payment', color: '#125ecc' }
 const BADGE_ATSG_MISSED = { label: 'Missed retainer', color: '#ef4444' }
 const BADGE_ATSG_FEE = { label: 'Impact fee', color: '#e06717' }
+const BADGE_INTERCOMPANY = { label: 'Requested from IAG', color: '#e06717' }
 
 // The one empty line for every Outstanding Payment Links tab (HOUSE_STYLE §1).
 export function OutstandingEmpty() {
@@ -408,16 +409,19 @@ function RecurringCard({ item }) {
   )
 }
 
-function RequestCard({ item }) {
+// interCompany: a VFOS IAG Inter-Company Transfer waiting on IAG. Nothing is paid on a
+// link: IAG accepts or denies it in their own portal, and the emails go to IAG.
+function RequestCard({ item, interCompany = false }) {
   const parts = []
-  parts.push(item.link_sent_at ? `Link sent ${formatDate(item.link_sent_at)}` : 'Link not sent yet')
+  if (interCompany) parts.push(item.link_sent_at ? `Requested from IAG ${formatDate(item.link_sent_at)}` : 'Not sent to IAG yet')
+  else parts.push(item.link_sent_at ? `Link sent ${formatDate(item.link_sent_at)}` : 'Link not sent yet')
   parts.push(emailCount(item.emails_sent))
   return (
     <OutstandingCard
       name={item.specialist_name}
       expertId={item.expert_id}
       subtitle={parts.join(' · ')}
-      badge={BADGE_ONEOFF}
+      badge={interCompany ? BADGE_INTERCOMPANY : BADGE_ONEOFF}
       amount={item.gross_amount}
       caption="due"
     >
@@ -689,6 +693,13 @@ export default function OutstandingLinksPanel({ kind, embedded = false }) {
               ))}
             </>
           )}
+        </div>
+      )}
+
+      {!loading && !error && totalCount > 0 && kind === 'intercompany' && (
+        <div>
+          <SectionHeader title="Requests - Awaiting IAG" count={requests.length} />
+          {requests.map(it => <RequestCard key={it.id} item={it} interCompany />)}
         </div>
       )}
 

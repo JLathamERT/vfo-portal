@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useLayoutEffect } from 'react'
 import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
-import { NAVY, money, requestDate } from './specialistRevenueShared'
+import { NAVY, money, requestDate, isInterCompanyRequest } from './specialistRevenueShared'
 import { PendingNote, HeldNote } from './shareLegState'
 import { AccountingTableSkeleton } from '../shared/Skeleton'
 import { MemberNameLink, useOpenMember } from '../shared/personLinks'
@@ -83,6 +83,7 @@ export default function SpecialistReconciliationPanel({ allMembers = [], embedde
     const out = []
     for (const r of requests) {
       if (r.payment_status !== 'received') continue
+      if (isInterCompanyRequest(r)) continue // its own Accounting tab (Jake 2026-12-03)
       const d = requestDate(r)
       const y = d ? new Date(d).getFullYear() : null
       for (const l of (r.lines || [])) {

@@ -126,9 +126,14 @@ const BANK_CHOICES = [
   { key: 'direct', title: 'They pay on their own, no email', desc: 'For specialists who already pay into our bank transfer account, and for money that is already there. Nothing is sent until you mark it received.' },
 ]
 
-export default function SpecialistPaymentInput({ allExperts = [], allMembers = [], onSent, embedded = false }) {
+// interCompanyOnly: the New Payment sub-tab of Accounting → VFOS IAG Inter-Company Transfers,
+// where that is the one method, chosen and fixed. Without it the method is not offered:
+// inter-company transfers are sent only from their own tab (Jake 2026-12-03).
+export default function SpecialistPaymentInput({ allExperts = [], allMembers = [], onSent, embedded = false, interCompanyOnly = false }) {
+  const startMethod = interCompanyOnly ? 'inter_company' : 'link'
+  const methods = PAYMENT_METHODS.filter(o => (o.key === 'inter_company') === interCompanyOnly)
   const [expertKey, setExpertKey] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('link')
+  const [paymentMethod, setPaymentMethod] = useState(startMethod)
   const [bankChoice, setBankChoice] = useState('email')
   const [chargeDay, setChargeDay] = useState(1)
   const [lines, setLines] = useState([])
@@ -242,7 +247,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
       }
       if (res?.error) { setError(res.error); return }
       setResult(res)
-      setLines([]); setExpertKey(''); setPaymentMethod('link'); setBankChoice('email'); setChargeDay(1)
+      setLines([]); setExpertKey(''); setPaymentMethod(startMethod); setBankChoice('email'); setChargeDay(1)
       onSent?.(res)
     } catch (e) {
       setError(e?.message || 'Failed to send payment request')
@@ -355,11 +360,11 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
       {/* Payment method */}
       <ProfileCard icon="dollar" title="Payment method">
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' }}>
-          {PAYMENT_METHODS.map(opt => {
+          {methods.map(opt => {
             const active = paymentMethod === opt.key
             return (
-              <button key={opt.key} type="button" title={opt.desc} onClick={() => { setPaymentMethod(opt.key); if (opt.key === 'none') setLines(ls => ls.map(l => ({ ...l, ert_share: '', vfos_share: '', member_share: '' }))); if (opt.key === 'inter_company') setLines(ls => ls.map(l => ({ ...l, ert_share: '', vfos_share: '' }))) }}
-                style={{ textAlign: 'left', padding: '10px 12px', borderRadius: '10px', border: active ? `2px solid ${BLUE}` : '1px solid var(--vfo-border-strong)', background: active ? 'var(--vfo-tint)' : 'var(--vfo-card)', cursor: 'pointer', fontFamily: 'Inter, sans-serif', display: 'flex', gap: '8px', alignItems: 'flex-start', minWidth: 0 }}>
+              <button key={opt.key} type="button" title={opt.desc} disabled={interCompanyOnly} onClick={() => { setPaymentMethod(opt.key); if (opt.key === 'none') setLines(ls => ls.map(l => ({ ...l, ert_share: '', vfos_share: '', member_share: '' }))); if (opt.key === 'inter_company') setLines(ls => ls.map(l => ({ ...l, ert_share: '', vfos_share: '' }))) }}
+                style={{ textAlign: 'left', padding: '10px 12px', borderRadius: '10px', border: active ? `2px solid ${BLUE}` : '1px solid var(--vfo-border-strong)', background: active ? 'var(--vfo-tint)' : 'var(--vfo-card)', cursor: interCompanyOnly ? 'default' : 'pointer', fontFamily: 'Inter, sans-serif', display: 'flex', gap: '8px', alignItems: 'flex-start', minWidth: 0 }}>
                 <span style={{ marginTop: '2px', width: '14px', height: '14px', borderRadius: '50%', border: active ? `4px solid ${BLUE}` : '2px solid var(--vfo-border-strong)', boxSizing: 'border-box', flexShrink: 0 }} />
                 <span style={{ minWidth: 0 }}>
                   <span style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'var(--vfo-ink)' }}>{opt.title}</span>

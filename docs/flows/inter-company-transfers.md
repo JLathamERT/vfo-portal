@@ -1,8 +1,19 @@
 # VFOS IAG Inter-Company Transfer
 
-**The sixth New Payment method of VFO Specialist Revenue** (the New Payment pill) (Accounting → Specialists → VFO Specialist Revenue, Jake 2026-11-25). VFO bills the IAG specialist, but nothing is paid on a pay page: the request goes into **IAG's own portal**, where a superadmin accepts it (IAG's Stripe balance pays VFO Services) or denies it. Money that arrives is split exactly like any other SpecRev payment.
+**Its own Accounting tab: More → Accounting → VFOS IAG Inter-Company Transfers** (between Specialists and SDP ATSG, Jake 2026-12-03; it was the sixth New Payment method of VFO Specialist Revenue from 2026-11-25). It is a SpecRev request underneath (`payment_method_type = 'inter_company'`), kept apart from everything else on screen. VFO bills the IAG specialist, but nothing is paid on a pay page: the request goes into **IAG's own portal**, where a superadmin accepts it (IAG's Stripe balance pays VFO Services) or denies it. Money that arrives is split exactly like any other SpecRev payment.
 
 **What it carries (Jake 2026-11-25): the Specialist's implementation fee split, never revenue share, and all of it for the members.** The form locks and clears the ERT and VFOS boxes and `specialist_revenue_send_request` answers 400 to either. Everything IAG or a recipient reads says *implementation fee split*; which wording and which templates apply is decided in one place, `specrevShareWording` (`constants/iag-portal.ts`).
+
+## Where it shows (2026-12-03)
+
+| Sub-tab | What | How |
+|---|---|---|
+| Revenue | the same screen as VFO Specialist Revenue's Revenue, inter-company requests only | `SpecialistRevenuePanel interCompany` (`specialist_revenue_load`, filtered on screen) |
+| New Payment | the same form, with this as the only method, chosen and fixed; the payer is always the IAG specialist | `SpecialistPaymentInput interCompanyOnly` |
+| Outstanding Payment Links | requests waiting on IAG (*Requested from IAG*) | `accounting_outstanding_links_load` → `intercompany.requests`, `kind="intercompany"` |
+| Held Payouts | held member shares, with **Retry now** | `held_payouts_load {engine:'intercompany'}` (a view over the `specrev` holds) |
+
+Left out of every VFO Specialist Revenue sub-tab (Revenue, New Payment, Reconciliation, Outstanding Payment Links, Held Payouts) and out of **Accounting → Payments** (`all_payments_load`). The bells open the new tab's Revenue (`LINK` in `inter-company.ts`). On the test site, Outstanding Payment Links never lists a sandbox request, as for every SpecRev request.
 
 The IAG half lives in IAG's repos (`iag-edge-functions`, `iag-portal`, `docs/flows/intercompany-transfers.md` there). *(v: 2026-11-25)*
 
