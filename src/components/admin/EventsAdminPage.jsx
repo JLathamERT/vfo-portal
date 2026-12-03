@@ -10,12 +10,16 @@ import EventPurchasesTable from './EventPurchasesTable'
 import EventCheckIn from './EventCheckIn'
 import SubTabs, { MiniTabs } from '../shared/SubTabs'
 import { cardBox, PageHeading } from '../shared/ProfileKit'
+import { btnOutline, btnSecondary, btnState, BTN_SMALL } from '../shared/buttonStyles'
 
 // More > Events (2026-11-25), open to every admin. The page and its sub-tab pills are
 // format-identical to the Growth Credits page (GrowthCreditsRedemptionsPage.jsx).
 // Sub-tabs: Attendees (one row per person coming, and the export), Purchases (one row
 // per payment: the money, who a public buyer is, refunds), Check-in and Member preview
 // (what a paying or a complimentary member sees on their Events tab).
+// Send to HubSpot (2026-12-03) sends everyone again (a catch-up; registrations are
+// sent by themselves). The test site has no HubSpot key, so there it sends nothing
+// and lists who it would send.
 
 const PUBLIC_PAGE = `${PORTAL_URL}/events`
 const SUBTABS = [
@@ -31,6 +35,8 @@ export default function EventsAdminPage() {
   const [error, setError] = useState('')
   const [flash, setFlash] = useState('')
   const [previewAs, setPreviewAs] = useState('paying')
+  const [hsBusy, setHsBusy] = useState(false)
+  const [hs, setHs] = useState(null)
 
   useLayoutEffect(() => {
     const snap = getLastSeen('eventsadmin')
@@ -51,6 +57,15 @@ export default function EventsAdminPage() {
     return load(true)
   }
 
+  async function sendToHubspot() {
+    setHsBusy(true)
+    setHs(null)
+    try {
+      setHs(await callApi('events_hubspot_sync'))
+      setError('')
+    } catch (e) { setError(e?.message || 'HubSpot was not updated') } finally { setHsBusy(false) }
+  }
+
   const card = { ...cardBox, marginBottom: '18px' }
   const event = data?.event
 
@@ -62,12 +77,34 @@ export default function EventsAdminPage() {
           <span>Public page:</span>
           <CopyLink url={PUBLIC_PAGE} label={PUBLIC_PAGE.replace('https://', '')} />
           <a href={PUBLIC_PAGE} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vfo-link)', fontWeight: 600, textDecoration: 'none' }}>Open</a>
+          {event && <button type="button" disabled={hsBusy} onClick={sendToHubspot} style={btnState({ ...btnOutline, ...BTN_SMALL, marginLeft: '6px' }, hsBusy)}>{hsBusy ? 'Sending...' : 'Send to HubSpot'}</button>}
         </div>
       </>} />
 
       <SubTabs tabs={SUBTABS} active={section} onChange={setSection} />
 
       {flash && <div role="status" style={{ background: 'var(--vfo-accent-tint)', border: '1px solid var(--vfo-border-mid)', color: 'var(--vfo-accent-text)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', marginBottom: '14px' }}>{flash}</div>}
+      {hs && (
+        <div role="status" style={{ ...card, fontSize: '13px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
+            <div style={{ color: 'var(--vfo-navy)', fontWeight: 600 }}>
+              {hs.dry_run
+                ? `Test site: nothing was sent to HubSpot. It would send ${hs.people.length} ${hs.people.length === 1 ? 'person' : 'people'} to the field "${hs.property}".`
+                : `Sent ${hs.sent} ${hs.sent === 1 ? 'person' : 'people'} to HubSpot, field "${hs.property}".`}
+            </div>
+            <button type="button" onClick={() => setHs(null)} style={{ ...btnSecondary, ...BTN_SMALL }}>Close</button>
+          </div>
+          {hs.people.length > 0 && (
+            <div style={{ marginTop: '10px', display: 'grid', gridTemplateColumns: 'minmax(160px, 1fr) minmax(200px, 1.4fr) 150px', columnGap: '16px', rowGap: '6px' }}>
+              {hs.people.map(p => [
+                <span key={`${p.email}-n`}>{`${p.first_name} ${p.last_name}`.trim()}</span>,
+                <span key={`${p.email}-e`} style={{ color: 'var(--vfo-muted)' }}>{p.email}</span>,
+                <span key={`${p.email}-s`} style={{ fontWeight: 600 }}>{p.status}</span>,
+              ])}
+            </div>
+          )}
+        </div>
+      )}
       {error && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '12px', padding: '14px', fontSize: '13px', marginBottom: '14px' }}>{error}</div>}
 
       {!data && !error && <><SearchFilterSkeleton boxes={[84, 150]} /><TableSkeleton cols={EVENT_GRID} rows={6} minWidth={EVENT_MIN_WIDTH} pad="11px 18px" twoLine /></>}
