@@ -9,6 +9,19 @@
 
 ---
 
+## 2026-12-03 — Events: CPE/CE designations for everyone coming, CFP guest type, new ticket windows — by Jake
+
+**Why.** Lindsay: the in-person event offers CPE credits for CPAs and CE credits for CFPs and EAs, so marketing needs each attendee's designations; and CFP as a guest type.
+
+- **Designations (select all that apply): CPA / CFP / EA**, optional, for everyone coming (Jake: everyone, optional), on every form: the public page's buyer when attending and each guest, the portal's ticket form, the free registration (self, each ticked corporate member, each guest) and so the Fusion page. Lindsay's paragraph (*"The in-person VFO Collective offers CPE credits for CPAs and CE credits for CFPs and EAs. Please select all applicable designations ..."*) shows once per form. Stored as `event_attendees.designations` (`text[]`, check-constrained, none = null); shown under *Coming as* on Admin > Events > Attendees and as the export's *Designations* column. Not in the emails or HubSpot.
+- **CFP** added to *What best describes this guest?* (kept as "CFP", not "CFP Partner", Jake).
+- Migration `20261203190000_event_attendees_designations.sql` (the column, its check, and the guest_type check with CFP): on the test site, on live at release, before the backend.
+- **Ticket windows** (data only, both sites, no release): Regular ends 05/31/2027 11:59 PM Pacific, Late runs 06/01 to 08/01/2027 11:59 PM (was 05/01 to 06/21; briefly 05/30 / 05/31 the same day).
+
+Test site: `vfo-admin-api-jake` (this branch). Jake's click-through passed on the free registration: CFP ticked for himself, saved, reloaded ticked; a CFP guest with no designations; the Attendees list showed both. **Not exercised:** a completed public purchase with designations (no paid order was made on the test site), and the corporate member boxes (10001 has no corporate members); both run the same `readPerson` / `readDesignations` path as the registration. Test member 10001 was Fusion for the test, then back to Catalyst with the registration cancelled (#818).
+
+---
+
 ## 2026-12-03 — Events: registrants go to HubSpot for marketing's lists — by Jake
 
 **Why.** Lindsay wants everyone who registers for the Elite VFO Collective on two HubSpot lists, Accredited and General Admission (Issue JLathamERT/vfo-edge-functions#677). Direct from the portal, no Zapier (Jake). Jena answered the open questions on 2026-12-02: the accredited sessions (8/17-8/18) are included and member-only, every accredited member who registers attends them, and only the member goes to HubSpot, never their guests.

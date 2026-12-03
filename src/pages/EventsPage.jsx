@@ -7,7 +7,7 @@ import { callApi } from '../lib/api'
 import { useIsPhone } from '../lib/useMediaQuery'
 import { nameHasBadChars, NAME_CHARS_CONTACT_MESSAGE } from '../lib/formatters'
 import { blankPerson, EVENT_ORDER_KEY, EVENT_PUBLIC_FORM_KEY, guestsProblem, openTicketOf, personProblem, readSession, ticketLastDay, writeSession } from '../lib/events'
-import { CheckLine, ErrorLine, EVENT_KEYFRAMES, EventBand, EventFacts, EV, evInput, evLabel, GuestList, OrderTotal, PersonFields, TicketCards } from '../components/events/EventParts'
+import { CheckLine, DesignationsNote, DesignationsPicker, ErrorLine, EVENT_KEYFRAMES, EventBand, EventFacts, EV, evInput, evLabel, GuestList, OrderTotal, PersonFields, TicketCards } from '../components/events/EventParts'
 
 // The public events page (2026-11-25): /events, no sign-in, in the Black Friday page's
 // layout. Anyone buys tickets for themselves and guests; bank or card is chosen on
@@ -63,7 +63,7 @@ export default function EventsPage() {
       || guestsProblem(form.guests)
     if (problem) { setError(problem); return }
     writeSession(EVENT_PUBLIC_FORM_KEY, form)
-    writeSession(EVENT_ORDER_KEY, { source: 'public', ticket_key: ticket.key, buyer: form.buyer, attending: form.attending, guests: form.guests, claimed_link: form.claimed_link, claimed_member_name: form.claimed_link === 'none' ? '' : form.claimed_member_name })
+    writeSession(EVENT_ORDER_KEY, { source: 'public', ticket_key: ticket.key, buyer: { ...form.buyer, designations: form.attending ? (form.buyer.designations || []) : [] }, attending: form.attending, guests: form.guests, claimed_link: form.claimed_link, claimed_member_name: form.claimed_link === 'none' ? '' : form.claimed_member_name })
     navigate('/event-pay')
   }
 
@@ -132,8 +132,10 @@ export default function EventsPage() {
         {ticket && (
           <form onSubmit={submit} style={card} noValidate>
             <div style={{ fontSize: '18px', fontWeight: 800, marginBottom: '14px' }}>Your details</div>
+            <DesignationsNote />
             <PersonFields value={form.buyer} onChange={buyer => set({ buyer })} idPrefix="ev-buyer" autoComplete />
             <div style={{ marginTop: '16px' }}><CheckLine checked={form.attending} onChange={v => set({ attending: v })}>I'm attending</CheckLine></div>
+            {form.attending && <DesignationsPicker value={form.buyer.designations} onChange={v => set({ buyer: { ...form.buyer, designations: v } })} idPrefix="ev-buyer" style={{ margin: '14px 0 0 27px' }} />}
 
             <div style={subTitle}>Are you an ERT member? <span style={{ color: '#d93025' }}>*</span></div>
             <div style={{ display: 'grid', gap: '8px' }}>

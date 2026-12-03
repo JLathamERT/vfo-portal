@@ -5,10 +5,14 @@
 export const EVENT_ORDER_KEY = 'eventOrder'      // what the pay page reads back
 export const EVENT_PUBLIC_FORM_KEY = 'eventPublicForm'
 
-export const blankPerson = () => ({ first_name: '', last_name: '', email: '', phone: '' })
-// What best describes a guest (Lindsay, 2026-12-02). The server keeps the same list
-// (utils/events.ts GUEST_TYPES); guests saved before it have none.
-export const GUEST_TYPES = ['Accountant Partner', 'EA Partner', 'Personal Guest', 'VFO Specialist']
+export const blankPerson = () => ({ first_name: '', last_name: '', email: '', phone: '', designations: [] })
+// What best describes a guest (Lindsay, 2026-12-02; CFP added 2026-12-03). The server
+// keeps the same list (utils/events.ts GUEST_TYPES); guests saved before it have none.
+export const GUEST_TYPES = ['Accountant Partner', 'CFP', 'EA Partner', 'Personal Guest', 'VFO Specialist']
+// Designations for continuing-education credits (Lindsay, 2026-12-03): everyone coming,
+// tick all that apply, optional. The server keeps the same list (DESIGNATIONS).
+export const DESIGNATIONS = ['CPA', 'CFP', 'EA']
+export const DESIGNATIONS_NOTE = 'The in-person VFO Collective offers CPE credits for CPAs and CE credits for CFPs and EAs. Please select all applicable designations so we can ensure your information is properly recorded for continuing education purposes.'
 export const blankGuest = () => ({ ...blankPerson(), guest_type: '' })
 
 export const eventMoney = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })

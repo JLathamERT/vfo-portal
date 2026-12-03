@@ -7,7 +7,7 @@ import { btnPrimary, btnState } from '../shared/buttonStyles'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { formatDate } from '../../lib/dates'
 import { EVENT_ORDER_KEY, eventMoney2, guestsProblem, openTicketOf, readSession, ticketLastDay, writeSession } from '../../lib/events'
-import { CheckLine, ErrorLine, EVENT_KEYFRAMES, EventBand, EventFacts, evInput, evLabel, GuestList, OrderTotal, TicketCards } from '../events/EventParts'
+import { CheckLine, DesignationsNote, DesignationsPicker, ErrorLine, EVENT_KEYFRAMES, EventBand, EventFacts, evInput, evLabel, GuestList, OrderTotal, TicketCards } from '../events/EventParts'
 import { ProfileCard } from '../shared/ProfileKit'
 
 // The member portal's Events tab (2026-11-25), in the Growth Credits marketplace's
@@ -154,7 +154,8 @@ function MyTickets({ data, isPhone }) {
 function Registration({ data, memberNumber, token, preview, onSaved, isPhone }) {
   const { event, me, corporate, registration: reg } = data
   const initial = () => ({
-    attending: reg ? reg.attending : true, phone: me.phone || '', corporate: reg ? reg.corporate : [], guests: reg ? reg.guests : [],
+    attending: reg ? reg.attending : true, phone: me.phone || '', designations: reg?.designations || [],
+    corporate: reg ? reg.corporate : [], corporate_designations: reg?.corporate_designations || {}, guests: reg ? reg.guests : [],
   })
   const [form, setForm] = useState(initial)
   const [busy, setBusy] = useState(false)
@@ -187,6 +188,7 @@ function Registration({ data, memberNumber, token, preview, onSaved, isPhone }) 
   return (
     <ProfileCard icon="award" title="Your Complimentary Registration">
       <p style={help}>Your membership includes complimentary access to the {event.name}, for you{corporate.length > 0 ? ', your corporate members' : ''} and up to {event.free_guests} guests. There is nothing to pay.</p>
+      <DesignationsNote />
 
       <CheckLine checked={form.attending} onChange={v => set({ attending: v })}>I'm attending ({me.first_name} {me.last_name})</CheckLine>
       {form.attending && (
@@ -195,14 +197,21 @@ function Registration({ data, memberNumber, token, preview, onSaved, isPhone }) 
           <PhoneInput id="reg-phone" value={form.phone} onChange={v => set({ phone: v })} style={evInput} />
         </div>
       )}
+      {form.attending && <DesignationsPicker value={form.designations} onChange={v => set({ designations: v })} idPrefix="reg-self" style={{ margin: '14px 0 0 27px' }} />}
 
       {corporate.length > 0 && (
         <>
           <div style={sub}>Your corporate members</div>
           <div style={{ display: 'grid', gap: '10px' }}>
             {corporate.map(c => (
-              <CheckLine key={c.member_number} checked={form.corporate.includes(c.member_number)}
-                onChange={v => set({ corporate: v ? [...form.corporate, c.member_number] : form.corporate.filter(n => n !== c.member_number) })}>{c.name}</CheckLine>
+              <div key={c.member_number}>
+                <CheckLine checked={form.corporate.includes(c.member_number)}
+                  onChange={v => set({ corporate: v ? [...form.corporate, c.member_number] : form.corporate.filter(n => n !== c.member_number) })}>{c.name}</CheckLine>
+                {form.corporate.includes(c.member_number) && (
+                  <DesignationsPicker value={form.corporate_designations[c.member_number]} idPrefix={`reg-corp-${c.member_number}`} style={{ margin: '10px 0 4px 27px' }}
+                    onChange={v => set({ corporate_designations: { ...form.corporate_designations, [c.member_number]: v } })} />
+                )}
+              </div>
             ))}
           </div>
         </>
@@ -228,8 +237,8 @@ function BuyTickets({ data, memberNumber, preview, isPhone }) {
   const [form, setForm] = useState(() => {
     const kept = !preview ? readSession(EVENT_ORDER_KEY) : null
     return kept?.source === 'portal' && kept.member_number === memberNumber
-      ? { attending: !!kept.attending, phone: kept.phone || me.phone || '', guests: kept.guests || [] }
-      : { attending: !complimentary && !holds_ticket, phone: me.phone || '', guests: [] }
+      ? { attending: !!kept.attending, phone: kept.phone || me.phone || '', designations: kept.designations || [], guests: kept.guests || [] }
+      : { attending: !complimentary && !holds_ticket, phone: me.phone || '', designations: [], guests: [] }
   })
   const [error, setError] = useState('')
   const set = (patch) => { setForm(f => ({ ...f, ...patch })); setError('') }
@@ -244,7 +253,7 @@ function BuyTickets({ data, memberNumber, preview, isPhone }) {
     if (String(form.phone).replace(/\D/g, '').length < 10) { setError('Please enter your full phone number.'); return }
     const problem = guestsProblem(form.guests)
     if (problem) { setError(problem); return }
-    writeSession(EVENT_ORDER_KEY, { source: 'portal', member_number: memberNumber, ticket_key: ticket.key, attending, phone: form.phone, guests: form.guests })
+    writeSession(EVENT_ORDER_KEY, { source: 'portal', member_number: memberNumber, ticket_key: ticket.key, attending, phone: form.phone, designations: attending ? form.designations : [], guests: form.guests })
     try { sessionStorage.setItem('memberActiveTab', 'events') } catch { /* private mode */ }
     navigate('/event-pay')
   }
@@ -258,6 +267,7 @@ function BuyTickets({ data, memberNumber, preview, isPhone }) {
 
       {ticket && (!complimentary || freeLeft <= 0) && (
         <div style={{ marginTop: '24px' }}>
+          <DesignationsNote />
           {!complimentary && (holds_ticket
             ? <p style={help}>You already have your own ticket. You can buy tickets for guests here.</p>
             : <CheckLine checked={form.attending} onChange={v => set({ attending: v })}>A ticket for me ({me.first_name} {me.last_name})</CheckLine>)}
@@ -265,6 +275,7 @@ function BuyTickets({ data, memberNumber, preview, isPhone }) {
             <label style={evLabel} htmlFor="buy-phone">Your phone <span style={{ color: '#d93025' }}>*</span></label>
             <PhoneInput id="buy-phone" value={form.phone} onChange={v => set({ phone: v })} style={evInput} />
           </div>
+          {attending && <DesignationsPicker value={form.designations} onChange={v => set({ designations: v })} idPrefix="buy-self" style={{ margin: '14px 0 0 27px' }} />}
           <div style={sub}>{complimentary ? 'Who are the tickets for?' : 'Bringing guests?'}</div>
           <GuestList guests={form.guests} onChange={guests => set({ guests })} max={19} idPrefix="buy-guest" />
           <div style={{ display: 'grid', gap: '14px', marginTop: '22px' }}>
