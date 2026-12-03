@@ -13,6 +13,8 @@ Every Accounting money screen files a payment under the day it was **made**:
 | Hand-keyed bank (micro-deposits) | at checkout, when the payer submitted it | the webhook |
 | Check, bank transfer | the day the money **arrived**, typed by the admin | Check cleared / Mark payment received |
 
+**From the release on only** (backend v1169, 2026-12-03; plan decision 7): a payment made before then has no made date and stays in the month it was always filed in. Made dates set by hand on live on 2026-12-03 (Issue #709): two SpecRev payments kept in November, and the seven bank payments still clearing at the release pinned to December, the month they clear in.
+
 Only WHERE Accounting files a payment changed. Invoice and receipt dates, renewal dates, charge schedules, reminder ladders, payouts and every latch keep their own columns (plan decision 4). Never repurpose `pay{N}_date`, `invoice_email_sent_at`, `retainer_date`, `final_retainer_charge_date`, `implementation_charge_date`, onboarding `payment_completed_at`, SpecRev `payment_requested_at` or SDP `paid_at` for this.
 
 ## The columns (migration `20261203210000_accounting_payment_made_at`)
@@ -60,7 +62,9 @@ Every reader takes `<made> || <its old date>`:
 - Implementation, Licence, Background Checks, SDP ATSG, Growth Credits: their own panels / loaders.
 - The per-client and per-member Payments tabs follow (shared row builder). The per-specialist Payments tab does not yet (open decision).
 
-## The backfill (one time, 2026-12-03)
+## The backfill action (unused: past payments stay as they were)
+
+Run once on live on 2026-12-03 (77 rows written) and undone the same day, when Jake decided the rule applies from the release on (plan decision 7). It stays in the code, unused; running it again would move past payments, so it needs Jake's fresh word. How it works, for reference:
 
 `accounting_made_at_backfill` (`actions/payments/made-at-backfill.ts`), PUBLIC and service-role only (`serviceRoleRefusal`), called from SQL like the sweeps: `net.http_post` to `vfo-admin-api` with the Vault `cron_api_key`, then read `net._http_response`.
 
