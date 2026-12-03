@@ -350,6 +350,33 @@ const MEMBER_EXPORT_COLUMNS = [
   { header: 'Website', value: m => m.website_url || '', default: false },
   { header: 'Introduced By #', value: m => m.introduced_by_member_number || '', default: false },
 ]
+// The Connections column (Jake 2026-12-03): everyone a member is paired with in
+// member_connections, corporate members included, in one cell split by "; ".
+// A pair has no kind of its own, so each person carries their member type.
+function memberExportColumns(memberConnections, allMembers) {
+  const byNumber = new Map(allMembers.map(m => [String(m.plugin_member_number), m]))
+  const partners = new Map()
+  const link = (a, b) => {
+    if (!partners.has(a)) partners.set(a, new Set())
+    partners.get(a).add(b)
+  }
+  for (const p of memberConnections || []) {
+    const a = String(p.member_a ?? ''), b = String(p.member_b ?? '')
+    if (!a || !b || a === b) continue
+    link(a, b); link(b, a)
+  }
+  const connectionsOf = (m) => [...(partners.get(String(m.plugin_member_number)) || [])]
+    .map(n => {
+      const o = byNumber.get(n)
+      if (!o) return { sort: n, text: n }
+      const name = (o.name || '').trim() || `Member ${n}`
+      return { sort: name.toLowerCase(), text: `${name} (${[n, o.member_type].filter(Boolean).join(', ')})` }
+    })
+    .sort((x, y) => x.sort.localeCompare(y.sort))
+    .map(x => x.text)
+    .join('; ')
+  return [...MEMBER_EXPORT_COLUMNS, { header: 'Connections', value: connectionsOf, default: false }]
+}
 // Filter-only label for a member with no `assigned_msm` (the same sentinel as
 // Member Overview's): nothing stores it, and '' cannot be an option because
 // matchesFilter reads an empty selection as no filter.
@@ -476,7 +503,7 @@ function MemberDirectoryView({
 
       {activeTab === 'search' && !selectedMember && (
         <>
-          <ListHeader title={listTitle} count={filteredMembers.length} action={<ExportButton title={listTitle} columns={MEMBER_EXPORT_COLUMNS} rows={sortMembers(searched, listSort)} filterGroups={filterGroups} filterValue={listFilter} />} />
+          <ListHeader title={listTitle} count={filteredMembers.length} action={<ExportButton title={listTitle} columns={memberExportColumns(memberConnections, allMembers)} rows={sortMembers(searched, listSort)} filterGroups={filterGroups} filterValue={listFilter} />} />
           <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
             <input type="search" name="search" autoComplete="off" placeholder="Search by name or number..." style={listSearchStyle} onChange={e => setMemberSearch(e.target.value.toLowerCase())} value={memberSearch} />
             <ListFilterButton groups={filterGroups} value={listFilter} onChange={setListFilter} />
@@ -1721,7 +1748,7 @@ function MemberSettings({ member, allMembers = [], onDataChange }) {
                   ? <>This member can sign in as <strong>{existingLogin.email}</strong>. Send a setup email to let them set a new passcode.</>
                   : <>No login yet. Send a setup email so this member can create their own passcode.</>}
               </p>
-              <SendSetupEmailButton loginType="member" subjectId={member.plugin_member_number} hint="Drafts a Gmail with a secure link. The member sets their own passcode." />
+              <SendSetupEmailButton loginType="member" subjectId={member.plugin_member_number} hint="Emails them a secure link. The member sets their own passcode." />
             </>
           )}
         {loginStatus && <p style={{ color: loginStatusType === 'success' ? 'var(--vfo-success-text)' : '#d93025', fontSize: '13px', marginTop: '12px' }}>{loginStatus}</p>}

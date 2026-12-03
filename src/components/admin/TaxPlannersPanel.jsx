@@ -522,7 +522,7 @@ export default function TaxPlannersPanel({ section }) {
             <>
             <ProfileCard icon="lock" title="Tax Planner Login">
               <p style={{ fontSize: '14px', color: 'var(--vfo-muted)', margin: '0 0 16px' }}>{selectedPlanner.email ? <>Send a setup email to <strong>{selectedPlanner.email}</strong> so they can set their own portal passcode.</> : <>Add an email in Edit Profile first, then send the setup email.</>}</p>
-              {selectedPlanner.email && <SendSetupEmailButton loginType="tax_planner" subjectId={selectedPlanner.id} hint="Drafts a Gmail with a secure link. The tax planner sets their own passcode." />}
+              {selectedPlanner.email && <SendSetupEmailButton loginType="tax_planner" subjectId={selectedPlanner.id} hint="Emails them a secure link. The tax planner sets their own passcode." />}
             </ProfileCard>
             <ProfileCard icon="alert" tone="red" title="Danger Zone" sub="Permanently delete this tax planner. This cannot be undone, and is blocked while they are allocated to any tax plan." style={{ border: '1px solid rgba(231,76,60,0.3)' }}>
               <button onClick={deletePlanner} style={btnDanger}>Delete Tax Planner</button>

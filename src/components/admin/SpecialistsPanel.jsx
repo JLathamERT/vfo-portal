@@ -737,7 +737,7 @@ export default function SpecialistsPanel({ allExperts, ecoMap, onDataChange, sec
             <>
               <ProfileCard icon="lock" title="Specialist Login">
                 <p style={{ fontSize: '14px', color: 'var(--vfo-muted)', margin: '0 0 16px' }}>{selectedExpert.email ? <>Send a setup email to <strong>{selectedExpert.email}</strong> so they can set their own portal passcode.</> : <>Add an email in Edit Profile first, then send the setup email.</>}</p>
-                <SendSetupEmailButton loginType="specialist" subjectId={selectedExpert.id} hint="Drafts a Gmail with a secure link. The specialist sets their own passcode." />
+                <SendSetupEmailButton loginType="specialist" subjectId={selectedExpert.id} hint="Emails them a secure link. The specialist sets their own passcode." />
               </ProfileCard>
               <ProfileCard icon="alert" tone="red" title="Danger Zone" sub="Permanently delete this specialist. This cannot be undone." style={{ border: '1px solid rgba(231,76,60,0.3)' }}>
                 <button onClick={deleteSpecialist} style={btnDanger}>Delete Specialist</button>
