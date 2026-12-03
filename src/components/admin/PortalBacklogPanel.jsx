@@ -83,6 +83,9 @@ export default function PortalBacklogPanel({ link }) {
   const people = data?.people || {}
   const assignees = data?.assignees || []
   const canManage = !!data?.can_manage
+  // Approve / Deny on a pending team request: the superadmins and the backlog
+  // reviewers (the server's can_review, Jake 2026-12-03), via portal_request_decide.
+  const canReview = !!data?.can_review || canManage
   const me = data?.me || null
 
   // The hero counts follow the Department ticks only; the whole Filter narrows
@@ -296,7 +299,7 @@ export default function PortalBacklogPanel({ link }) {
   }
   const setImportance = (r, value) => act(r, 'portal_request_importance_set', { id: r.id, release_importance: value },
     { optimistic: { release_importance: value } })
-  const approve = (r) => quiet(act(r, 'portal_request_review', { id: r.id, decision: 'approve' }).then(() => {
+  const approve = (r) => quiet(act(r, 'portal_request_decide', { id: r.id, decision: 'approve' }).then(() => {
     closeRow(r.id)
     doneOnRequests('Approved: now on the Tasks board.')
   }))
@@ -340,6 +343,7 @@ export default function PortalBacklogPanel({ link }) {
   const detailHandlers = (r) => ({
     onEdit: () => setEditing(r),
     onWithdraw: () => withdraw(r),
+    canReview,
     onApprove: () => approve(r),
     onDeny: () => setDenying(r),
     onReopen: () => reopen(r),
@@ -473,7 +477,7 @@ export default function PortalBacklogPanel({ link }) {
       {denying && (
         <DenyDialog request={denying} onClose={() => setDenying(null)}
           onDeny={async (note) => {
-            await act(denying, 'portal_request_review', { id: denying.id, decision: 'deny', note })
+            await act(denying, 'portal_request_decide', { id: denying.id, decision: 'deny', note })
             closeRow(denying.id)
             setDenying(null)
             setArchiveKey((k) => k + 1)
