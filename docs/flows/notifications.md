@@ -308,7 +308,7 @@ dismissible: true
 
 ### Portal Backlog (2026-11-17)
 
-Five FYI bells for the team, never email (TEAM_RULES §8), area **Portal Backlog**, pipeline `PORTAL_BACKLOG`, link `/admin?tab=portal_backlog&request=<id>`: `BACKLOG_new_request` (the superadmins), `BACKLOG_approved` / `BACKLOG_denied` / `BACKLOG_ready_to_announce` (the requester), `BACKLOG_assigned` (the new assignee). `bellAdmin` (`actions/portal-backlog/shared.ts`) sends each with `forceRecipients`, never to the actor and never to an address no longer in `allowed_admins`. Titles and triggers: [flows/portal-backlog.md](portal-backlog.md) *Bells*.
+Six FYI bells for the team, never email (TEAM_RULES §8), area **Portal Backlog**, pipeline `PORTAL_BACKLOG`, link `/admin?tab=portal_backlog&request=<id>`: `BACKLOG_new_request` (the superadmins), `BACKLOG_approved` / `BACKLOG_denied` / `BACKLOG_ready_to_announce` (the requester; "Your portal request is done" since 2026-12-03), `BACKLOG_assigned` (the new assignee), `BACKLOG_done_following` (the item's Also tell list, 2026-12-03). `bellAdmin` (`actions/portal-backlog/shared.ts`) sends each with `forceRecipients`, never to the actor and never to an address no longer in `allowed_admins`. Titles and triggers: [flows/portal-backlog.md](portal-backlog.md) *Bells*.
 
 ## Step 3 — Mark read (single)
 

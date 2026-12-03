@@ -31,3 +31,9 @@ export function departmentChipStyle(name) {
     background: color, color: isDark(color) ? '#ffffff' : '#1d2a44',
   }
 }
+
+// A request's departments as plain words, "Tax, Accounting" (Jake 2026-12-03:
+// the page had too many tags). Empty string when there are none.
+export function departmentsText(list) {
+  return (list || []).join(', ')
+}

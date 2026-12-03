@@ -2,10 +2,10 @@ import { Fragment, useEffect, useState } from 'react'
 import ListFilterButton, { useHeaderSort, sortByColumn, SortHeader, SortSelect } from '../ListFilterButton'
 import { clickableRowStyle, rowHoverProps } from '../../shared/rowHover'
 import { useIsPhone } from '../../../lib/useMediaQuery'
-import { departmentChipStyle } from './portalDepartments'
+import { departmentsText } from './portalDepartments'
 import { isTask, sortRequests, REQUEST_SORT_OPTIONS } from './backlogModel'
 import ScorePill from './ScorePill'
-import { TaskTag } from './TaskBits'
+import { KindLabel } from './TaskBits'
 import BigNewsBadge from './BigNewsBadge'
 import BacklogDetails from './BacklogDetails'
 import LikeButton from './LikeButton'
@@ -93,6 +93,8 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
   }, [box])
 
   const faint = { color: 'var(--vfo-faint)' }
+  // The two score numbers sit under the middle of their headers (Jake 2026-12-03).
+  const centre = { justifySelf: 'center', textAlign: 'center' }
 
   // A phone gets one card per request instead of the wide table: the same facts,
   // and the details drop open inside the card.
@@ -114,19 +116,17 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
                   <div style={{ flex: 1, minWidth: 0 }}>
                     {(isTask(r) || r.release_importance === 'big') && (
                       <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '5px' }}>
-                        {isTask(r) && <TaskTag />}
+                        {isTask(r) && <KindLabel request={r} />}
                         <BigNewsBadge request={r} />
                       </div>
                     )}
-                    <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--vfo-link)', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{r.title}</div>
+                    <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--vfo-ink)', lineHeight: 1.3, overflowWrap: 'anywhere' }}>{r.title}</div>
                     <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '3px' }}>{r.requester_name} · {formatDate(r.requested_on, '–')}</div>
                     {(r.departments || []).length > 0 && (
-                      <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '8px' }}>
-                        {r.departments.map((d) => <span key={d} style={departmentChipStyle(d)}>{d}</span>)}
-                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '6px' }}>Department: <span style={{ color: 'var(--vfo-ink)', fontWeight: 600 }}>{departmentsText(r.departments)}</span></div>
                     )}
                     {!isTask(r) && (
-                      <div style={{ display: 'flex', gap: '5px', marginTop: '6px' }}>
+                      <div style={{ display: 'flex', gap: '12px', marginTop: '4px' }}>
                         <ScorePill label="Urgency" value={r.urgency} />
                         <ScorePill label="Importance" value={r.importance} />
                       </div>
@@ -163,8 +163,8 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
             <SortHeader label="Title" sortKey="title" sort={sort} onSort={onSort} />
             <SortHeader label="Likes" sortKey="likes" sort={sort} onSort={onSort} />
             <SortHeader label="Departments" sortKey="departments" sort={sort} onSort={onSort} />
-            <SortHeader label="Urgency" sortKey="urgency" sort={sort} onSort={onSort} />
-            <SortHeader label="Importance" sortKey="importance" sort={sort} onSort={onSort} />
+            <SortHeader label="Urgency" sortKey="urgency" sort={sort} onSort={onSort} style={centre} />
+            <SortHeader label="Importance" sortKey="importance" sort={sort} onSort={onSort} style={centre} />
             <SortHeader label="Requested on" sortKey="requested_on" sort={sort} onSort={onSort} />
             <SortHeader label="Assigned to" sortKey="assigned" sort={sort} onSort={onSort} />
           </div>
@@ -191,19 +191,19 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
                     {open ? '▾' : '▸'}
                   </button>
                   <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-                    <span style={{ fontWeight: 600, color: 'var(--vfo-link)', overflowWrap: 'anywhere' }}>
-                      {isTask(r) && <><TaskTag />{' '}</>}{r.release_importance === 'big' && <><BigNewsBadge request={r} />{' '}</>}{r.title}
+                    <span style={{ fontWeight: 600, color: 'var(--vfo-ink)', overflowWrap: 'anywhere' }}>
+                      {isTask(r) && <><KindLabel request={r} />{' '}</>}{r.release_importance === 'big' && <><BigNewsBadge request={r} />{' '}</>}{r.title}
                     </span>
                     <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{r.requester_name}</span>
                   </span>
                   <span>{like ? <LikeButton {...like} /> : <LikeButton count={r.like_count || 0} />}</span>
                   <span style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', minWidth: 0 }}>
                     {(r.departments || []).length
-                      ? r.departments.map((d) => <span key={d} style={departmentChipStyle(d)}>{d}</span>)
+                      ? <span style={{ fontSize: '12px', overflowWrap: 'anywhere' }}>{departmentsText(r.departments)}</span>
                       : <span style={faint}>–</span>}
                   </span>
-                  <span>{r.urgency == null ? <span style={faint}>–</span> : <ScorePill label="Urgency" value={r.urgency} numberOnly />}</span>
-                  <span>{r.importance == null ? <span style={faint}>–</span> : <ScorePill label="Importance" value={r.importance} numberOnly />}</span>
+                  <span style={centre}>{r.urgency == null ? <span style={faint}>–</span> : <ScorePill label="Urgency" value={r.urgency} numberOnly />}</span>
+                  <span style={centre}>{r.importance == null ? <span style={faint}>–</span> : <ScorePill label="Importance" value={r.importance} numberOnly />}</span>
                   <span style={{ fontSize: '12px', color: r.requested_on ? 'var(--vfo-ink)' : 'var(--vfo-faint)' }}>{formatDate(r.requested_on, '–')}</span>
                   <span style={{ fontSize: '12px', color: assigned != null ? 'var(--vfo-ink)' : 'var(--vfo-faint)' }}>
                     {assigned != null ? (people[assigned] || 'A former admin') : 'Unassigned'}

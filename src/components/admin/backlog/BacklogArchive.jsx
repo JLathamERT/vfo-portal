@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { callApi } from '../../../lib/api'
 import { btnSecondary, btnState } from '../../shared/buttonStyles'
-import { hexA } from '../KpiKit'
-import { departmentChipStyle, PORTAL_DEPARTMENTS } from './portalDepartments'
-import { isTask } from './backlogModel'
-import { TaskTag } from './TaskBits'
+import { departmentsText, PORTAL_DEPARTMENTS } from './portalDepartments'
+import { KindLabel } from './TaskBits'
 import BigNewsBadge from './BigNewsBadge'
 import LikeButton from './LikeButton'
 import { inputStyle } from '../../shared/Modal'
@@ -59,13 +57,14 @@ export default function BacklogArchive({ people, canManage, reloadKey, onOpen, o
         <span style={{ display: 'block', minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <StatusPill denied={denied} announced={!!r.announced_on} />
-            {isTask(r) && <TaskTag />}
+            <span style={{ color: 'var(--vfo-faint)' }}>·</span>
+            <KindLabel request={r} />
             <BigNewsBadge request={r} />
             <ListName>{r.title}</ListName>
             <LikeButton count={r.like_count || 0} />
           </span>
           <span style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--vfo-muted)', marginTop: '3px' }}>{r.requester_name}</span>
-          {r.departments?.length > 0 && <span style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '5px' }}>{r.departments.map((d) => <span key={d} style={departmentChipStyle(d)}>{d}</span>)}</span>}
+          {r.departments?.length > 0 && <span style={{ display: 'block', fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '3px' }}>Department: <span style={{ color: 'var(--vfo-ink)', fontWeight: 600 }}>{departmentsText(r.departments)}</span></span>}
           <span style={{ fontSize: '12.5px', color: 'var(--vfo-ink-soft)', marginTop: '5px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
             {denied ? r.request_text : (r.announcement || r.request_text)}
           </span>
@@ -142,11 +141,11 @@ export default function BacklogArchive({ people, canManage, reloadKey, onOpen, o
   )
 }
 
+// How it ended, as coloured words (Jake 2026-12-03: it was a pill on every row).
 function StatusPill({ denied, announced }) {
-  const color = denied ? '#e74c3c' : announced ? '#1b9254' : '#0e8a8a'
+  const color = denied ? '#e74c3c' : announced ? 'var(--vfo-success-text)' : '#0e8a8a'
   return (
-    <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 9px', borderRadius: '999px', whiteSpace: 'nowrap',
-      background: hexA(color, 0.12), border: `1px solid ${hexA(color, 0.4)}`, color: denied || !announced ? color : 'var(--vfo-success-text)' }}>
+    <span style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', whiteSpace: 'nowrap', color }}>
       {denied ? 'Denied' : announced ? 'Announced' : 'Live'}
     </span>
   )

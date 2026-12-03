@@ -1,34 +1,31 @@
-import { isOverdue, fmtDue } from './backlogModel'
+import { isOverdue, fmtDue, isTask, kindLabel } from './backlogModel'
 
-// A superadmin task (Backlog 4a): the solid navy "Task" tag, and its due-date
-// chip, which turns red with "Overdue" once the date has passed (until the task
-// reaches Ready to announce or the archive).
-export function TaskTag({ size = 'sm' }) {
-  const big = size === 'md'
+// What an item is, before its title (Jake 2026-12-03): "Team request" (filed by
+// anyone on the team) or "Dev task" (Jake's or Paxton's own work). Small
+// capitals, not a tag; a Dev task in blue so the two read apart on the board.
+export function KindLabel({ request: r, size = 'sm' }) {
   return (
     <span style={{
-      display: 'inline-flex', alignItems: 'center', borderRadius: '999px', whiteSpace: 'nowrap', verticalAlign: 'middle',
-      padding: big ? '3px 10px' : '2px 8px', fontSize: big ? '11.5px' : '11px', fontWeight: 800, letterSpacing: '0.3px', lineHeight: 1.4,
-      background: '#002973', border: '1px solid #002973', color: '#ffffff',
+      fontSize: size === 'md' ? '11.5px' : '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase',
+      color: isTask(r) ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', whiteSpace: 'nowrap', verticalAlign: 'middle',
     }}>
-      Task
+      {kindLabel(r)}
     </span>
   )
 }
 
+// A task's due date: muted, red with "Overdue" once it has passed (until the
+// task reaches Ready to announce or the archive). Text, not a chip, since
+// 2026-12-03.
 export function DueChip({ request: r, size = 'sm' }) {
   if (!r?.due_on) return null
   const late = isOverdue(r)
-  const big = size === 'md'
   return (
     <span title={late ? 'Past its due date' : 'Due date'} style={{
-      display: 'inline-flex', alignItems: 'center', borderRadius: '999px', whiteSpace: 'nowrap',
-      padding: big ? '4px 11px' : '3px 10px', fontSize: big ? '12.5px' : '12px', fontWeight: 700, lineHeight: 1.4,
-      background: late ? 'rgba(231,76,60,0.12)' : 'var(--vfo-tint)',
-      border: `1px solid ${late ? 'rgba(231,76,60,0.45)' : 'var(--vfo-border-chip)'}`,
-      color: late ? '#e74c3c' : 'var(--vfo-muted)',
+      fontSize: size === 'md' ? '14px' : '12.5px', fontWeight: late ? 700 : 600, whiteSpace: 'nowrap',
+      color: late ? '#e74c3c' : 'var(--vfo-ink)',
     }}>
-      {late ? `Overdue · ${fmtDue(r.due_on)}` : `Due ${fmtDue(r.due_on)}`}
+      {late ? `Overdue · ${fmtDue(r.due_on)}` : fmtDue(r.due_on)}
     </span>
   )
 }

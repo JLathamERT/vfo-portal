@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react'
 import { useIsPhone } from '../../../lib/useMediaQuery'
 import { btnDanger, btnPrimary, btnSecondary, btnState } from '../../shared/buttonStyles'
-import { departmentChipStyle } from './portalDepartments'
+import { departmentsText } from './portalDepartments'
 import { PROGRESS_LABELS, RELEASE_IMPORTANCE, columnName, isPool, isTask, likedByText, parseColumn, placeLabel, releaseImportanceLabel } from './backlogModel'
 import LikeButton from './LikeButton'
+import { alsoTellText } from './AlsoTellPicker'
 import ScorePill from './ScorePill'
-import { DueChip, TaskTag } from './TaskBits'
+import { DueChip, KindLabel } from './TaskBits'
 import BigNewsBadge from './BigNewsBadge'
 import { fieldLabel, inputStyle } from '../../shared/Modal'
 import { formatDate, formatDateTime } from '../../../lib/dates'
@@ -93,24 +94,23 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
   const cards = (
     <>
       <Card flat={flat} title="Description">
-        {/* A phone's row card above already shows the chips and pills. */}
-        {!flat && (
-          <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '10px' }}>
-            {(r.departments || []).map((d) => <span key={d} style={departmentChipStyle(d)}>{d}</span>)}
-            {task ? <DueChip request={r} size="md" /> : (
-              <>
-                <ScorePill label="Urgency" value={r.urgency} size="md" />
-                <ScorePill label="Importance" value={r.importance} size="md" />
-              </>
-            )}
-          </div>
-        )}
         <div style={{ fontSize: '14px', color: 'var(--vfo-ink)', lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.request_text}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginTop: '14px' }}>
+          {/* Text fields, not chips (Jake 2026-12-03). A phone's row card above already shows them. */}
+          {!flat && <Field label="Department" value={departmentsText(r.departments) || '–'} />}
+          {!flat && !task && <Field label="Urgency" value={<ScorePill label="Urgency" value={r.urgency} size="md" numberOnly />} />}
+          {!flat && !task && <Field label="Importance" value={<ScorePill label="Importance" value={r.importance} size="md" numberOnly />} />}
+          {!flat && task && <Field label="Due" value={r.due_on ? <DueChip request={r} size="md" /> : '–'} />}
           <Field label="Assignee" value={r.assignee_admin_id != null ? (people[r.assignee_admin_id] || 'A former admin') : '–'} />
           {requestedFor && <Field label="Requested for" value={requestedFor} />}
           {task && r.requester_admin_id !== r.assignee_admin_id && <Field label="From" value={people[r.requester_admin_id] || 'A former admin'} />}
         </div>
+        {/* Jake 2026-12-03: who else gets a bell when it is done. */}
+        {(r.notify_admin_ids || []).length > 0 && (
+          <div style={{ marginTop: '10px' }}>
+            <Field label="Also tell" value={alsoTellText(r.notify_admin_ids, people)} />
+          </div>
+        )}
         {/* Backlog 7a: who liked it. The Archive's rows carry only the count. */}
         {!task && (Array.isArray(r.liked_by) || r.like_count > 0) && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '12px', fontSize: '13px', color: 'var(--vfo-muted)' }}>
@@ -239,7 +239,7 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
       <div>
         <div style={{ marginBottom: '12px' }}>
           <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginBottom: '8px', overflowWrap: 'anywhere' }}>
-            {task && <><TaskTag />{' '}</>}
+            <KindLabel request={r} />{' · '}
             {r.release_importance === 'big' && <><BigNewsBadge request={r} />{' '}</>}
             <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.8px', textTransform: 'uppercase', color: 'var(--vfo-accent-text)' }}>{placeLabel(r, people)}</span>
             {' · '}{r.requester_name} · {task ? 'Added' : 'Requested'} {formatDate(r.requested_on, '–')}{r.imported ? ' · Imported from sheet' : ''}
@@ -304,7 +304,7 @@ const EVENT_LABEL = {
   release_importance: 'Set the release importance',
 }
 
-const FIELD_NAMES = { title: 'title', request_text: 'description', departments: 'departments', urgency: 'urgency', importance: 'importance', requested_assignee_admin_id: 'assign to', due_on: 'due date' }
+const FIELD_NAMES = { title: 'title', request_text: 'description', departments: 'departments', urgency: 'urgency', importance: 'importance', requested_assignee_admin_id: 'assign to', due_on: 'due date', notify_admin_ids: 'also tell' }
 
 // Written by scripts/portal-backlog-title-fix.sql (edge repo), with no actor.
 const TITLE_FIX_NOTE = 'Title replaced (imported title was cut off)'
