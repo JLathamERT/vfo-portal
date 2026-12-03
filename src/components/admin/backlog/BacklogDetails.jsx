@@ -20,7 +20,7 @@ import { formatDate, formatDateTime } from '../../../lib/dates'
 // card (Backlog 5a / 5b) carries the Release importance at every stage, then
 // Mark as announced (Ready to announce), Archive (Live) or Restore (archived).
 // It is drawer-only: a Requests row dropdown leaves it out (Paxton 2026-11-24).
-export default function BacklogDetails({ request: r, people, assignees, canManage, me, busy, layout = 'stack', onEdit, onWithdraw, onApprove, onDeny, onReopen, onMove, onAnnounce, onArchive, onRestore, onSaveWriteup, onSetImportance, like }) {
+export default function BacklogDetails({ request: r, people, assignees, canManage, canReview = canManage, me, busy, layout = 'stack', onEdit, onWithdraw, onApprove, onDeny, onReopen, onMove, onAnnounce, onArchive, onRestore, onSaveWriteup, onSetImportance, like }) {
   const uid = useId()
   const isPhone = useIsPhone()
   const flat = layout === 'grid' && isPhone
@@ -65,8 +65,8 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
     if (task) {
       return <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: 1.55 }}>Task added by {r.requester_name || 'a former admin'}, {formatDateTime(r.created_at, '–')}</div>
     }
-    const buttons = canManage && pending
-    const line = pending ? (inline && buttons ? null : 'Waiting for Jake or Paxton to review.')
+    const buttons = canReview && pending
+    const line = pending ? (inline && buttons ? null : 'Waiting for review.')
       : r.review_status === 'withdrawn' ? 'Withdrawn by the requester.'
       : `${r.review_status === 'approved' ? 'Approved' : 'Denied'} by ${people[r.reviewed_by_admin_id] || (r.imported ? 'the sheet' : 'a former admin')}${r.reviewed_at ? `, ${formatDateTime(r.reviewed_at, '–')}` : ''}`
     const gap = inline ? '8px' : '12px'
