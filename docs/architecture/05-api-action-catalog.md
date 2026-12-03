@@ -620,6 +620,7 @@ The "Send Email to Change Payment Method" button on every per-person Payments ta
 | `events_allocate_order` (ADMIN_ONLY, every admin) | `actions/events/admin.ts` | `members`, `event_orders` | `event_orders`, `event_attendees` | `{order_id, link: member \| guest_of \| none, member_number?}`, public paid orders only; can be answered again |
 | `events_check_in` (ADMIN_ONLY, every admin) | `actions/events/admin.ts` | `event_attendees`, `event_orders` | `event_attendees` | `{attendee_id, checked_in}` |
 | `events_refund_order` (ADMIN_ONLY, every admin) | `actions/events/refund.ts` | `event_orders`, `event_refunds`, Stripe refunds | `event_refunds`, `event_attendees`, `event_orders`; Stripe refund | `{order_id, attendee_ids}`, or `{refund_id}` to check a lost answer again. Ticket price only |
+| `events_hubspot_sync` (ADMIN_ONLY, every admin) | `actions/events/admin.ts` | `events`, `event_orders`, `event_attendees`, `members` | HubSpot contacts + the event's contact field | Send to HubSpot: everyone on the active event again. No HubSpot key (test site) = sends nothing and answers who it would (`dry_run`). `flows/events.md` *HubSpot* |
 
 ### MSM (Member Servicing Manager) — programs / clients / tracking
 

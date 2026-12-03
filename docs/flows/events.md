@@ -60,14 +60,27 @@ A link the team posts where only Fusion members read it (the Fusion Skool thread
 - **Check-in:** one row per person, Check in / Undo (`events_check_in`).
 - **Member preview:** the member screen on made-up details, paying or free. Nothing can be saved or bought.
 
+- **Send to HubSpot** (`events_hubspot_sync`, in the heading beside the public page link): sends everyone again, below.
+
 Event tickets and their refunds also show in Accounting → Payments (`all_payments_load`, category *Event tickets*, person type *Event buyer* for a non-member).
+
+## HubSpot (2026-12-03)
+
+Marketing's lists (Lindsay, Issue JLathamERT/vfo-edge-functions#677). Every person with a confirmed place is a HubSpot contact with ONE field per event, **"Elite VFO Collective 2027"** (internal `vfo_event_<events.key>`, a dropdown the portal creates itself the first time), set to **Accredited** (their own member record has `vfo_accredited_date`), **General Admission** (everyone else, public buyers included) or **Cancelled**. Lindsay builds the two lists from it in HubSpot. Code: `utils/events-hubspot.ts`; the key and the HubSpot calls: [../integrations/hubspot.md](../integrations/hubspot.md).
+
+- **Who is sent:** attendees of kind `buyer` and `corporate` with an email. Guests never are (Jena, 2026-12-02); a member who bought only guests' tickets is not coming, so is not sent.
+- **When:** after a card payment or a bank payment clears (the webhook's `markPaid`), a free registration saved or changed (portal or Fusion page), a refund (the Refund button, the Stripe dashboard's `charge.refunded`, and `refund.failed` giving tickets back), and an allocation (who a public buyer is decides Accredited). Each runs in the background (`hubspotAfterOrder`); a registration never waits on HubSpot.
+- **Worked out again each time** from the database, per email, across every order on the event: anyone still on a `paid` / `registered` order is Accredited or General Admission; anyone who once was but no longer is becomes Cancelled, so they drop off the list. A bank payment still clearing, an unpaid checkout and a Stripe test-mode order send nothing. Safe to repeat.
+- **An existing contact** gets only the event field; HubSpot's name and phone for them are left alone. A new contact also gets first name, last name and phone.
+- **A failure** (HubSpot refused or unreachable) is logged and rings Jake's `FAILURE_hubspot_sync` bell; **Send to HubSpot** on More ▾ → Events sends everyone again and catches it up.
+- **The test site has no HubSpot key**, so nothing is ever sent from it: Send to HubSpot answers *"Test site: nothing was sent to HubSpot. It would send N people …"* with each person's name, email and value.
 
 ## Auth
 
-`events_public_load`, `events_member_search`, `events_public_checkout`, `events_fusion_request_link`, `events_fusion_load`, `events_fusion_register` and `automation_EVENT_invoicereceipt` (service role or an admin session) are PUBLIC. The two Fusion token actions never read `body.member_number`: the signed token is the whole credential (#310). `events_member_load`, `events_create_checkout`, `events_register` are `MEMBER_SCOPED_ACTIONS` (they read and write by `member_number` alone) and NOT in `MEMBER_TIER2_ACTIONS`: Tier 1 members see Events. `events_admin_load`, `events_allocate_order`, `events_check_in`, `events_refund_order` are `ADMIN_ONLY_ACTIONS` with no tab key, so that list is their whole gate.
+`events_public_load`, `events_member_search`, `events_public_checkout`, `events_fusion_request_link`, `events_fusion_load`, `events_fusion_register` and `automation_EVENT_invoicereceipt` (service role or an admin session) are PUBLIC. The two Fusion token actions never read `body.member_number`: the signed token is the whole credential (#310). `events_member_load`, `events_create_checkout`, `events_register` are `MEMBER_SCOPED_ACTIONS` (they read and write by `member_number` alone) and NOT in `MEMBER_TIER2_ACTIONS`: Tier 1 members see Events. `events_admin_load`, `events_allocate_order`, `events_check_in`, `events_refund_order`, `events_hubspot_sync` are `ADMIN_ONLY_ACTIONS` with no tab key, so that list is their whole gate.
 
 ## Code
 
-Edge: `utils/events.ts`, `events-emails.ts`, `events-html.ts`, `events-webhook.ts`, `event-access-link.ts`, `public-member-search.ts`; `actions/events/*` (`fusion.ts` = the Fusion page). Website: `components/events/*`, `member/MemberEvents.jsx`, `pages/EventsPage.jsx`, `pages/EventsFusionPage.jsx`, `pages/EventPayPage.jsx`, `admin/EventsAdminPage.jsx` + `EventAttendeesTable` / `EventPurchasesTable` / `EventConnectionCell` / `EventRefundDialog` / `EventCheckIn` / `EventTiles` / `eventRows.js`, `lib/events.js`. The shimmering tab label is `components/events/EventsNavLabel.jsx` (still for reduced motion); a collapsed nav bar keeps it beside Menu (`CollapsibleNavBar collapsedExtra`).
+Edge: `utils/events.ts`, `events-emails.ts`, `events-html.ts`, `events-webhook.ts`, `events-hubspot.ts`, `event-access-link.ts`, `public-member-search.ts`, `integrations/hubspot/client.ts`; `actions/events/*` (`fusion.ts` = the Fusion page). Website: `components/events/*`, `member/MemberEvents.jsx`, `pages/EventsPage.jsx`, `pages/EventsFusionPage.jsx`, `pages/EventPayPage.jsx`, `admin/EventsAdminPage.jsx` + `EventAttendeesTable` / `EventPurchasesTable` / `EventConnectionCell` / `EventRefundDialog` / `EventCheckIn` / `EventTiles` / `eventRows.js`, `lib/events.js`. The shimmering tab label is `components/events/EventsNavLabel.jsx` (still for reduced motion); a collapsed nav bar keeps it beside Menu (`CollapsibleNavBar collapsedExtra`).
 
 **Not exercised:** Issue JLathamERT/vfo-edge-functions#648.

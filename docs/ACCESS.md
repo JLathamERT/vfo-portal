@@ -21,6 +21,7 @@
 | Gmail (the account the portal drafts emails from: `aipc@vfo-services.com`) | email drafts and sends | to decide | to add |
 | Google Drive / Sheets | client folders, invoice + receipt PDFs | to decide | to add |
 | Sentry | frontend error reports | team invite | — |
+| HubSpot (marketing's account) | event registrants for Lindsay's lists; the portal's service key is the live Supabase secret `HUBSPOT_TOKEN` | marketing (Lindsay / Jena) | — |
 | IAG portal connection (`INTERCOMPANY_SECRET[_SANDBOX]`) | signs the calls between the two portals; the same value sits on both Supabase projects, so a change is made on both | — | VFO-IAG inter-company key (LIVE) / (TEST) |
 | html2pdf | PDF rendering | to decide | to add |
 | Test accounts (the test site's planner, team member, member and client logins) | testing, on the test site only | — | to add |
