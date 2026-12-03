@@ -9,6 +9,25 @@
 
 ---
 
+## 2026-12-03 — Portal Backlog tweaks: Also tell, one "done" bell, likes on Requests only, fewer tags — by Jake
+
+**Why.** Jake's list after a week of use: the board's Approved but unassigned should read as a list; Ready to announce was unclear (who announces what, to whom); a requester should be able to name other admins to hear when it is ready; Ready to announce and Live kept piling up; likes belonged on the Requests tab (they are for choosing what to approve); and the page had far too many tags.
+
+**Decided (Jake).** Ready to announce is the list Jake and Paxton work through to tell the **team**; telling members and clients is the team's call, so no members-and-clients marker. Tasks get the same Also tell list. One bell when an item is first done (Ready to announce or Live, whichever first). Live shows its recent items, nothing archives on its own. Only Jake and Paxton change the Tasks tab (confirmed in code: `SUPERADMIN_ONLY_ACTIONS` + `superadminOnly` in every board writer).
+
+**What changed.**
+- **Approved but unassigned is a `ListTable`** (Request, Departments, Urgency, Importance; dark titles, scores centred), still draggable onto a lane: `ListTable` gained `rowProps(row)` and `align: 'center'`. The lanes and pools are unchanged cards.
+- **Also tell:** `portal_requests.notify_admin_ids integer[]` (migration `20261203120000_portal_backlog_also_tell.sql`, which also re-creates `portal_request_apply` to write it — it writes only the columns it lists). A dropdown on the request and task forms that builds a removable list. Requester while pending, superadmin any time.
+- **Bells:** `BACKLOG_ready_to_announce` now reads "Your portal request is done" and fires the first time a request reaches Ready to announce **or** Live (a small change that went straight to Live told nobody before); new `BACKLOG_done_following` tells the Also tell list, requests and tasks.
+- **Likes:** a new like only on a pending request, and only those count toward the cap (`portal_request_like_set` replaced); no like buttons, Sort by likes or likes-left on the Tasks tab.
+- **Live:** the board's column shows 14 days with "N older on What's new"; What's new shows 30 days with Show older; its pill counts the same.
+- **Text, not tags:** board cards are labelled lines (Requested by, Date requested, Department, Urgency · Importance); departments are words everywhere; scores are coloured numbers on one green-to-red scale; TEAM REQUEST / DEV TASK above each title; archive outcomes are coloured words. Big news is the one tag left.
+- **Forms:** one department from a dropdown (required on tasks too now, server included); required fields marked with a red *, optional ones unmarked; request order Title, Description, Department, Urgency, Importance, Also tell; the requester's Assign to pick removed (an edit without it keeps an old pick). The toolbar's + Add task went: the + on a lane's To do opens **Add dev task**.
+
+**Tested** on the test site (dev server + `vfo-admin-api-jake` v145 and later, Jake, all passed): the list and its drags, recent Live and Show older, Also tell on a request and a task, both done bells (Review → Live and → Ready to announce, none on the later Live), likes, the forms. In SQL there: `portal_request_apply` saves and clears `notify_admin_ids`; a like on an approved request is refused. Not exercised: a regular admin's view and refusals (Issue #582), a departed admin on an Also tell list.
+
+---
+
 ## 2026-12-02 — Tax form: the 2026 year-end notice pop-up, on every route — by Jake
 
 **Why.** Tracy's *Important Notice – 2026 Tax Planning Timeline* (approved by Anton and Paul on 2026-12-01) must greet anyone filling in the tax form from Monday 7 December, wherever they fill it in: past 7 Dec the six steps cannot be promised before year-end, and from 14 Dec the Rapid Route is strongly recommended. Jake promised it in place by Monday.
