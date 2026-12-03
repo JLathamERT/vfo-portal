@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useLayoutEffect } from 'react'
 import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
 import { NAVY, money } from './specialistRevenueShared'
-import { inPeriod } from './holisticShared'
+import { inPeriod, yearOf } from './holisticShared'
 import { clearedTaxPayments } from './taxShared'
 import { PendingNote, HeldNote, heldReason, isMoneyMappingLeg } from './shareLegState'
 import { AccountingTableSkeleton } from '../shared/Skeleton'
@@ -56,7 +56,7 @@ export default function TaxReconciliationPanel({ embedded = false }) {
 
   const years = useMemo(() => {
     const set = new Set([now.getFullYear()])
-    payments.forEach(p => { if (p.clearedAt) set.add(new Date(p.clearedAt).getFullYear()) })
+    payments.forEach(p => { if (p.clearedAt) set.add(yearOf(p.clearedAt)) })
     return Array.from(set).sort((a, b) => b - a)
   }, [payments])
 

@@ -53,6 +53,8 @@ function todayIso() {
 const num = v => Number(v) || 0
 const depositPaid = r => r.deposit_status === 'succeeded' ? num(r.deposit_amount) : 0
 const paidInFull = r => r.payment_status === 'succeeded'
+// The date an implementation is filed under: the fee's made date, else the deposit's.
+const filedAt = r => r.payment_made_at || r.payment_completed_at || r.deposit_made_at || r.deposit_completed_at
 
 // What has actually come in: the whole fee once the balance (or the one payment)
 // cleared, otherwise just a cleared deposit. Card fees are on top, never in it.
@@ -148,14 +150,14 @@ function MembersSection({ rows, onRefresh }) {
 
   const years = useMemo(() => {
     const set = new Set()
-    rows.forEach(r => { const d = r.payment_completed_at || r.deposit_completed_at; if (d) set.add(new Date(d).getFullYear()) })
+    rows.forEach(r => { const d = filedAt(r); if (d) set.add(new Date(d).getFullYear()) })
     return Array.from(set).sort((a, b) => b - a)
   }, [rows])
 
   const filtered = rows.filter(r => {
     if (statusFilter !== 'all' && statusOf(r, today) !== statusFilter) return false
     if (year !== 'all') {
-      const d = r.payment_completed_at || r.deposit_completed_at
+      const d = filedAt(r)
       if (!d) return false
       const dt = new Date(d)
       if (dt.getFullYear() !== Number(year)) return false
@@ -223,12 +225,12 @@ function ImplementationCard({ r, today }) {
 
   const payRows = []
   if (hasDeposit) {
-    payRows.push({ key: 'dep', label: 'Deposit', amount: dep, fee: num(r.deposit_card_fee), date: r.deposit_completed_at, status: r.deposit_status, type: r.deposit_method_type, last4: r.deposit_acct_last4 })
+    payRows.push({ key: 'dep', label: 'Deposit', amount: dep, fee: num(r.deposit_card_fee), date: r.deposit_made_at || r.deposit_completed_at, status: r.deposit_status, type: r.deposit_method_type, last4: r.deposit_acct_last4 })
     if (fee > dep || r.balance_charge_status) {
-      payRows.push({ key: 'bal', label: 'Balance', amount: balance, fee: num(r.card_processing_fee), date: r.balance_charge_date || (paidInFull(r) ? r.payment_completed_at : null), status: r.balance_charge_status || (paidInFull(r) ? 'succeeded' : null), type: r.payment_method_type, last4: r.acct_last4 })
+      payRows.push({ key: 'bal', label: 'Balance', amount: balance, fee: num(r.card_processing_fee), date: r.payment_made_at || r.balance_charge_date || (paidInFull(r) ? r.payment_completed_at : null), status: r.balance_charge_status || (paidInFull(r) ? 'succeeded' : null), type: r.payment_method_type, last4: r.acct_last4 })
     }
   } else {
-    payRows.push({ key: 'full', label: 'Payment in full', amount: fee, fee: num(r.card_processing_fee), date: r.payment_completed_at, status: r.payment_status, type: r.payment_method_type, last4: r.acct_last4 })
+    payRows.push({ key: 'full', label: 'Payment in full', amount: fee, fee: num(r.card_processing_fee), date: r.payment_made_at || r.payment_completed_at, status: r.payment_status, type: r.payment_method_type, last4: r.acct_last4 })
   }
   const paidCount = payRows.filter(p => p.status === 'succeeded').length
   // Same columns as a Membership Fees plan card, less Credit.

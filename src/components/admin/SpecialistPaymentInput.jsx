@@ -278,7 +278,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
         <div style={{ ...card, borderColor: '#bbf7d0', background: '#f0fdf4' }}>
           <div style={{ fontSize: '14px', fontWeight: 700, color: '#166534', marginBottom: '4px' }}>Bank transfer recorded{result.sandbox ? ' (sandbox)' : ''}</div>
           <div style={{ fontSize: '13px', color: '#166534', marginBottom: '14px' }}>The {money(result.gross_amount)} is recorded and no email was sent. If the money is already in our bank transfer account, mark it received now. If not, do it later from Bank Transfer Account.</div>
-          <MarkReceivedButton request={{ id: result.request_id, sandbox: result.sandbox, stripe_customer_id: result.stripe_customer_id, account: result.account }} onDone={() => onSent?.(true)} />
+          <MarkReceivedButton request={{ id: result.request_id, gross_amount: result.gross_amount, sandbox: result.sandbox, stripe_customer_id: result.stripe_customer_id, account: result.account }} onDone={() => onSent?.(true)} />
         </div>
       )}
       {result && result.pending && !result.no_email && (

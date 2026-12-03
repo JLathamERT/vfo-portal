@@ -50,6 +50,20 @@ export function isoDay(value) {
   return m ? m[1] : ''
 }
 
+// The month Accounting files a value in, as YYYY-MM: a calendar date as stored, a
+// moment as its US Eastern month whatever the viewer's zone.
+const ET_MONTH = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit' })
+export function easternMonthKey(value) {
+  if (value === null || value === undefined || value === '') return null
+  const s = String(value).trim()
+  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(s)
+  if (m) return `${m[1]}-${m[2]}`
+  const d = new Date(s)
+  if (Number.isNaN(d.getTime())) return null
+  const parts = Object.fromEntries(ET_MONTH.formatToParts(d).map(p => [p.type, p.value]))
+  return `${parts.year}-${parts.month}`
+}
+
 // The same day with its time, in the viewer's zone. A bare date has no time to
 // show, so it falls back to the plain date.
 export function formatDateTime(value, empty = '') {

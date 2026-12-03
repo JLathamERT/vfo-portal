@@ -14,6 +14,7 @@ import ExpandChevron from '../shared/ExpandChevron'
 import { innerTotalsStyle } from './accountingTable'
 import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
 import { formatDate } from '../../lib/dates'
+import ArrivalDateDialog from '../shared/ArrivalDateDialog'
 
 export const NAVY = '#002973'
 export const BLUE = '#125ecc'
@@ -23,7 +24,7 @@ export function money(n) {
 }
 
 export function requestDate(r) {
-  return r.payment_completed_at || r.payment_requested_at || r.created_at
+  return r.payment_made_at || r.payment_completed_at || r.payment_requested_at || r.created_at
 }
 
 const REQ_STATUS = {
@@ -127,19 +128,36 @@ export function StatusPill({ label, color }) {
 export function MarkReceivedButton({ request, onDone }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [dialog, setDialog] = useState(null)
+  // Opens the date pop-up, prefilled from the newest house-account deposit of exactly
+  // this amount that is still wholly unused (the Bank Transfer Account sub-tab's own read).
   async function go() {
-    if (!window.confirm('Mark this payment received? This pulls the funds from the VFO account and pays out the member shares.')) return
     setBusy(true); setMsg(null)
+    let found = null
     try {
-      const res = await callApi('specialist_revenue_confirm_received', { request_id: request.id })
-      if (res?.ok) { setMsg({ tone: 'success', text: res.already ? 'This payment was already marked received.' : 'Payment received. The invoice, receipt and revenue shares are going out now; Refresh in a minute to see them.' }); onDone?.() }
-      else if (res?.not_funded) setMsg({ tone: 'amber', text: res.message || 'The funds have not cleared in the VFO account yet. Try again once the transfer has cleared.' })
-      else setMsg({ tone: 'error', text: res?.error || 'Could not confirm the payment.' })
-    } catch (e) {
-      setMsg({ tone: 'error', text: e?.message || 'Could not confirm the payment.' })
-    } finally {
-      setBusy(false)
+      const dep = await callApi('specialist_revenue_deposits_load')
+      const cents = Math.round(Number(request.gross_amount) * 100)
+      if (!!dep?.sandbox === !!request.sandbox) {
+        found = (dep?.movements || []).find(m => m.type === 'funded' && Math.round(Number(m.amount) * 100) === cents && Math.round(Number(m.unmatched) * 100) >= cents) || null
+      }
+    } catch { found = null }
+    setBusy(false)
+    const day = found ? new Date(found.created_at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : null
+    setDialog({
+      initialDate: day,
+      hint: found ? `Filled in from Stripe: a ${money(found.amount)} deposit${found.sender_name ? ` from ${found.sender_name}` : ''} on ${formatDate(found.created_at)}.` : null,
+    })
+  }
+  async function confirm(day) {
+    const res = await callApi('specialist_revenue_confirm_received', { request_id: request.id, arrived_on: day })
+    if (res?.ok) {
+      setDialog(null)
+      setMsg({ tone: 'success', text: res.already ? 'This payment was already marked received.' : 'Payment received. The invoice, receipt and revenue shares are going out now; Refresh in a minute to see them.' })
+      onDone?.()
+      return
     }
+    if (res?.not_funded) throw new Error(res.message || 'The funds have not cleared in the VFO account yet. Try again once the transfer has cleared.')
+    throw new Error(res?.error || 'Could not confirm the payment.')
   }
   const tone = msg && (msg.tone === 'success' ? { c: '#166534', b: '#bbf7d0', bg: '#f0fdf4' }
     : msg.tone === 'amber' ? { c: '#b45309', b: '#fde68a', bg: '#fffbeb' }
@@ -155,7 +173,7 @@ export function MarkReceivedButton({ request, onDone }) {
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
         <button disabled={busy} onClick={go}
           style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', background: busy ? '#c7d2e4' : `linear-gradient(90deg, ${NAVY} 0%, ${BLUE} 100%)`, color: '#fff', fontWeight: 700, fontSize: '13px', cursor: busy ? 'not-allowed' : 'pointer', fontFamily: 'Inter, sans-serif' }}>
-          {busy ? 'Confirming…' : 'Mark payment received'}
+          {busy ? 'Checking Stripe…' : 'Mark payment received'}
         </button>
         {stripeUrl && (
           <a href={stripeUrl} target="_blank" rel="noopener noreferrer"
@@ -166,6 +184,13 @@ export function MarkReceivedButton({ request, onDone }) {
         <span style={{ fontSize: '12px', color: 'var(--vfo-faint)' }}>Pulls the funds from the VFO account and pays out the member shares.</span>
       </div>
       {msg && <div style={{ fontSize: '12.5px', padding: '8px 12px', borderRadius: '8px', color: tone.c, border: `1px solid ${tone.b}`, background: tone.bg }}>{msg.text}</div>}
+      {dialog && (
+        <ArrivalDateDialog title="Mark payment received" confirmLabel="Mark received" busyLabel="Confirming…"
+          initialDate={dialog.initialDate} hint={dialog.hint}
+          onConfirm={confirm} onClose={() => setDialog(null)}>
+          Pulls {money(request.gross_amount)} from the VFO account and pays out the member shares.
+        </ArrivalDateDialog>
+      )}
     </div>
   )
 }

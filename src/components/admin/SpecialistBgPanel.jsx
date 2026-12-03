@@ -54,7 +54,7 @@ export function bgRowsFrom(res) {
       method: p.bg_payment_method_type === 'ach' || p.bg_payment_method_type === 'card' ? p.bg_payment_method_type : null,
       last4: p.bg_acct_last4 || null,
       sentAt: p.bg_step3_email_sent_at || null,
-      paidAt: p.bg_payment_status === 'succeeded' ? p.bg_payment_completed_at : null,
+      paidAt: p.bg_payment_status === 'succeeded' ? (p.bg_payment_made_at || p.bg_payment_completed_at) : null,
       fee: Number(p.bg_card_processing_fee) || 0,
       onboardingStatus: p.status || null,
     }
@@ -72,7 +72,7 @@ export function bgRowsFrom(res) {
     method: r.payment_method_type === 'ach' || r.payment_method_type === 'card' ? r.payment_method_type : null,
     last4: r.acct_last4 || null,
     sentAt: r.payment_requested_at || r.created_at || null,
-    paidAt: r.payment_status === 'succeeded' ? r.payment_completed_at : null,
+    paidAt: r.payment_status === 'succeeded' ? (r.payment_made_at || r.payment_completed_at) : null,
     fee: Number(r.card_processing_fee) || 0,
     reminderAt: r.reminder_sent_at || null,
     tracyAt: r.tracy_notified_at || null,

@@ -10,6 +10,7 @@ import { ClientNameLink, MemberNameLink, clientPagePath } from '../shared/person
 import { formatDate } from '../../lib/dates'
 import { readable } from '../shared/readableColor'
 import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
+import ArrivalDateDialog from '../shared/ArrivalDateDialog'
 
 const STAGE_LABELS = {
   not_started:     'Not Started',
@@ -74,6 +75,7 @@ function fmtMoney(n) {
 function PaymentButtons({ plan, onRefresh }) {
   const [busy, setBusy] = useState(null)
   const [err, setErr] = useState('')
+  const [clearing, setClearing] = useState(false)
 
   async function clickPayByCheck() {
     if (!window.confirm('Mark this client as paying by check?\n\n• Marks the retainer as check clearing\n• Blocks the Stripe /tax-pay link\n• Drafts a Gmail with check mailing instructions\n\nProceed?')) return
@@ -81,11 +83,14 @@ function PaymentButtons({ plan, onRefresh }) {
     try { await callApi('automation_TAX_paidbycheck', { tax_plan_id: plan.id }); await onRefresh() }
     catch (e) { setErr(e.message || String(e)) } finally { setBusy(null) }
   }
-  async function clickCheckCleared() {
-    if (!window.confirm('Mark check as cleared?\n\nThis marks the retainer as paid and fires the confirmation + invoice/receipt.\nOnly click AFTER your bank has cleared the check.')) return
-    setBusy('cleared'); setErr('')
-    try { await callApi('automation_TAX_checkcleared', { tax_plan_id: plan.id }); await onRefresh() }
-    catch (e) { setErr(e.message || String(e)) } finally { setBusy(null) }
+  function clickCheckCleared() { setErr(''); setClearing(true) }
+  async function confirmCheckCleared(day) {
+    setBusy('cleared')
+    try {
+      await callApi('automation_TAX_checkcleared', { tax_plan_id: plan.id, arrived_on: day })
+      setClearing(false)
+      await onRefresh()
+    } finally { setBusy(null) }
   }
 
   const btnStyle = { padding: '4px 10px', fontSize: 11, fontWeight: 600, background: 'rgba(34,197,94,0.15)', color: 'var(--vfo-success-text-2)', border: '1px solid rgba(34,197,94,0.4)', borderRadius: 4, cursor: 'pointer', fontFamily: 'inherit' }
@@ -100,6 +105,12 @@ function PaymentButtons({ plan, onRefresh }) {
       {showPayByCheck && <button onClick={clickPayByCheck} disabled={!!busy} style={busy ? btnDisabled : btnStyle}>{busy === 'paidbycheck' ? 'Working…' : 'Pay via check'}</button>}
       {showCleared && <button onClick={clickCheckCleared} disabled={!!busy} style={busy ? btnDisabled : btnStyle}>{busy === 'cleared' ? 'Working…' : 'Mark check cleared'}</button>}
       {err && <span style={{ fontSize: 11, color: '#d93025', fontWeight: 600, width: '100%', marginTop: 4 }}>{err}</span>}
+      {clearing && (
+        <ArrivalDateDialog title="Check cleared - retainer" confirmLabel="Mark cleared" busyLabel="Marking…"
+          onConfirm={confirmCheckCleared} onClose={() => setClearing(false)}>
+          Marks the retainer paid and sends the confirmation email and the invoice and receipt. Only once your bank has cleared the check.
+        </ArrivalDateDialog>
+      )}
     </div>
   )
 }

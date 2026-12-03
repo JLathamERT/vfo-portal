@@ -10,6 +10,7 @@ import { ClientNameLink, clientPagePath } from '../shared/personLinks'
 import { formatDate } from '../../lib/dates'
 import { readable } from '../shared/readableColor'
 import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
+import ArrivalDateDialog from '../shared/ArrivalDateDialog'
 
 const STAGE_LABELS = {
   c81: 'PIP 1 — Reconfirmation Email',
@@ -65,6 +66,7 @@ function has(...vals) {
 function PaymentButtons({ row, onRefresh }) {
   const [busy, setBusy] = useState(null)
   const [err, setErr] = useState('')
+  const [clearing, setClearing] = useState(null)
 
   async function clickPaidByCheck() {
     if (!window.confirm('Mark this client as paying by check?\n\nThis will:\n  • Mark payment 1 as check clearing\n  • Block the Stripe /pay link (customer can no longer pay online unless this is undone manually in SQL)\n  • Draft a Gmail to the client with the check mailing address\n\nProceed?')) return
@@ -76,17 +78,16 @@ function PaymentButtons({ row, onRefresh }) {
     finally { setBusy(null) }
   }
 
-  async function clickCheckCleared(n) {
-    const note = n === 1
-      ? 'This marks payment 1 as paid and fires the confirmation email, invoice/receipt PDFs, and revshare chain.'
-      : `This marks payment ${n} as paid and fires the invoice/receipt PDFs and revshare chain for P${n}.`
-    if (!window.confirm(`Mark P${n} check as cleared?\n\n${note}\n\nOnly click this AFTER your bank has actually cleared the check.`)) return
-    setBusy(`cleared-${n}`); setErr('')
+  function clickCheckCleared(n) { setErr(''); setClearing(n) }
+
+  async function confirmCheckCleared(day) {
+    const n = clearing
+    setBusy(`cleared-${n}`)
     try {
-      await callApi('automation_CONTRACT_checkcleared', { client_id: row.client_id, payment_number: n })
+      await callApi('automation_CONTRACT_checkcleared', { client_id: row.client_id, payment_number: n, arrived_on: day })
+      setClearing(null)
       await onRefresh()
-    } catch (e) { setErr(e.message || String(e)) }
-    finally { setBusy(null) }
+    } finally { setBusy(null) }
   }
 
   const btnStyle = {
@@ -127,6 +128,15 @@ function PaymentButtons({ row, onRefresh }) {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
       {buttons}
       {err && <span style={{ fontSize: '11px', color: '#d93025', fontWeight: 600, width: '100%', marginTop: '4px' }}>{err}</span>}
+      {clearing && (
+        <ArrivalDateDialog title={`Check cleared - payment ${clearing}`} confirmLabel="Mark cleared" busyLabel="Marking…"
+          onConfirm={confirmCheckCleared} onClose={() => setClearing(null)}>
+          {clearing === 1
+            ? 'Marks payment 1 paid and sends the confirmation email, the invoice and receipt, and the revenue shares.'
+            : `Marks payment ${clearing} paid and sends its invoice and receipt and the revenue shares.`}
+          {' '}Only once your bank has cleared the check.
+        </ArrivalDateDialog>
+      )}
     </div>
   )
 }

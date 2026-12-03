@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useLayoutEffect } from 'react'
 import { CARD_FEE_COL, CARD_FEE_LABEL, CardFeeCell } from './cardFeeColumn'
 import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
 import { NAVY, money } from './specialistRevenueShared'
-import { inPeriod } from './holisticShared'
+import { inPeriod, yearOf } from './holisticShared'
 import { clearedPipPurchases } from './pipShared'
 import { ShareCell, PendingNote, SubNote, HeldNote, heldReason, isMoneyMappingLeg } from './shareLegState'
 import { AccountingTableSkeleton } from '../shared/Skeleton'
@@ -76,7 +76,7 @@ export default function PipRevenuePanel({ embedded = false }) {
 
   const years = useMemo(() => {
     const set = new Set([now.getFullYear()])
-    payments.forEach(p => { if (p.clearedAt) set.add(new Date(p.clearedAt).getFullYear()) })
+    payments.forEach(p => { if (p.clearedAt) set.add(yearOf(p.clearedAt)) })
     return Array.from(set).sort((a, b) => b - a)
   }, [payments])
 

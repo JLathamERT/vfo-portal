@@ -50,10 +50,11 @@ export function clearedPipPurchases(rows) {
   const out = []
   for (const r of rows || []) {
     if (!PAID.has(r.pip_payment_status)) continue
-    if (!r.pip_payment_completed_at) continue
+    const clearedAt = r.pip_payment_made_at || r.pip_payment_completed_at
+    if (!clearedAt) continue
     out.push({
       id: r.id,
-      clearedAt: r.pip_payment_completed_at,
+      clearedAt,
       amount: parseNum(r.pip_purchase_amount),
       fee: parseNum(r.pip_card_processing_fee),
       member: parseNum(r.pip_purchase_member_share),
