@@ -9,6 +9,19 @@
 
 ---
 
+## 2026-12-03 — Portal Backlog: backlog reviewers can approve or deny a team request (Jena) — by Jake
+
+**Why.** Jake wanted Jena Wilson to be able to approve team requests without the rest of the superadmin board controls.
+
+**What changed.**
+- **`constants/backlog-reviewers.ts`** (Jena today): the reviewers list, keyed on login email like `constants/superadmin.ts`.
+- **New action `portal_request_decide`** (744 actions): approve or deny a pending team request, nothing else. In `ADMIN_ONLY_ACTIONS`, deliberately NOT in `SUPERADMIN_ONLY_ACTIONS`; the handler checks `canReview` (a superadmin or a reviewer) — a second, narrower handler, so `portal_request_review` stays superadmin-only (#490). Approve and deny are one shared `decide` in `write.ts`; Reopen stays on `portal_request_review`.
+- **`BACKLOG_new_request`** now also goes to the reviewers. **`portal_backlog_load`** returns `can_review`; the page shows Approve / Deny from it and calls `portal_request_decide` for everyone. The pending line reads "Waiting for review." (it named Jake and Paxton).
+
+**Tested** by Jake on the test site (`vfo-admin-api-jake`): approve, deny and reopen as a superadmin through the new action. **Not tested:** the reviewer side (Jena sees Approve / Deny, it saves, nothing else shows, a non-reviewer's crafted call gets 403) — Jena tests it on live after release (Issue #582).
+
+---
+
 ## 2026-12-03 — Portal Backlog tweaks: Also tell, one "done" bell, likes on Requests only, fewer tags — by Jake
 
 **Why.** Jake's list after a week of use: the board's Approved but unassigned should read as a list; Ready to announce was unclear (who announces what, to whom); a requester should be able to name other admins to hear when it is ready; Ready to announce and Live kept piling up; likes belonged on the Requests tab (they are for choosing what to approve); and the page had far too many tags.
