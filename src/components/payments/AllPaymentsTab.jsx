@@ -9,7 +9,7 @@ import AccountingCombinedPanel from '../admin/AccountingCombinedPanel'
 import { miniTabStyle as miniTab } from '../shared/SubTabs'
 import { tableStyle, headerRowStyle, totalsRowStyle, totalsLabelStyle, totalsSubStyle } from '../admin/SpecialistRevenuePanel'
 import { clientPlanPath, fmtMoney, fmtMethod, StatusPill } from './PaymentsTable'
-import { formatDate } from '../../lib/dates'
+import { formatDate, easternMonthKey } from '../../lib/dates'
 import { listSelectStyle } from '../shared/ListTable'
 
 // Admin GLOBAL Payments page — Accounting → Payments. A flat ledger, ONE row per
@@ -39,16 +39,8 @@ const PTYPE_TAG = {
 // Amount is what was taken less the card fee; the fee has its own column (Jake 2026-11-19).
 const GRID = `104px 1.3fr 1.5fr 120px ${CARD_FEE_COL} 130px 120px 1fr`
 
-// The row's calendar month: a date-only value is a calendar date as stored; a
-// timestamp is read in the viewer's local time (as formatDate shows it).
-function monthKeyOf(d) {
-  if (!d) return null
-  const m = /^(\d{4})-(\d{2})-\d{2}$/.exec(String(d))
-  if (m) return `${m[1]}-${m[2]}`
-  const dt = new Date(d)
-  if (isNaN(dt.getTime())) return null
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`
-}
+// The row's month: a date-only value as stored, a timestamp in US Eastern time.
+const monthKeyOf = easternMonthKey
 
 export default function AllPaymentsTab() {
   return (

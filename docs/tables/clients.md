@@ -153,6 +153,8 @@ Per-task progress tracking for "client" (non-training) program tasks. Drives the
 
 ## `client_priority_tracks`
 
+> **Made date (2026-12-03):** `pip_payment_made_at` — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
+
 Each client can have multiple "priority tracks" — e.g., a regular priority and a tax priority. Each track has its own progression through tasks.
 
 | Column | Type | Notes |

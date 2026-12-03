@@ -12,6 +12,8 @@ The price phases. `event_id`, `key` (unique per event: `early_bird`, `regular`, 
 
 ## `event_orders`
 
+> **Made date (2026-12-03):** `made_at` — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
+
 | Column | Notes |
 |---|---|
 | `kind` | `paid` \| `complimentary` (one per event and member, partial unique index) |

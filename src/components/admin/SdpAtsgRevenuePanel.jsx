@@ -40,6 +40,9 @@ function Share({ value, status, color }) {
   )
 }
 
+// Where a payment is filed: when it was made, else when it was paid.
+const filedAt = p => p.made_at || p.paid_at
+
 export default function SdpAtsgRevenuePanel({ embedded = false }) {
   const navigate = useNavigate()
   const [rows, setRows] = useState([])
@@ -72,12 +75,12 @@ export default function SdpAtsgRevenuePanel({ embedded = false }) {
 
   const years = useMemo(() => {
     const set = new Set([now.getFullYear()])
-    rows.forEach(p => { if (p.paid_at) set.add(new Date(p.paid_at).getFullYear()) })
+    rows.forEach(p => { if (filedAt(p)) set.add(new Date(filedAt(p)).getFullYear()) })
     return Array.from(set).sort((a, b) => b - a)
   }, [rows])
 
   const filtered = useMemo(() => rows.filter(p => {
-    const d = new Date(p.paid_at)
+    const d = new Date(filedAt(p))
     if (d.getFullYear() !== year) return false
     return month < 0 || d.getMonth() === month
   }), [rows, year, month])
@@ -132,7 +135,7 @@ export default function SdpAtsgRevenuePanel({ embedded = false }) {
                   {p.client_name || '—'}{p.client_ref && <span style={{ color: 'var(--vfo-faint)', fontWeight: 400 }}> · {p.client_ref}</span>}
                   {p.sandbox && <Tag color="#e06717" style={{ marginLeft: '6px' }}>Sandbox</Tag>}
                 </span>
-                <span style={{ color: 'var(--vfo-muted)' }}>{formatDate(p.paid_at, '—')}</span>
+                <span style={{ color: 'var(--vfo-muted)' }}>{formatDate(filedAt(p), '—')}</span>
                 <span>{p.member_name ? <MemberNameLink memberNumber={p.member_number}>{p.member_name}</MemberNameLink> : (p.member_number || '—')}{p.member_name && <span style={{ color: 'var(--vfo-faint)' }}> · {p.member_number}</span>}</span>
                 <span style={{ color: 'var(--vfo-ink-2)' }}>
                   {p.period_label || (p.kind === 'retainer' ? 'Retainer' : 'Impact fee')}

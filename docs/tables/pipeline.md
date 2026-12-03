@@ -23,6 +23,8 @@ Registry of pipeline kinds. The frontend [AutomationPanel.jsx:290](src/component
 
 ## `pipeline_map1`
 
+> **Made date (2026-12-03):** `pay1_made_at` … `pay4_made_at` — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
+
 The single most important automation table. One row per client journey through MAP1. **143 columns as of 2026-08-14** (an older "~80" here was long stale) — derive it rather than trusting the number: `select count(*) from information_schema.columns where table_name='pipeline_map1';`. Column families:
 
 > **DB invariant**: `UNIQUE (client_id)` since 2026-05-21. The constraint prevents the historical drift where stale handler-INSERT branches silently created duplicate rows for the same client (which then broke downstream `.maybeSingle()` lookups). Any code path that tries to insert a second row for an existing client_id now hard-fails with Postgres `23505 unique_violation`.
@@ -153,6 +155,8 @@ Written by `automation_CONTRACT_revshare`.
 ---
 
 ## `advisor_onboarding` / `accountant_onboarding` — the meeting + deposit column families *(2026-09-04, migration `20260905100000`)*
+
+> **Made date (2026-12-03):** `deposit_made_at`, `payment_made_at` (both tables) — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
 
 The two tables are clones of one another. This section documents only the **35 columns per table** added by the
 2026-09-04 rework; the older onboarding columns are described where they are used

@@ -45,7 +45,7 @@ export function clearedPayments(rows) {
     for (let i = 1; i <= n; i++) {
       const status = r[`pay${i}_status`]
       if (!PAID.has(status)) continue
-      const clearedAt = i === 1 ? (r.invoice_email_sent_at || r.pay1_date) : (r[`pay${i}_paid_at`] || r[`pay${i}_date`])
+      const clearedAt = r[`pay${i}_made_at`] || (i === 1 ? (r.invoice_email_sent_at || r.pay1_date) : (r[`pay${i}_paid_at`] || r[`pay${i}_date`]))
       if (!clearedAt) continue
       const revPaid = r[`rec${i}_rev_paid`]
       // A migrated installment settled on the old system pays nothing here and never
@@ -80,10 +80,19 @@ export function clearedPayments(rows) {
   return out
 }
 
+// The year Accounting files a value in. A bare YYYY-MM-DD is a calendar day: new Date()
+// reads it as UTC midnight, which files the 1st in the previous month in US time.
+export function yearOf(dateStr) {
+  const day = /^(\d{4})-\d{2}-\d{2}$/.exec(String(dateStr))
+  return day ? Number(day[1]) : new Date(dateStr).getFullYear()
+}
+
 export function inPeriod(dateStr, year, month) {
   if (!dateStr) return false
-  const d = new Date(dateStr)
-  if (d.getFullYear() !== year) return false
-  if (month >= 0 && d.getMonth() !== month) return false
+  const y = yearOf(dateStr)
+  const day = /^\d{4}-(\d{2})-\d{2}$/.exec(String(dateStr))
+  const m = day ? Number(day[1]) - 1 : new Date(dateStr).getMonth()
+  if (y !== year) return false
+  if (month >= 0 && m !== month) return false
   return true
 }

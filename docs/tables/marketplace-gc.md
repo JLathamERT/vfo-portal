@@ -40,6 +40,8 @@ Current credit balance per member. PK is `member_number`. FK references `member_
 
 ## `gc_transactions`
 
+> **Made date (2026-12-03):** `made_at` (copied from the `gc_orders` row) — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
+
 Append-only credit ledger. `balance_after` is captured per-tx so audits don't need to recompute.
 
 | Column | Type | Notes |
@@ -87,6 +89,8 @@ One row per Growth Credits sale ([flows/gift-credits.md](../flows/gift-credits.m
 | `created_at` | timestamptz | default `now()` |
 
 ## `gc_orders` *(NEW 2026-11-20)*
+
+> **Made date (2026-12-03):** `made_at` (stamped when the purchase starts) — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
 
 Every Growth Credits checkout from 2026-11-20 — the member portal's (`source='portal'`) and the public Black Friday page's (`source='public'`). RLS on + deny-all (anon probe `*/0`, 2026-11-20). Same migration. The 10-free-per-member cap adds up its `bonus_credits` (statuses `clearing`, `paid`, `allocated` count), and Growth Credits → Purchases lists it.
 

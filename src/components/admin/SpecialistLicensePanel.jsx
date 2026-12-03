@@ -42,6 +42,9 @@ function fmtMonth(d) {
   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
 }
 
+// Where a payment is filed: when it was made, else when Stripe marked it paid.
+const filedAt = p => p.made_at || p.paid_at
+
 function methodWord(t) {
   if (t === 'ach' || t === 'us_bank_account') return 'ACH'
   if (t === 'card') return 'Card'
@@ -97,7 +100,7 @@ export default function SpecialistLicensePanel({ embedded = false }) {
       const k = String(p.onboarding_id)
       ;(map[k] || (map[k] = [])).push(p)
     }
-    for (const k of Object.keys(map)) map[k].sort((a, b) => new Date(a.paid_at) - new Date(b.paid_at))
+    for (const k of Object.keys(map)) map[k].sort((a, b) => new Date(filedAt(a)) - new Date(filedAt(b)))
     return map
   }, [data.payments])
 
@@ -243,8 +246,8 @@ function LicenseCard({ plan, payments, onChanged }) {
                 const paid = r.status === 'succeeded'
                 return (
                   <div key={r.id} style={{ display: 'grid', gridTemplateColumns: grid, gap: '10px', alignItems: 'center', padding: '9px 6px', margin: '0 -6px', borderTop: '1px solid var(--vfo-tint)', fontSize: '13px', color: 'var(--vfo-ink-2)', background: paid ? 'rgba(22,163,74,0.07)' : 'transparent', borderRadius: '6px' }}>
-                    <div style={{ fontWeight: 600 }}>{fmtMonth(new Date(r.paid_at))}</div>
-                    <div>{formatDate(r.paid_at, '—')}</div>
+                    <div style={{ fontWeight: 600 }}>{fmtMonth(new Date(filedAt(r)))}</div>
+                    <div>{formatDate(filedAt(r), '—')}</div>
                     <div style={{ fontWeight: 600, color: 'var(--vfo-ink)', textAlign: 'right' }}>{money(r.amount)}</div>
                     <div style={{ textAlign: 'right' }}><CardFeeCell fee={null} /></div>
                     <div><StatusPill label={paid ? 'Cleared' : (paymentStatusLabel(r.status) || '—')} color={paid ? '#16a34a' : '#5b6b8c'} /></div>

@@ -190,7 +190,7 @@ export function clearedTaxPayments(rows) {
     const retainerBlock = threePayment ? `${r.id}-retainer` : null
 
     if (PAID.has(r.retainer_status) && threePayment && parseNum(r.initial_retainer_amount) > 0) {
-      const clearedAt = r.retainer_invoice_email_sent_at || r.retainer_date
+      const clearedAt = r.retainer_made_at || r.retainer_invoice_email_sent_at || r.retainer_date
       if (clearedAt) {
         // Computed but not displayed: a leg that will never carry money keeps its plain
         // dash, exactly as everywhere else on this tab.
@@ -218,7 +218,7 @@ export function clearedTaxPayments(rows) {
     // retainer_amount (initial + final) exactly as the payout engine pays it, off the
     // same retainer_* leg columns. Its own RECEIVED is only this payment's cash.
     if (threePayment && PAID.has(r.final_retainer_status) && parseNum(r.final_retainer_amount) > 0) {
-      const clearedAt = r.final_retainer_charge_date || r.final_retainer_receipt_email_sent_at
+      const clearedAt = r.final_retainer_made_at || r.final_retainer_charge_date || r.final_retainer_receipt_email_sent_at
       if (clearedAt) {
         const mp = memberPortion(retShareBase)
         const sp = stratPer(retShareBase)
@@ -239,7 +239,7 @@ export function clearedTaxPayments(rows) {
     }
 
     if (PAID.has(r.retainer_status) && !threePayment && ret > 0) {
-      const clearedAt = r.retainer_invoice_email_sent_at || r.retainer_date
+      const clearedAt = r.retainer_made_at || r.retainer_invoice_email_sent_at || r.retainer_date
       if (clearedAt) {
         const mp = memberPortion(retShareBase)
         const sp = stratPer(retShareBase)

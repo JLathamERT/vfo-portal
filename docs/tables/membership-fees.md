@@ -57,6 +57,8 @@ blocked a new one (gotcha #283) *(v: 2026-11-19)*.
 
 ## member_payment_schedule
 
+> **Made date (2026-12-03):** `made_at` (Tier 1 month 1 copies the onboarding's `payment_made_at` at Create) — when the payment was made (card success, ACH start) or arrived (typed at Check cleared / Mark received). Only where Accounting files the payment reads it; NULL = fall back to the old date. See [flows/accounting-payment-month.md](../flows/accounting-payment-month.md).
+
 The expected-payment ledger — one row per pull, generated at first payment (year 1) and by the
 renewal pass (later years). Unique `(plan_id, due_date)` **WHERE kind='membership'** (partial
 index `member_payment_schedule_plan_due_membership_key`, migration `20260717190000` — a
