@@ -8,6 +8,12 @@
 
 ---
 
+## 2026-12-04 — The VFO Services mark has five circles, like the brand artwork — by Jake
+
+**Why.** The portal's circle mark (drawn in June) had six rings; the VFO Services logo has five. Jake supplied the artwork.
+
+**What changed (website only).** One `VfoMark` in `VfoWordmark.jsx`: five rings round a centre, one at the top, fitted to the artwork (95% pixel overlap) in the brand blue `#125ecc`. It draws the logo in every header, the faint marks behind the welcome page and the sign-in pages (heavier line there, rings sized so the centre closes with no dot), and the browser-tab icon (`public/vfo-icon.svg`). Brand PNGs (with words and circles only, blue / white, transparent and on solid backgrounds) were made for Jake outside the repo. Checked by Jake on the dev server: welcome page, admin sign-in, the header.
+
 ## 2026-12-04 — Portal Backlog: fourteen departments, What's new newest first, write-ups for tasks and Big news, the chats hand over the backlog task and its write-up — by Jake
 
 **Why.** Jake's four backlog edits: the eleven departments were the old sheet's and no longer matched the portal (a catch-all "General Update" held a fifth of the items); What's new put Big news above newer items; a Big news dev task sat in Ready to announce with "No write-up — minor change." under it, because a task's write-up was optional; and the team should see every chat's work on the backlog without Jake writing it up himself.

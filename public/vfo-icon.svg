@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none">
-  <circle cx="16.4" cy="12" r="5.8" stroke="#125ecc" stroke-width="1.5"/>
-  <circle cx="14.2" cy="15.81" r="5.8" stroke="#125ecc" stroke-width="1.5"/>
-  <circle cx="9.8" cy="15.81" r="5.8" stroke="#125ecc" stroke-width="1.5"/>
-  <circle cx="7.6" cy="12" r="5.8" stroke="#125ecc" stroke-width="1.5"/>
-  <circle cx="9.8" cy="8.19" r="5.8" stroke="#125ecc" stroke-width="1.5"/>
-  <circle cx="14.2" cy="8.19" r="5.8" stroke="#125ecc" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="-79 -80 158 158" fill="none">
+  <circle cx="0" cy="-38.35" r="35.65" stroke="#125ecc" stroke-width="10"/>
+  <circle cx="36.47" cy="-11.85" r="35.65" stroke="#125ecc" stroke-width="10"/>
+  <circle cx="22.54" cy="31.03" r="35.65" stroke="#125ecc" stroke-width="10"/>
+  <circle cx="-22.54" cy="31.03" r="35.65" stroke="#125ecc" stroke-width="10"/>
+  <circle cx="-36.47" cy="-11.85" r="35.65" stroke="#125ecc" stroke-width="10"/>
 </svg>
