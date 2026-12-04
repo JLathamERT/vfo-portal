@@ -8,6 +8,10 @@
 
 ---
 
+## 2026-12-04 — Movement sub-tab: Full / Limited Members, stronger totals, names in table order — by Jake
+
+**What changed (website only, Jake's edits after the live look).** The groups are **Full Members - Advisors / Accountants** and **Limited Members - Advisors / Accountants** (totals "Total Full Members" / "Total Limited Members", the strip says "Full Members"). A group's total row has a light blue fill and a blue rule; the grand total is a solid navy bar. The lists under the table show names only (no member number) and follow the table's row order (Implementation first), then name; renewals the same. "Joined", "Left", "Not counted" and the strip's words are capitalised. Click-tested by Jake on the dev server.
+
 ## 2026-12-04 — Movement sub-tab: only the table's types count; Back returns to the Movement page — by Jake
 
 **Why.** On the first live look Jake saw Legacy TBM and FAC Historic counted under "Other member types", and a name clicked on the Movement cards opened the profile with "Back to list", which went to Advisor / Accountant Search.
