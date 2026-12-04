@@ -28,6 +28,7 @@ The price phases. `event_id`, `key` (unique per event: `early_bird`, `regular`, 
 | `paid_at`, `allocated_at`, `allocated_by` | `allocated_by` is a NAME |
 | `invoice_number`, `receipt_number`, `docs_emailed_at`, `confirmation_sent_at` | the documents and the two latches |
 | `refunded_amount` | follows Stripe's total |
+| `staging_tester` | TEST SITE ONLY: who was signed in when a public-page order was placed; its emails go to them. Always null on live (2026-12-04, migration `20261204180000`) |
 
 ## `event_attendees`
 
@@ -35,6 +36,6 @@ One row per PERSON (a paid order has exactly one per ticket). `order_id` (cascad
 
 ## `event_refunds`
 
-One row per Refund click. `order_id` (cascade), `amount`, `stripe_refund_id` (unique), `status` `pending` (claimed, Stripe not answered) \| `succeeded` \| `failed`, `error`, `refunded_by` (a NAME), `email_sent_at`.
+One row per Refund click. `order_id` (cascade), `amount`, `stripe_refund_id` (unique), `status` `pending` (claimed, Stripe not answered) \| `succeeded` \| `failed`, `error`, `refunded_by` (a NAME), `email_sent_at`, `keep_place` (boolean, not null, default false: the refund kept the people's places by moving them to their Tier 3 member's free registration; 2026-12-04, migration `20261204170000`).
 
-Also: `document_numbers.event_order_id` ([documents.md](documents.md)), `pipeline_sandbox_config` row `EVENTS` (`stripe_account='ert'`), switch `events`, five `email_templates` rows (pipeline `EVENTS`: four in `20261125211000_event_email_templates.sql`, `EVENT_registration_link` in `20261202120000_event_registration_link_template.sql`; the confirmation's wording change is `20261202120100_...`).
+Also: `document_numbers.event_order_id` ([documents.md](documents.md)), `pipeline_sandbox_config` row `EVENTS` (`stripe_account='ert'`), switch `events`, six `email_templates` rows (pipeline `EVENTS`: four in `20261125211000_event_email_templates.sql`, `EVENT_registration_link` in `20261202120000_event_registration_link_template.sql`, `EVENT_corporate_registration_confirmation` in `20261204150000_...`; wording changes in `20261202120100_...`, `20261204120000_...` (tickets email), `20261204150000_...` (registration) and `20261204170100_...` (refund)).

@@ -112,7 +112,8 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
     </button>
   )
 
-  // The order (Jake, 2026-11-26): Profile, Vault, Events, Programs (was MSM),
+  // The order (Jake, 2026-11-26; Events right after Profile on every portal,
+  // 2026-12-04): Profile, Events, Vault, Programs (was MSM),
   // Client Overview, Tax Diagnostic, Showroom (with Specialists and Website Plugin
   // under it), Growth Plan, CIQ, Growth Credit Marketplace - the admin's view of a
   // member draws the same order.
@@ -136,8 +137,8 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
   const showroomGroup = showroomOptions.length > 1
   const menuItems = [
     { key: 'profile_group', label: 'Profile', options: profileOptions.map(pick) },
-    ...(showVault ? [pick({ key: 'vault', label: tabLabel('vault') })] : []),
     ...(showEvents ? [pick({ key: 'events', label: <EventsNavLabel /> })] : []),
+    ...(showVault ? [pick({ key: 'vault', label: tabLabel('vault') })] : []),
     ...(!tierKnown || tier1 ? [] : [{ key: 'msm_group', label: 'Programs', options: msmOptions.map(pick) }]),
     ...midTabs.map(key => pick({ key, label: tabLabel(key) })),
     ...(showroomGroup ? [{ key: 'showroom_group', label: 'Showroom', options: showroomOptions.map(pick) }] : showroomOptions.map(pick)),
@@ -155,8 +156,8 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
         onSelect={onSelect}
         onLabelClick={() => onSelect('profile')}
       />
-      {showVault && tabBtn('vault', tabLabel('vault'))}
       {showEvents && tabBtn('events', <EventsNavLabel />)}
+      {showVault && tabBtn('vault', tabLabel('vault'))}
       {tierKnown && !tier1 && (
         <NavDropdown
           label="Programs"

@@ -36,7 +36,7 @@ export default function EventPurchasesTable({ data, onDone }) {
 
   const all = (data.rows || []).filter(r => r.kind === 'paid')
   const filterGroups = [
-    { key: 'connection', label: 'Member', options: ['Needs allocating', 'Member', "Member's guest", 'Not connected'], get: connectionOf },
+    { key: 'connection', label: 'Member', options: ['Needs allocating', 'Member', 'Corporate member', "Member's guest", 'Not connected'], get: connectionOf },
     { key: 'status', label: 'Status', options: ['Paid', 'Bank payment clearing', 'Part refunded', 'Refunded'], get: statusOf },
     { key: 'ticket', label: 'Ticket', options: data.event.tickets.map(t => t.name), get: r => r.ticket_name },
     { key: 'source', label: 'How purchased', options: ['Portal', 'Public page'], get: sourceOf },

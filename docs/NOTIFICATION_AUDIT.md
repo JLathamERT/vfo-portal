@@ -139,6 +139,8 @@
 > Credit membership short of credits at renewal (migration `20261022120000`).
 > **`FAILURE_hubspot_sync`** (sort 230, 2026-12-03, migration `20261203150000`) — an event order that HubSpot refused or could not be
 > reached for (`utils/events-hubspot.ts`); the registration itself is saved, and Send to HubSpot on More ▾ → Events catches it up.
+> **`FAILURE_event_place_not_kept`** (sort 231, action-required, 2026-12-04, migration `20261204170100`) — a refund with Keep their place
+> ticked was made, but the people could not be added to their member's free registration (`actions/events/refund.ts keepPlaces`).
 >
 > **The 2026-10-16 addition (portal licensing L4, the $25 CIQ licence), no section below:** `Client Portal` **2 → 3**
 > — **`FAILURE_ciq_licence`** (sort 355, `default_recipients ["jlatham@elitert.com"]`, dismissible FYI; migration

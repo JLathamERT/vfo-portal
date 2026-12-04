@@ -22,6 +22,8 @@ import { btnOutline, btnSecondary, btnState, BTN_SMALL } from '../shared/buttonS
 // and lists who it would send.
 
 const PUBLIC_PAGE = `${PORTAL_URL}/events`
+// The Fusion members' page (2026-12-02): shown under the public page (Jake, 2026-12-04).
+const FUSION_PAGE = `${PORTAL_URL}/events/fusion`
 const SUBTABS = [
   { key: 'attendees', label: 'Attendees' },
   { key: 'purchases', label: 'Purchases' },
@@ -77,8 +79,13 @@ export default function EventsAdminPage() {
           <span>Public page:</span>
           <CopyLink url={PUBLIC_PAGE} label={PUBLIC_PAGE.replace('https://', '')} />
           <a href={PUBLIC_PAGE} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vfo-link)', fontWeight: 600, textDecoration: 'none' }}>Open</a>
-          {event && <button type="button" disabled={hsBusy} onClick={sendToHubspot} style={btnState({ ...btnOutline, ...BTN_SMALL, marginLeft: '6px' }, hsBusy)}>{hsBusy ? 'Sending...' : 'Send to HubSpot'}</button>}
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '6px' }}>
+          <span>Fusion page:</span>
+          <CopyLink url={FUSION_PAGE} label={FUSION_PAGE.replace('https://', '')} />
+          <a href={FUSION_PAGE} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vfo-link)', fontWeight: 600, textDecoration: 'none' }}>Open</a>
+        </div>
+        {event && <div style={{ marginTop: '10px' }}><button type="button" disabled={hsBusy} onClick={sendToHubspot} style={btnState({ ...btnOutline, ...BTN_SMALL }, hsBusy)}>{hsBusy ? 'Sending...' : 'Send to HubSpot'}</button></div>}
       </>} />
 
       <SubTabs tabs={SUBTABS} active={section} onChange={setSection} />
