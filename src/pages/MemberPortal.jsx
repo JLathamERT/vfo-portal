@@ -228,7 +228,7 @@ export default function MemberPortal() {
           )}
           {!loading && activeTab === 'events' && eventsEnabled && (
             <div style={{ maxWidth: '980px', margin: '0 auto', padding: 'var(--vfo-gutter)' }}>
-              <MemberEvents memberNumber={session.member_number} />
+              <MemberEvents memberNumber={session.member_number} corporate={corporate} />
             </div>
           )}
           {!loading && activeTab === 'gc' && (

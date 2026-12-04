@@ -26,7 +26,16 @@ import { ProfileCard } from '../shared/ProfileKit'
 const PREVIEW_ME = { first_name: 'Alex', last_name: 'Member', email: 'alex.member@example.com', phone: '' }
 const PREVIEW_CORPORATE = [{ member_number: 'p1', name: 'Sam Colleague' }, { member_number: 'p2', name: 'Jordan Partner' }]
 
-export default function MemberEvents({ memberNumber, preview = null, previewEvent = null, token = null, onTokenError = null }) {
+// corporate: a corporate member's own portal session (2026-12-04, Jake). When their
+// lead is a complimentary member they see only their own place (CorporatePlace) and
+// may add or remove themself; otherwise the lead's tab, view only, as before.
+export default function MemberEvents(props) {
+  return props.corporate ? <CorporateEvents {...props} /> : <MemberEventsMain {...props} />
+}
+
+// corporateBuyer: a corporate member whose lead is not complimentary: their OWN tickets,
+// and a ticket for themself only (events_corporate_load / events_corporate_checkout).
+function MemberEventsMain({ memberNumber, preview = null, previewEvent = null, token = null, onTokenError = null, corporateBuyer = false }) {
   const isPhone = useIsPhone()
   const [data, setData] = useState(() => preview
     ? { event: previewEvent, me: PREVIEW_ME, complimentary: preview === 'complimentary', corporate: preview === 'complimentary' ? PREVIEW_CORPORATE : [], registration: null, holds_ticket: false, orders: [] }
@@ -36,7 +45,7 @@ export default function MemberEvents({ memberNumber, preview = null, previewEven
 
   useLayoutEffect(() => {
     if (preview) return
-    const snap = token ? null : getLastSeen(`memberevents:${memberNumber}`)
+    const snap = token ? null : getLastSeen(corporateBuyer ? 'memberevents:corporate' : `memberevents:${memberNumber}`)
     if (snap) setData(snap)
     load()
   }, [memberNumber, token])
@@ -45,9 +54,11 @@ export default function MemberEvents({ memberNumber, preview = null, previewEven
     try {
       const res = token
         ? await callApi('events_fusion_load', { token }, 1)
-        : await callApi('events_member_load', { member_number: memberNumber })
+        : corporateBuyer
+          ? await callApi('events_corporate_load', {})
+          : await callApi('events_member_load', { member_number: memberNumber })
       setData(res)
-      if (!token) setLastSeen(`memberevents:${memberNumber}`, res)
+      if (!token) setLastSeen(corporateBuyer ? 'memberevents:corporate' : `memberevents:${memberNumber}`, res)
       setError('')
     } catch (e) {
       const message = e?.message || 'The event could not be loaded.'
@@ -94,8 +105,82 @@ export default function MemberEvents({ memberNumber, preview = null, previewEven
       </div>
       <MyTickets data={data} isPhone={isPhone} />
       {complimentary && <Registration data={data} memberNumber={memberNumber} token={token} preview={!!preview} onSaved={load} isPhone={isPhone} />}
-      {!token && <BuyTickets data={data} memberNumber={memberNumber} preview={!!preview} isPhone={isPhone} />}
+      {!token && <BuyTickets data={data} memberNumber={memberNumber} preview={!!preview} isPhone={isPhone} selfOnly={corporateBuyer} />}
     </div>
+  )
+}
+
+function CorporateEvents({ memberNumber }) {
+  const isPhone = useIsPhone()
+  const [data, setData] = useState(() => getLastSeen('memberevents:corporate') || null)
+  const [error, setError] = useState('')
+  async function load() {
+    try {
+      const res = await callApi('events_corporate_load', {})
+      setData(res); setLastSeen('memberevents:corporate', res); setError('')
+    } catch (e) { setError(e?.message || 'The event could not be loaded.') }
+  }
+  useEffect(() => { load() }, [])
+
+  if (error && !data) return <ErrorLine>{error}</ErrorLine>
+  if (!data) return <MemberEventsSkeleton inner />
+  if (data.event && data.complimentary === false) return <MemberEventsMain memberNumber={memberNumber} corporateBuyer />
+  if (!data.event) return (
+    <div style={{ ...section, textAlign: 'center' }}>
+      <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--vfo-heading)' }}>No events right now</div>
+      <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '6px' }}>The next event will appear here.</div>
+    </div>
+  )
+  return (
+    <div>
+      <style>{EVENT_KEYFRAMES}</style>
+      <div style={{ borderRadius: '16px', overflow: 'hidden', boxShadow: 'var(--vfo-shadow-card)', marginBottom: '16px' }}>
+        <EventBand><div style={{ padding: isPhone ? '30px 18px' : '44px 28px' }}><EventFacts event={data.event} /></div></EventBand>
+      </div>
+      <CorporatePlace data={data} onSaved={load} />
+    </div>
+  )
+}
+
+// A corporate member's own complimentary place, through their lead's membership.
+function CorporatePlace({ data, onSaved }) {
+  const { event, me, lead_name: leadName, registered, checked_in: checkedIn } = data
+  const initial = () => ({ attending: registered, designations: data.designations || [] })
+  const [form, setForm] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [saved, setSaved] = useState('')
+  const key = JSON.stringify([registered, data.designations])
+  const lastKey = useRef(key)
+  useEffect(() => { if (lastKey.current !== key) { lastKey.current = key; setForm(initial()) } }, [key])
+  const set = (patch) => { setForm(f => ({ ...f, ...patch })); setSaved(''); setError('') }
+
+  async function save() {
+    if (!registered && !form.attending) { setError("Please tick I'm attending."); return }
+    setBusy(true); setError('')
+    try {
+      const res = await callApi('events_corporate_register', { attending: form.attending, designations: form.attending ? form.designations : [] }, 1)
+      setSaved(res.registered ? "You're registered." : 'Your registration has been cancelled.')
+      await onSaved()
+    } catch (e) { setError(e?.message || 'Your registration could not be saved.') }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <ProfileCard icon="award" title="Your Complimentary Place">
+      <p style={help}>{leadName ? `${leadName}'s` : "Your lead member's"} membership includes complimentary access to the {event.name} for you. There is nothing to pay. Your lead member registers any guests.</p>
+      <div style={{ fontSize: '13px', fontWeight: 600, color: registered ? 'var(--vfo-success-text)' : 'var(--vfo-muted)', margin: '0 0 16px' }}>
+        {registered ? "You're registered." : 'You are not registered yet.'}
+      </div>
+      <DesignationsNote />
+      <CheckLine checked={form.attending} disabled={checkedIn} onChange={v => set({ attending: v })}>I'm attending ({me.first_name} {me.last_name})</CheckLine>
+      {form.attending && <DesignationsPicker value={form.designations} onChange={v => set({ designations: v })} idPrefix="corp-self" style={{ margin: '14px 0 0 27px' }} />}
+      <div style={{ display: 'grid', gap: '12px', marginTop: '22px' }}>
+        <ErrorLine>{error}</ErrorLine>
+        {saved && <div role="status" style={{ background: 'rgba(27,146,84,0.12)', border: '1px solid rgba(27,146,84,0.35)', color: 'var(--vfo-success-text)', borderRadius: '10px', padding: '11px 14px', fontSize: '13px', fontWeight: 600 }}>{saved}</div>}
+        <div><button type="button" onClick={save} disabled={busy} style={btnState(bigBtn, busy)}>{busy ? 'Saving...' : registered ? 'Save changes' : 'Register'}</button></div>
+      </div>
+    </ProfileCard>
   )
 }
 
@@ -230,15 +315,18 @@ function Registration({ data, memberNumber, token, preview, onSaved, isPhone }) 
   )
 }
 
-function BuyTickets({ data, memberNumber, preview, isPhone }) {
+// selfOnly: a corporate member buying for themself: one ticket, no guests (Jake, 2026-12-04).
+function BuyTickets({ data, memberNumber, preview, isPhone, selfOnly = false }) {
   const navigate = useNavigate()
   const { event, me, complimentary, registration, holds_ticket } = data
   const ticket = openTicketOf(event)
   const [form, setForm] = useState(() => {
     const kept = !preview ? readSession(EVENT_ORDER_KEY) : null
-    return kept?.source === 'portal' && kept.member_number === memberNumber
+    const base = kept?.source === 'portal' && kept.member_number === memberNumber && !!kept.corporate === selfOnly
       ? { attending: !!kept.attending, phone: kept.phone || me.phone || '', designations: kept.designations || [], guests: kept.guests || [] }
       : { attending: !complimentary && !holds_ticket, phone: me.phone || '', designations: [], guests: [] }
+    if (selfOnly) { base.attending = true; base.guests = [] }
+    return base
   })
   const [error, setError] = useState('')
   const set = (patch) => { setForm(f => ({ ...f, ...patch })); setError('') }
@@ -253,7 +341,7 @@ function BuyTickets({ data, memberNumber, preview, isPhone }) {
     if (String(form.phone).replace(/\D/g, '').length < 10) { setError('Please enter your full phone number.'); return }
     const problem = guestsProblem(form.guests)
     if (problem) { setError(problem); return }
-    writeSession(EVENT_ORDER_KEY, { source: 'portal', member_number: memberNumber, ticket_key: ticket.key, attending, phone: form.phone, designations: attending ? form.designations : [], guests: form.guests })
+    writeSession(EVENT_ORDER_KEY, { source: 'portal', member_number: memberNumber, ...(selfOnly ? { corporate: true } : {}), ticket_key: ticket.key, attending, phone: form.phone, designations: attending ? form.designations : [], guests: selfOnly ? [] : form.guests })
     try { sessionStorage.setItem('memberActiveTab', 'events') } catch { /* private mode */ }
     navigate('/event-pay')
   }
@@ -265,19 +353,24 @@ function BuyTickets({ data, memberNumber, preview, isPhone }) {
         : `You've used all ${event.free_guests} complimentary guest places. You can buy a ticket for anyone else.`}</p>}
       <TicketCards event={event} />
 
-      {ticket && (!complimentary || freeLeft <= 0) && (
+      {selfOnly && holds_ticket && <p style={{ ...help, margin: '16px 0 0' }}>You already have your ticket.</p>}
+      {ticket && (!complimentary || freeLeft <= 0) && !(selfOnly && holds_ticket) && (
         <div style={{ marginTop: '24px' }}>
           <DesignationsNote />
           {!complimentary && (holds_ticket
-            ? <p style={help}>You already have your own ticket. You can buy tickets for guests here.</p>
-            : <CheckLine checked={form.attending} onChange={v => set({ attending: v })}>A ticket for me ({me.first_name} {me.last_name})</CheckLine>)}
+            ? <p style={help}>{selfOnly ? 'You already have your ticket.' : 'You already have your own ticket. You can buy tickets for guests here.'}</p>
+            : <CheckLine checked={form.attending} disabled={selfOnly} onChange={v => set({ attending: v })}>A ticket for me ({me.first_name} {me.last_name})</CheckLine>)}
           <div style={{ margin: attending ? '14px 0 0 27px' : '14px 0 0', maxWidth: isPhone ? '100%' : '320px' }}>
             <label style={evLabel} htmlFor="buy-phone">Your phone <span style={{ color: '#d93025' }}>*</span></label>
             <PhoneInput id="buy-phone" value={form.phone} onChange={v => set({ phone: v })} style={evInput} />
           </div>
           {attending && <DesignationsPicker value={form.designations} onChange={v => set({ designations: v })} idPrefix="buy-self" style={{ margin: '14px 0 0 27px' }} />}
-          <div style={sub}>{complimentary ? 'Who are the tickets for?' : 'Bringing guests?'}</div>
-          <GuestList guests={form.guests} onChange={guests => set({ guests })} max={19} idPrefix="buy-guest" />
+          {selfOnly
+            ? <p style={{ ...help, margin: '16px 0 0' }}>Corporate members buy a ticket for themselves only. Your lead member buys tickets for any guests.</p>
+            : <>
+              <div style={sub}>{complimentary ? 'Who are the tickets for?' : 'Bringing guests?'}</div>
+              <GuestList guests={form.guests} onChange={guests => set({ guests })} max={19} idPrefix="buy-guest" />
+            </>}
           <div style={{ display: 'grid', gap: '14px', marginTop: '22px' }}>
             {quantity > 0 && <OrderTotal ticket={ticket} quantity={quantity} />}
             <ErrorLine>{error}</ErrorLine>

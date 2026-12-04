@@ -52,7 +52,10 @@ export default function EventPayPage() {
       const common = { payment_method: method, ticket_key: ticket.key, attending: !!order.attending, guests }
       const res = isPublic
         ? await callApi('events_public_checkout', { ...order.buyer, ...common, claimed_link: order.claimed_link, claimed_member_name: order.claimed_member_name }, 1)
-        : await callApi('events_create_checkout', { member_number: member.member_number, phone: order.phone, designations: order.designations || [], ...common }, 1)
+        : order.corporate
+          // A corporate member buying their own ticket: acts as them, not their lead (2026-12-04).
+          ? await callApi('events_corporate_checkout', { phone: order.phone, designations: order.designations || [], ...common }, 1)
+          : await callApi('events_create_checkout', { member_number: member.member_number, phone: order.phone, designations: order.designations || [], ...common }, 1)
       if (res.url) { window.location.href = res.url; return }
       setError('Failed to start the secure payment.')
       setStatus('error')

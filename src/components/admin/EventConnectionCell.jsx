@@ -22,6 +22,10 @@ export default function EventConnectionCell({ row, members, onDone }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
+  // A corporate member's own purchase names their lead (2026-12-04).
+  if (!isPublic && row.lead_number) {
+    return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: 'var(--vfo-success-text)', fontWeight: 600, flexWrap: 'wrap' }}><span style={dot('#1b9254')} />Corporate member of <MemberNameLink memberNumber={row.lead_number} style={{ color: 'var(--vfo-link)', fontWeight: 600 }}>{row.lead_name}</MemberNameLink></span>
+  }
   if (!isPublic) {
     return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', color: 'var(--vfo-success-text)', fontWeight: 600, flexWrap: 'wrap' }}><span style={dot('#1b9254')} />Member: <MemberNameLink memberNumber={row.member_number} style={{ color: 'var(--vfo-link)', fontWeight: 600 }}>{row.member_name}</MemberNameLink></span>
   }
