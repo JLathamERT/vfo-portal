@@ -161,31 +161,31 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
             bump(famOf(tClose), 'moved', 1)
             const a = rank(famOf(tOpen)); const b = rank(famOf(tClose))
             const kind = a < 0 || b < 0 ? 'other' : b > a ? 'up' : 'down'
-            lists[kind].push({ m, detail: `${tOpen || '—'} → ${tClose || '—'}` })
+            lists[kind].push({ m, fam: famOf(tOpen), detail: `${tOpen || '—'} → ${tClose || '—'}` })
           }
         } else if (inAt(m, closeDay)) {
           bump(famOf(tOpen), 'moved', -1)
-          lists.other.push({ m, detail: `${tOpen || '—'} → ${typeAt(m, closeDay) || '—'} (not counted)` })
+          lists.other.push({ m, fam: famOf(tOpen), detail: `${tOpen || '—'} → ${typeAt(m, closeDay) || '—'} (Not counted)` })
         } else {
           bump(famOf(tOpen), leftCol)
-          lists[leftCol].push({ m, detail: `${typeAt(m, dayBefore(m.leave_date || closeDay)) || '—'} · left ${formatDate(m.leave_date, '—')}` })
+          lists[leftCol].push({ m, fam: famOf(tOpen), detail: `${typeAt(m, dayBefore(m.leave_date || closeDay)) || '—'} · Left ${formatDate(m.leave_date, '—')}` })
         }
       } else if (is) {
         const tClose = typeAt(m, closeDay)
         bump(famOf(tClose), 'closing')
         if (inAt(m, openDay)) {
           bump(famOf(tClose), 'moved', 1)
-          lists.other.push({ m, detail: `${typeAt(m, openDay) || '—'} (not counted) → ${tClose || '—'}` })
+          lists.other.push({ m, fam: famOf(tClose), detail: `${typeAt(m, openDay) || '—'} (Not counted) → ${tClose || '—'}` })
         } else {
           bump(famOf(tClose), 'joined')
-          lists.joined.push({ m, detail: `${tClose || '—'} · joined ${formatDate(m.join_date, '—')}` })
+          lists.joined.push({ m, fam: famOf(tClose), detail: `${tClose || '—'} · Joined ${formatDate(m.join_date, '—')}` })
         }
       } else if (inPeriod(m.join_date) && left && counted.has(famOf(typeAt(m, m.join_date)))) {
         const tJoin = typeAt(m, m.join_date)
         bump(famOf(tJoin), 'joined')
         bump(famOf(tJoin), leftCol)
-        lists.joined.push({ m, detail: `${tJoin || '—'} · joined ${formatDate(m.join_date, '—')}` })
-        lists[leftCol].push({ m, detail: `${tJoin || '—'} · left ${formatDate(m.leave_date, '—')}` })
+        lists.joined.push({ m, fam: famOf(tJoin), detail: `${tJoin || '—'} · Joined ${formatDate(m.join_date, '—')}` })
+        lists[leftCol].push({ m, fam: famOf(tJoin), detail: `${tJoin || '—'} · Left ${formatDate(m.leave_date, '—')}` })
       }
     }
 
@@ -204,12 +204,15 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
     const fullRows = layout.full.map(rowOf)
     const notFullRows = layout.notFull.map(rowOf)
     const groups = [
-      { key: 'full', title: `Full paying ${nounTitle.toLowerCase()}`, rows: fullRows, total: sum(fullRows, `Total full paying`, 'full-total') },
-      { key: 'notFull', title: 'Not full paying', rows: notFullRows, total: sum(notFullRows, 'Total not full paying', 'nf-total') },
+      { key: 'full', title: `Full Members - ${nounTitle}`, rows: fullRows, total: sum(fullRows, 'Total Full Members', 'full-total') },
+      { key: 'notFull', title: `Limited Members - ${nounTitle}`, rows: notFullRows, total: sum(notFullRows, 'Total Limited Members', 'nf-total') },
     ]
     const grand = sum(groups.map((g) => g.total), `All ${nounTitle.toLowerCase()}`, 'grand')
-    const byName = (a, b) => (a.m.name || '').localeCompare(b.m.name || '')
-    Object.values(lists).forEach((l) => l.sort(byName))
+    // The lists follow the table's row order (Implementation first), then name.
+    const order = [...layout.full, ...layout.notFull]
+    const at = (fam) => { const i = order.indexOf(fam); return i < 0 ? order.length : i }
+    const byRow = (a, b) => at(a.fam) - at(b.fam) || (a.m.name || '').localeCompare(b.m.name || '')
+    Object.values(lists).forEach((l) => l.sort(byRow))
     return { groups, grand, full: groups[0].total, lists }
   }, [data, future, historyOf, typeToFamily, countPool, counted, openDay, closeDay, start, families, layout, nounTitle])
 
@@ -228,8 +231,11 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
     const manual = (data.manual_renewals || [])
       .filter((r) => poolNumbers.has(String(r.member_number)) && inP(String(r.renewed_on).slice(0, 10)))
       .map((r) => ({ key: `m-${r.id}`, id: r.id, number: String(r.member_number), day: String(r.renewed_on).slice(0, 10), how: r.note ? `Added by hand · ${r.note}` : 'Added by hand', by: r.created_by }))
-    return [...portal, ...manual].sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number))
-  }, [data, future, poolNumbers, start, closeDay])
+    const order = [...layout.full, ...layout.notFull]
+    const at = (n) => { const i = order.indexOf(typeToFamily[memberByNumber[n]?.member_type]); return i < 0 ? order.length : i }
+    const nameOf = (n) => memberByNumber[n]?.name || n
+    return [...portal, ...manual].sort((a, b) => at(a.number) - at(b.number) || nameOf(a.number).localeCompare(nameOf(b.number)) || a.day.localeCompare(b.day))
+  }, [data, future, poolNumbers, memberByNumber, typeToFamily, layout, start, closeDay])
 
   const onAdded = (row) => setData((d) => ({ ...d, manual_renewals: [...(d?.manual_renewals || []), row] }))
   const onRemoved = (id) => setData((d) => ({ ...d, manual_renewals: (d?.manual_renewals || []).filter((r) => r.id !== id) }))
@@ -282,9 +288,9 @@ function Headline({ report, renewed, openDay, closeDay, end, nounTitle }) {
   )
   return (
     <div style={{ borderRadius: '16px', padding: '22px 26px', background: heroGradient, boxShadow: '0 14px 34px rgba(0,41,115,0.22)', color: '#ffffff', display: 'flex', gap: '40px', flexWrap: 'wrap', marginBottom: '12px' }}>
-      {figure(`At close of ${formatDate(openDay)}`, g.opening, `${f.opening} full paying`)}
-      {figure('Movement', signed(g.net), `${signed(f.net)} full paying · ${g.joined} new · ${g.lost + g.removed} lost or removed · ${renewed} renewed`)}
-      {figure(closeDay < end ? `Today, ${formatDate(closeDay)}` : `At close of ${formatDate(closeDay)}`, g.closing, `${f.closing} full paying`)}
+      {figure(`At close of ${formatDate(openDay)}`, g.opening, `${f.opening} Full Members`)}
+      {figure('Movement', signed(g.net), `${signed(f.net)} Full Members · ${g.joined} New · ${g.lost + g.removed} Lost or Removed · ${renewed} Renewed`)}
+      {figure(closeDay < end ? `Today, ${formatDate(closeDay)}` : `At close of ${formatDate(closeDay)}`, g.closing, `${f.closing} Full Members`)}
       <div style={{ alignSelf: 'flex-end', marginLeft: 'auto', fontSize: '12px', fontWeight: 600, opacity: 0.7 }}>All {nounTitle.toLowerCase()}, as counted on the Count sub-tab</div>
     </div>
   )
@@ -293,18 +299,30 @@ function Headline({ report, renewed, openDay, closeDay, end, nounTitle }) {
 function MovementTable({ report, start, closeDay, end, historyFrom }) {
   const td = { padding: '9px 14px', borderTop: '1px solid var(--vfo-border-soft)' }
   const hl = { background: 'var(--vfo-tint)' }
-  const cell = (r, key, strong) => {
+  // mode: 'row' | 'total' (a group's total, tinted with a blue rule) | 'grand'
+  // (the all-members line, solid navy, the strongest on the page).
+  const cell = (r, key, mode) => {
     const v = r[key]
+    const strong = mode !== 'row'
     const shown = key === 'moved' || key === 'net' ? (v === 0 ? '—' : signed(v)) : key === 'opening' || key === 'closing' ? v : (v === 0 ? '—' : key === 'joined' ? `+${v}` : `-${v}`)
-    const color = key === 'net' || key === 'moved' ? (v > 0 ? 'var(--vfo-success-text)' : v < 0 ? '#c0392b' : 'var(--vfo-muted)') : (strong ? 'var(--vfo-heading)' : 'var(--vfo-ink)')
-    return <td key={key} style={{ ...td, ...num, ...(key === 'net' ? hl : {}), color, fontWeight: strong || key === 'net' ? 800 : 500 }}>{shown}</td>
+    const color = mode === 'grand' ? '#ffffff'
+      : key === 'net' || key === 'moved' ? (v > 0 ? 'var(--vfo-success-text)' : v < 0 ? '#c0392b' : 'var(--vfo-muted)') : (strong ? 'var(--vfo-heading)' : 'var(--vfo-ink)')
+    return <td key={key} style={{ ...td, ...num, ...(key === 'net' && mode === 'row' ? hl : {}), ...TOTAL_CELL[mode], color, fontWeight: strong || key === 'net' ? 800 : 500 }}>{shown}</td>
   }
-  const totalRow = (r, grand) => (
-    <tr key={r.key} style={{ background: grand ? 'var(--vfo-input)' : 'var(--vfo-tint)' }}>
-      <td style={{ ...td, fontWeight: 800, color: 'var(--vfo-heading)', borderTop: grand ? '2px solid var(--vfo-border)' : td.borderTop }}>{r.label}</td>
-      {COLS.map(({ key }) => cell(r, key, true))}
-    </tr>
-  )
+  const TOTAL_CELL = {
+    row: {},
+    total: { background: 'rgba(18,94,204,0.12)', borderTop: '2px solid #125ecc', fontSize: '13.5px', padding: '11px 14px' },
+    grand: { background: '#002973', borderTop: 'none', fontSize: '15px', padding: '14px 14px' },
+  }
+  const totalRow = (r, grand) => {
+    const mode = grand ? 'grand' : 'total'
+    return (
+      <tr key={r.key}>
+        <td style={{ ...td, ...TOTAL_CELL[mode], fontWeight: 800, color: grand ? '#ffffff' : 'var(--vfo-heading)', textTransform: grand ? 'uppercase' : 'none', letterSpacing: grand ? '0.6px' : 0 }}>{r.label}</td>
+        {COLS.map(({ key }) => cell(r, key, mode))}
+      </tr>
+    )
+  }
   return (
     <div style={{ ...card, overflow: 'hidden' }}>
       <div style={{ overflowX: 'auto' }}>
@@ -328,7 +346,7 @@ function MovementTable({ report, start, closeDay, end, historyFrom }) {
               ...g.rows.map((r) => (
                 <tr key={r.key}>
                   <td style={{ ...td, fontWeight: 600, color: 'var(--vfo-ink)', paddingLeft: '24px' }}>{r.label}</td>
-                  {COLS.map(({ key }) => cell(r, key, false))}
+                  {COLS.map(({ key }) => cell(r, key, 'row'))}
                 </tr>
               )),
               totalRow(g.total, false),
@@ -381,7 +399,6 @@ function CardShell({ title, count, children }) {
 function PersonRow({ number, name, detail, action, origin }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '9px 16px', borderTop: '1px solid var(--vfo-tint)', fontSize: '13px' }}>
-      <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', width: '74px', flexShrink: 0, fontFamily: 'monospace' }}>{number}</span>
       <span style={{ minWidth: '120px', flexShrink: 0 }}>
         <MemberNameLink memberNumber={number} origin={origin} style={{ fontSize: '13px', fontWeight: 600 }}>{name || number}</MemberNameLink>
       </span>
