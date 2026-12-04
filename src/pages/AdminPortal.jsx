@@ -70,7 +70,9 @@ const StagingHome = IS_STAGING ? lazy(() => import('../components/admin/StagingH
 // opened from them (openMemberProfile's `origin`). Every other origin keeps the
 // ordinary Back: the member's own directory list. Accounting returns to the section
 // held in adminAccountingSection, and its combined panels restore their own pill.
-const PROFILE_ORIGIN_TABS = ['member_overview', 'client_overview', 'accounting']
+// advisor_kpis / accountant_kpis are sections, not tabs: the Movement sub-tab's
+// name links (2026-12-04); Back reopens that KPI page on the sub-tab it remembers.
+const PROFILE_ORIGIN_TABS = ['member_overview', 'client_overview', 'accounting', 'advisor_kpis', 'accountant_kpis']
 
 // Every accountingSection key the Accounting tab renders a block for. Used only by
 // the fallback card below, so a stale sessionStorage key can never blank the page.
@@ -289,6 +291,8 @@ export default function AdminPortal() {
   // keys, so the directory it leaves behind is collapsed to its list either way.
   function backToProfileOrigin(origin) {
     if (!PROFILE_ORIGIN_TABS.includes(origin)) return
+    if (origin === 'advisor_kpis') return selectAdvisorsSection(origin)
+    if (origin === 'accountant_kpis') return selectAccountantsSection(origin)
     setActiveTab(origin)
     sessionStorage.setItem('adminActiveTab', origin)
     setNavClickCount(c => c + 1)

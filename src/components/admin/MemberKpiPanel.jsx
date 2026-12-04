@@ -81,7 +81,11 @@ const STANDING = {
 
 export default function MemberKpiPanel({ allMembers, category }) {
   const [lens, setLens] = useState('active')
-  const [subTab, setSubTab] = useState('kpis')          // 'kpis' (the Count tab) | 'standing' | 'movement'
+  // 'kpis' (the Count tab) | 'standing' | 'movement'. Kept for the session, so Back
+  // from a member opened on Movement lands on Movement again.
+  const subTabKey = `adminKpiSubTab:${category}`
+  const [subTab, setSubTabState] = useState(() => sessionStorage.getItem(subTabKey) || 'kpis')
+  const setSubTab = (k) => { setSubTabState(k); try { sessionStorage.setItem(subTabKey, k) } catch { /* private mode */ } }
   const [standing, setStanding] = useState('suspended') // 'suspended' | 'paused' | 'arrears'
 
   const isAdvisorPage = category === 'advisor'

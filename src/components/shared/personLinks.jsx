@@ -24,7 +24,9 @@ export function clientPagePath(clientId, { program, tab, plan } = {}) {
 export function useOpenMember() {
   const navigate = useNavigate()
   const location = useLocation()
-  return (memberNumber) => {
+  // originOverride: a page that is not a whole tab (Advisor KPIs → Movement) names
+  // itself, so the profile's Back returns to it (AdminPortal PROFILE_ORIGIN_TABS).
+  return (memberNumber, originOverride) => {
     if (!memberNumber) return
     // Tax-planner portal: /admin needs an admin session, so a planner clicking
     // through would land on the login page. Planners get their own read-only view
@@ -38,22 +40,22 @@ export function useOpenMember() {
     // On the admin shell the link also names the tab it was clicked on, so the
     // profile's "Back to list" can return there (AdminPortal decides which tabs it
     // honours) instead of the member's own directory.
-    let origin = ''
-    if (location.pathname === '/admin') {
+    let origin = originOverride ? `&origin=${encodeURIComponent(originOverride)}` : ''
+    if (!origin && location.pathname === '/admin') {
       try { const t = sessionStorage.getItem('adminActiveTab'); if (t) origin = `&origin=${encodeURIComponent(t)}` } catch { /* private mode */ }
     }
     navigate(`/admin?member=${encodeURIComponent(memberNumber)}${origin}&_n=${Date.now()}`)
   }
 }
 
-export function MemberNameLink({ memberNumber, children, style }) {
+export function MemberNameLink({ memberNumber, children, style, origin }) {
   const openMember = useOpenMember()
   if (!memberNumber) return <span style={style}>{children}</span>
   return (
     <span
       title="Open member profile"
       style={{ ...style, ...baseStyle }}
-      onClick={e => { e.stopPropagation(); openMember(memberNumber) }}
+      onClick={e => { e.stopPropagation(); openMember(memberNumber, origin) }}
       {...hoverProps}>
       {children}
     </span>

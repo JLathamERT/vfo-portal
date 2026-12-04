@@ -548,7 +548,7 @@ function MemberDirectoryView({
             sessionStorage.removeItem(MEMBER_PROFILE_ORIGIN_KEY)
             setSelectedMember(null); sessionStorage.removeItem(selectedKey); sessionStorage.removeItem(featureTabKey)
             if (origin && onBackToOrigin) onBackToOrigin(origin)
-          }}>Back to list</BackLink>
+          }}>Back</BackLink>
           <ProfileHero
             eyebrow={listTitle}
             name={<PersonName first={selectedMember.first_name} last={selectedMember.last_name} preferred={selectedMember.preferred_name} fallback={selectedMember.name} />}
