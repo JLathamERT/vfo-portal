@@ -8,6 +8,15 @@
 
 ---
 
+## 2026-12-04 — Test site: every email is sent, nothing left in Drafts — by Jake
+
+**Why (Jake):** Taylor bought on the public test page as herself (tpratt@elitert.com), signed out, and both emails stayed in the test site's Drafts: nobody had clicked, and a staff address never counted as "about" anyone (the 2026-11-13 rule). *"EVERYTHING IN STAGING IS SUPPOSED TO BE SEND MODE."*
+
+- `utils/staging-email-guard.ts` `stagingTesterFor`: after the clicker and the test-data owner, a **team member's own address in To** gets it; else the **team inbox** (`STAGING_EMAIL_TO`). `utils/delivery-failure-alert.ts` `gmailPostWithRetry` then sends every staging draft. Staff in Cc / Bcc still never count. Live is untouched (the guard never runs there).
+- Deployed to the shared test backend (`vfo-admin-api` v197) the same hour, and Taylor's order 22 tickets email re-sent through it. The release keeps live on the same code.
+
+---
+
 ## 2026-12-04 — Tax: the tax returns reminder sounds less harsh — by Jake
 
 **Why (Tracy):** *"we are still waiting for your tax returns, which we asked for on ..."* read as harsh to a client.

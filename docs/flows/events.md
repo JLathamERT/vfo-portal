@@ -37,7 +37,7 @@ Tickets and registration for an event, built for the Elite VFO Collective 2027 (
 
 `MEMBER` is filled only on a member's own portal order, so their additional contacts are Cc'd on theirs and never on a public buyer's.
 
-**On the test site** a public-page order's emails (sent later by Stripe's webhook, nobody clicking) go to whoever was signed in to the portal in that browser when it was bought (`event_orders.staging_tester`, read from the session token the page sends, `stagingTesterOfSession`; `deliverEventMail` runs as that tester). Bought signed out, they stay in the test site's Drafts as before. Always null on live (Jake, 2026-12-04).
+**On the test site** a public-page order's emails (sent later by Stripe's webhook, nobody clicking) go to whoever was signed in to the portal in that browser when it was bought (`event_orders.staging_tester`, read from the session token the page sends, `stagingTesterOfSession`; `deliverEventMail` runs as that tester). Bought signed out, they go to the buyer's address if it is a team member's own (as Taylor did), else the team inbox; nothing stays in Drafts (2026-12-04). Always null on live (Jake, 2026-12-04).
 
 ## Registering free
 
