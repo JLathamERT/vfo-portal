@@ -1,5 +1,5 @@
 // Split-screen auth layout: navy brand panel + white form panel. Presentation only.
-import VfoWordmark from './VfoWordmark'
+import VfoWordmark, { VfoMark } from './VfoWordmark'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 
 // Below 800px the two panels (380px + 420px bases) stack. Stacked, the full brand
@@ -19,11 +19,7 @@ export default function AuthShell({ children }) {
           background: 'linear-gradient(160deg, #002973 0%, #0d47a8 55%, #125ecc 100%)',
           display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '56px',
         }}>
-          <svg width="560" height="560" viewBox="0 0 24 24" fill="none" style={{ position: 'absolute', bottom: '-200px', right: '-200px', opacity: 0.08 }} aria-hidden="true">
-            {[0, 60, 120, 180, 240, 300].map(a => (
-              <circle key={a} cx={12 + 4.4 * Math.cos((a * Math.PI) / 180)} cy={12 + 4.4 * Math.sin((a * Math.PI) / 180)} r="5.8" stroke="#ffffff" strokeWidth="0.5" />
-            ))}
-          </svg>
+          <VfoMark width={560} color="#ffffff" strokeWidth={6} style={{ position: 'absolute', bottom: '-200px', right: '-200px', opacity: 0.08 }} />
           <VfoWordmark size={24} light />
           <h1 style={{ fontWeight: 800, letterSpacing: '-0.02em', fontSize: '34px', color: '#ffffff', margin: '28px 0 14px', lineHeight: 1.15, maxWidth: '420px' }}>
             Virtual Family Office team

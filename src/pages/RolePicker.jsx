@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import VfoWordmark from '../components/shared/VfoWordmark'
+import VfoWordmark, { VfoMark } from '../components/shared/VfoWordmark'
 import { useMediaQuery } from '../lib/useMediaQuery'
 
 const ROLES = [
@@ -22,16 +22,8 @@ export default function RolePicker() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: compact ? '6px' : '12px', background: 'linear-gradient(160deg, #002973 0%, #0d47a8 55%, #125ecc 100%)', padding: compact ? '20px 16px' : '24px', position: 'relative', overflow: 'hidden' }}>
       {/* decorative rosette outlines */}
-      <svg width="520" height="520" viewBox="0 0 24 24" fill="none" style={{ position: 'absolute', top: '-160px', right: '-160px', opacity: 0.08 }} aria-hidden="true">
-        {[0, 60, 120, 180, 240, 300].map(a => (
-          <circle key={a} cx={12 + 4.4 * Math.cos((a * Math.PI) / 180)} cy={12 + 4.4 * Math.sin((a * Math.PI) / 180)} r="5.8" stroke="#ffffff" strokeWidth="0.5" />
-        ))}
-      </svg>
-      <svg width="420" height="420" viewBox="0 0 24 24" fill="none" style={{ position: 'absolute', bottom: '-140px', left: '-140px', opacity: 0.07 }} aria-hidden="true">
-        {[0, 60, 120, 180, 240, 300].map(a => (
-          <circle key={a} cx={12 + 4.4 * Math.cos((a * Math.PI) / 180)} cy={12 + 4.4 * Math.sin((a * Math.PI) / 180)} r="5.8" stroke="#ffffff" strokeWidth="0.5" />
-        ))}
-      </svg>
+      <VfoMark width={520} color="#ffffff" strokeWidth={6} style={{ position: 'absolute', top: '-160px', right: '-160px', opacity: 0.08 }} />
+      <VfoMark width={420} color="#ffffff" strokeWidth={6} style={{ position: 'absolute', bottom: '-140px', left: '-140px', opacity: 0.07 }} />
 
       <VfoWordmark size={compact ? 22 : 28} light />
       <h1 style={{ fontFamily: 'Inter, sans-serif', fontWeight: 800, letterSpacing: '-0.02em', fontSize: compact ? '24px' : '32px', color: '#ffffff', margin: compact ? '12px 0 0' : '20px 0 0', textAlign: 'center' }}>Welcome to the VFO Portal</h1>
