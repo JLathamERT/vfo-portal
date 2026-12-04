@@ -30,8 +30,6 @@ const LAYOUT = {
     full: ['impl_ft', 'vfo_ft', 'plus', 'advanced'],
     notFull: ['vfo_associate'],
     ladder: ['vfo_associate', 'impl_ft', 'vfo_ft', 'plus', 'advanced'],
-    // Survey #1-#3 are not members for this report (Jake 2026-12-04).
-    exclude: ['survey'],
   },
 }
 
@@ -66,12 +64,19 @@ function defaultPeriod() {
 
 export default function MemberMovementPanel({ pool: countPool, families, typeToFamily, category, nounTitle }) {
   const layout = LAYOUT[category]
-  // A member whose type is in an excluded family now is left out of every period.
-  const pool = useMemo(() => {
-    const out = new Set(layout.exclude || [])
-    return out.size ? countPool.filter((m) => !out.has(typeToFamily[m.member_type])) : countPool
-  }, [countPool, layout, typeToFamily])
-  const [{ year, month }, setPeriod] = useState(defaultPeriod)
+  // Only the types in the table count (Jake 2026-12-04): Legacy TBM, Survey, FAC
+  // Historic and any other type are left out. `pool` = counted today (the renewals
+  // and the member picker); the report itself judges each member on each day.
+  const counted = useMemo(() => new Set([...layout.full, ...layout.notFull]), [layout])
+  const pool = useMemo(() => countPool.filter((m) => counted.has(typeToFamily[m.member_type])), [countPool, counted, typeToFamily])
+  // The picked period is kept for the session (Back from a member returns to it).
+  const periodKey = `adminMovementPeriod:${category}`
+  const [{ year, month }, setPeriodState] = useState(() => {
+    try { const p = JSON.parse(sessionStorage.getItem(periodKey) || 'null'); if (p && Number.isInteger(p.year) && Number.isInteger(p.month)) return p } catch { /* none */ }
+    return defaultPeriod()
+  })
+  const setPeriod = (fn) => setPeriodState((p) => { const n = fn(p); try { sessionStorage.setItem(periodKey, JSON.stringify(n)) } catch { /* private mode */ } return n })
+  const origin = `${category}_kpis`
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -137,9 +142,12 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
     const lists = { joined: [], lost: [], removed: [], up: [], down: [], other: [] }
     const rank = (fam) => layout.ladder.indexOf(fam)
 
-    for (const m of pool) {
-      const was = inAt(m, openDay)
-      const is = inAt(m, closeDay)
+    // On the books AND of a counted type on that day. Moving into or out of the
+    // counted types is a type change (Up / Downgrade), listed under other changes.
+    const countedAt = (m, day) => inAt(m, day) && counted.has(famOf(typeAt(m, day)))
+    for (const m of countPool) {
+      const was = countedAt(m, openDay)
+      const is = countedAt(m, closeDay)
       const left = isGone(m) && inPeriod(m.leave_date)
       const leftCol = m.elite_status === 'Removed' ? 'removed' : 'lost'
       if (was) {
@@ -155,6 +163,9 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
             const kind = a < 0 || b < 0 ? 'other' : b > a ? 'up' : 'down'
             lists[kind].push({ m, detail: `${tOpen || '—'} → ${tClose || '—'}` })
           }
+        } else if (inAt(m, closeDay)) {
+          bump(famOf(tOpen), 'moved', -1)
+          lists.other.push({ m, detail: `${tOpen || '—'} → ${typeAt(m, closeDay) || '—'} (not counted)` })
         } else {
           bump(famOf(tOpen), leftCol)
           lists[leftCol].push({ m, detail: `${typeAt(m, dayBefore(m.leave_date || closeDay)) || '—'} · left ${formatDate(m.leave_date, '—')}` })
@@ -162,9 +173,14 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
       } else if (is) {
         const tClose = typeAt(m, closeDay)
         bump(famOf(tClose), 'closing')
-        bump(famOf(tClose), 'joined')
-        lists.joined.push({ m, detail: `${tClose || '—'} · joined ${formatDate(m.join_date, '—')}` })
-      } else if (inPeriod(m.join_date) && left) {
+        if (inAt(m, openDay)) {
+          bump(famOf(tClose), 'moved', 1)
+          lists.other.push({ m, detail: `${typeAt(m, openDay) || '—'} (not counted) → ${tClose || '—'}` })
+        } else {
+          bump(famOf(tClose), 'joined')
+          lists.joined.push({ m, detail: `${tClose || '—'} · joined ${formatDate(m.join_date, '—')}` })
+        }
+      } else if (inPeriod(m.join_date) && left && counted.has(famOf(typeAt(m, m.join_date)))) {
         const tJoin = typeAt(m, m.join_date)
         bump(famOf(tJoin), 'joined')
         bump(famOf(tJoin), leftCol)
@@ -185,21 +201,17 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
       COLS.forEach(({ key: k }) => { r[k] = rows.reduce((a, x) => a + x[k], 0) })
       return r
     }
-    const listed = new Set([...layout.full, ...layout.notFull])
     const fullRows = layout.full.map(rowOf)
     const notFullRows = layout.notFull.map(rowOf)
-    const otherRows = [...families.map((f) => f.key).filter((k) => !listed.has(k)), 'other']
-      .map(rowOf).filter((r) => COLS.some(({ key }) => r[key] !== 0))
     const groups = [
       { key: 'full', title: `Full paying ${nounTitle.toLowerCase()}`, rows: fullRows, total: sum(fullRows, `Total full paying`, 'full-total') },
       { key: 'notFull', title: 'Not full paying', rows: notFullRows, total: sum(notFullRows, 'Total not full paying', 'nf-total') },
-      ...(otherRows.length ? [{ key: 'other', title: 'Other member types', rows: otherRows, total: sum(otherRows, 'Total other', 'o-total') }] : []),
     ]
     const grand = sum(groups.map((g) => g.total), `All ${nounTitle.toLowerCase()}`, 'grand')
     const byName = (a, b) => (a.m.name || '').localeCompare(b.m.name || '')
     Object.values(lists).forEach((l) => l.sort(byName))
     return { groups, grand, full: groups[0].total, lists }
-  }, [data, future, historyOf, typeToFamily, pool, openDay, closeDay, start, families, layout, nounTitle])
+  }, [data, future, historyOf, typeToFamily, countPool, counted, openDay, closeDay, start, families, layout, nounTitle])
 
   const poolNumbers = useMemo(() => new Set(pool.map((m) => String(m.plugin_member_number))), [pool])
   const memberByNumber = useMemo(() => {
@@ -250,7 +262,7 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
         <div style={{ opacity: loading ? 0.55 : 1, transition: 'opacity .15s' }}>
           <Headline report={report} renewed={renewals.length} openDay={openDay} closeDay={closeDay} end={end} nounTitle={nounTitle} />
           <MovementTable report={report} start={start} closeDay={closeDay} end={end} historyFrom={historyFrom} />
-          <Itemised report={report} renewals={renewals} memberByNumber={memberByNumber} pool={pool}
+          <Itemised report={report} renewals={renewals} memberByNumber={memberByNumber} pool={pool} origin={origin}
             start={start} closeDay={closeDay} onAdded={onAdded} onRemoved={onRemoved} />
         </div>
       ) : null}
@@ -335,7 +347,7 @@ function MovementTable({ report, start, closeDay, end, historyFrom }) {
   )
 }
 
-function Itemised({ report, renewals, memberByNumber, pool, start, closeDay, onAdded, onRemoved }) {
+function Itemised({ report, renewals, memberByNumber, pool, origin, start, closeDay, onAdded, onRemoved }) {
   const { lists } = report
   const sections = [
     { key: 'joined', title: 'New members', rows: lists.joined },
@@ -343,13 +355,13 @@ function Itemised({ report, renewals, memberByNumber, pool, start, closeDay, onA
     { key: 'removed', title: 'Removed', rows: lists.removed },
     { key: 'up', title: 'Upgrades', rows: lists.up },
     { key: 'down', title: 'Downgrades', rows: lists.down },
-    ...(lists.other.length ? [{ key: 'other', title: 'Other type changes', rows: lists.other }] : []),
+    ...(lists.other.length ? [{ key: 'other', title: 'Moved into or out of the counted types', rows: lists.other }] : []),
   ]
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(460px, 1fr))', gap: '12px', marginTop: '12px' }}>
-      {sections.slice(0, 1).map((s) => <ListCard key={s.key} title={s.title} rows={s.rows} />)}
-      <RenewalsCard renewals={renewals} memberByNumber={memberByNumber} pool={pool} start={start} closeDay={closeDay} onAdded={onAdded} onRemoved={onRemoved} />
-      {sections.slice(1).map((s) => <ListCard key={s.key} title={s.title} rows={s.rows} />)}
+      {sections.slice(0, 1).map((s) => <ListCard key={s.key} title={s.title} rows={s.rows} origin={origin} />)}
+      <RenewalsCard renewals={renewals} memberByNumber={memberByNumber} pool={pool} origin={origin} start={start} closeDay={closeDay} onAdded={onAdded} onRemoved={onRemoved} />
+      {sections.slice(1).map((s) => <ListCard key={s.key} title={s.title} rows={s.rows} origin={origin} />)}
     </div>
   )
 }
@@ -366,12 +378,12 @@ function CardShell({ title, count, children }) {
   )
 }
 
-function PersonRow({ number, name, detail, action }) {
+function PersonRow({ number, name, detail, action, origin }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '9px 16px', borderTop: '1px solid var(--vfo-tint)', fontSize: '13px' }}>
       <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', width: '74px', flexShrink: 0, fontFamily: 'monospace' }}>{number}</span>
       <span style={{ minWidth: '120px', flexShrink: 0 }}>
-        <MemberNameLink memberNumber={number} style={{ fontSize: '13px', fontWeight: 600 }}>{name || number}</MemberNameLink>
+        <MemberNameLink memberNumber={number} origin={origin} style={{ fontSize: '13px', fontWeight: 600 }}>{name || number}</MemberNameLink>
       </span>
       <span style={{ flex: 1, minWidth: 0, color: 'var(--vfo-muted)', fontSize: '12px' }}>{detail}</span>
       {action}
@@ -381,17 +393,17 @@ function PersonRow({ number, name, detail, action }) {
 
 const emptyLine = (text) => <div style={{ padding: '14px 16px', fontSize: '12.5px', color: 'var(--vfo-faint)', fontStyle: 'italic' }}>{text}</div>
 
-function ListCard({ title, rows }) {
+function ListCard({ title, rows, origin }) {
   return (
     <CardShell title={title} count={rows.length}>
       {rows.length === 0 ? emptyLine('None in this period.') : rows.map(({ m, detail }, i) => (
-        <PersonRow key={`${m.plugin_member_number}-${i}`} number={m.plugin_member_number} name={m.name} detail={detail} />
+        <PersonRow key={`${m.plugin_member_number}-${i}`} number={m.plugin_member_number} name={m.name} detail={detail} origin={origin} />
       ))}
     </CardShell>
   )
 }
 
-function RenewalsCard({ renewals, memberByNumber, pool, start, closeDay, onAdded, onRemoved }) {
+function RenewalsCard({ renewals, memberByNumber, pool, origin, start, closeDay, onAdded, onRemoved }) {
   const [adding, setAdding] = useState(false)
   const [who, setWho] = useState('')
   const [day, setDay] = useState('')
@@ -438,7 +450,7 @@ function RenewalsCard({ renewals, memberByNumber, pool, start, closeDay, onAdded
     <CardShell title="Renewals" count={renewals.length}>
       {renewals.length === 0 && !adding && emptyLine('None in this period.')}
       {renewals.map((r) => (
-        <PersonRow key={r.key} number={r.number} name={memberByNumber[r.number]?.name}
+        <PersonRow key={r.key} number={r.number} name={memberByNumber[r.number]?.name} origin={origin}
           detail={`${formatDate(r.day)} · ${r.how}`}
           action={r.id ? (
             <button type="button" style={btnState({ ...btnDanger, ...BTN_SMALL }, removing === r.id)} disabled={removing === r.id} onClick={() => remove(r)}>Remove</button>
