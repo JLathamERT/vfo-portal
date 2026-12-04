@@ -218,7 +218,7 @@ export function ChangeStatusModal({ plan, client, act = (n) => n, initialTo = ''
   const subject = email?.subject ? email.subject.replace(/\[Tax Year\]/g, year) : ''
 
   const blocked = to !== 'live' || !info ? ''
-    : info.refunded ? "This plan was refunded, so it can't be reopened. Start a new plan instead."
+    : info.refunded ? "This plan was refunded, so it can't be reopened here. To bring the client back on it, use Re-engage on its Client decision 1 step, or start a new plan."
     : String(info.client_status || '').toLowerCase() === 'lost' ? 'This client is set to Lost. Set them back to Active first.'
     : info.other_open ? `This client has another open plan (${info.other_open.label}). Stop that one first.`
     : ''

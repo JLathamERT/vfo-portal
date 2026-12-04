@@ -12,6 +12,7 @@ import StepDate from '../../shared/StepDate'
 import PricingSplitCard from './PricingSplitCard'
 import PersonalTaxFormLink from './PersonalTaxFormLink'
 import AgreementResend from './AgreementResend'
+import ReengageModal from './ReengageModal'
 import { CONFIRMATION_CARD_SKIP } from '../../../lib/confirmationStatus'
 import { formatDate, formatDateTime } from '../../../lib/dates'
 import { makeTaxPlanRules, KNOWN_FEE_PROCESS_VERSIONS, isNewFeeProcess, AMEND_FEE_CODE, AMEND_FEE_TAX5_CODE, isAmendStepTask, amendStage, DEPOSIT_NA_STATUS, DEPOSIT_PROCESSING_STATUS, DEPOSIT_FAILED_STATUS, phaseBadgeToken, phaseShortLabel, implRevShareDone, IMPL_REV_NO_SHARE } from './taxPlanRules'
@@ -3041,6 +3042,9 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
   const [renameDrafts, setRenameDrafts] = useState({})
   const [declineDrafts, setDeclineDrafts] = useState({})
   const [livePlan, setLivePlan] = useState(plan)
+  // Re-engage a refunded plan (2026-12-04): the pop-up, and the Resend click in flight.
+  const [reengageOpen, setReengageOpen] = useState(false)
+  const [reengageResending, setReengageResending] = useState(false)
   const [extraMeetingPricingOpen, setExtraMeetingPricingOpen] = useState(false)
   // "Edit pricing" on a priced Undecided / Rapid decision awaiting the client (2026-12-01).
   const [editingUndecidedPricing, setEditingUndecidedPricing] = useState(false)
@@ -5619,6 +5623,8 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
         && (p.status === 'Continue - Revenue Share' || p.status === 'Undecided')
         ? p.status : storedDecision
       const refundDate = livePlan?.refund_date
+      // Re-engaged after a refund (2026-12-04): the client answers by paying.
+      const reengagedAt = livePlan?.reengaged_at
       const reminderSentAt = livePlan?.post_review_reminder_sent_at
       const refundStatus = livePlan?.refund_status
       const revPaid = livePlan?.retainer_rev_paid
@@ -5760,6 +5766,13 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
               </div>
             )}
           {autoStep('Refund processed + email sent', refundDone,{ chip: refundChip, at: refundDate })}
+          {refundDone && !livePlan?.reengaged_at && canAnswerRefund && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 0', borderBottom: '1px solid var(--vfo-border-soft)', flexWrap: 'wrap' }}>
+              <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'transparent', flexShrink: 0, border: '1px solid var(--vfo-faint)' }} />
+              <span style={{ fontSize: '12px', color: 'var(--vfo-ink)', flex: 1 }}>Client wants to re-engage</span>
+              <button onClick={() => setReengageOpen(true)} style={stepChoice}>Re-engage</button>
+            </div>
+          )}
         </>
       )
 
@@ -5785,7 +5798,29 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
           {adminDecision && (
             <div style={{ marginLeft: isPhone ? 0 : '18px', padding: isPhone ? '8px 10px' : '8px 14px', background: 'var(--vfo-tint)', borderRadius: '8px', border: '1px solid var(--vfo-border-chip)', marginBottom: '8px' }}>
               {adminDecision === 'Stop - Refund' && refundRequestRows('Stop - Refund picked')}
-              {adminDecision === 'Continue - Revenue Share' && (
+              {adminDecision === 'Continue - Revenue Share' && reengagedAt && (
+                <>
+                  {autoStep('Client was refunded, then re-engaged', true, { at: reengagedAt })}
+                  {autoStep(`Payment request sent at the new fee ($${fmtMoney(parseFloat(livePlan?.total_fee) || 0)})`, true, { at: livePlan?.payment_email_sent_at || reengagedAt })}
+                  {clientDecision ? autoStep('Retainer paid and cleared - continuing (locked in, no further refund)', true, { at: livePlan?.post_review_client_decision_at }) : (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 0', borderBottom: '1px solid var(--vfo-border-soft)', flexWrap: 'wrap' }}>
+                      <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'transparent', flexShrink: 0, border: '1px solid var(--vfo-faint)' }} />
+                      <span style={{ fontSize: '12px', color: 'var(--vfo-ink)', flex: 1 }}>{livePlan?.retainer_status ? 'Waiting for the retainer to clear' : 'Waiting for the client to pay the retainer'}</span>
+                      {canAnswerRefund && !livePlan?.retainer_status && (
+                        <button disabled={reengageResending} style={btnState(stepChoice, reengageResending)} onClick={async () => {
+                          if (!confirm('Send the payment request email again?')) return
+                          setReengageResending(true)
+                          try { await callApi('tax_plan_reengage', { tax_plan_id: plan.id, resend: true }); alert('Sent.') }
+                          catch (err) { alert(`Not sent: ${err.message || err}`) }
+                          finally { setReengageResending(false); refreshLivePlan() }
+                        }}>{reengageResending ? 'Sending…' : 'Resend payment request'}</button>
+                      )}
+                    </div>
+                  )}
+                  {clientDecision && !mirror && autoStep('Revenue share verified, member paid, member emailed', revShareSettled, { na: zeroShare, chip: revshareChip, at: livePlan?.retainer_rev_email_sent_at || livePlan?.retainer_rev_completed_at })}
+                </>
+              )}
+              {adminDecision === 'Continue - Revenue Share' && !reengagedAt && (
                 <>
                   {!stopCancelled && autoStep('Email sent to client with Confirm + Refund buttons', !!emailSentAt, { at: emailSentAt })}
                   {!stopCancelled && stallRows('post_review')}
@@ -6229,6 +6264,11 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
             if (extra?.lost) window.location.reload()
             else refreshLivePlan()
           }} />
+      )}
+      {reengageOpen && (
+        <ReengageModal plan={livePlan || plan} clientName={client ? `${client.first_name || ''} ${client.last_name || ''}`.trim() : ''}
+          onClose={() => setReengageOpen(false)}
+          onDone={() => { onTaxStatusChange?.(); refreshLivePlan() }} />
       )}
 
       {/* Order at the top of the plan (Jake, 2026-09-25): Tax Planning Form,

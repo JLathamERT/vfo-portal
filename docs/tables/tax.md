@@ -512,6 +512,23 @@ The **5th `*_logins` table** — per-planner portal credentials for the NEW Tax 
 
 ---
 
+## `client_tax_reengagements` (added 2026-12-04, `20261204200000_tax_reengage.sql`)
+
+One row per re-engagement of a refunded plan ([flows/tax-plan-status.md](../flows/tax-plan-status.md), Re-engage). RLS deny-all; read and written only by the server.
+
+| Column | Meaning |
+|---|---|
+| `tax_plan_id` | fk → `client_tax_plans.id`, ON DELETE CASCADE, indexed |
+| `created_at`, `created_by` | when, and the admin's name |
+| `prev_total_fee`, `prev_retainer_amount`, `prev_implementation_amount`, `prev_member_share`, `prev_tax_planner_share`, `prev_strategic_partner_share`, `prev_vfos_share` | the fee and shares before |
+| `prev_post_review_decision`, `prev_post_review_client_decision`, `prev_post_review_client_decision_at` | Client decision 1 before |
+| `new_total_fee`, `new_retainer_amount`, `new_implementation_amount` | the new fee |
+| `prev_retainer_status`, `prev_retainer_date`, `prev_retainer_made_at`, `prev_retainer_payment_intent_id`, `prev_payment_method_type`, `prev_acct_last4`, `prev_card_processing_fee`, `prev_retainer_invoice_number`, `prev_retainer_receipt_number` | the retainer payment that was refunded (shown as a Payments row) |
+| `prev_refund_status`, `prev_refund_amount`, `prev_refund_date`, `prev_refund_id` | its refund (shown as a Payments row) |
+| `email_sent_at`, `email_skip_reason` | the payment request email |
+
+`client_tax_plans.reengaged_at` (timestamptz, same migration): set while a re-engaged plan waits for, or has had, its new retainer. It blocks a further refund, keeps the Client decision 1 reminders off the plan, and tells `invoice-receipt.ts` to carry the plan on.
+
 ## `client_tax_fee_amendments` (added 2026-08-25)
 
 One row per fee amendment, written by `automation_TAX_amend_fee`. **Revised-process AND legacy plans both write here as of 2026-09-01** (v802) — a legacy amendment lands wholly on `implementation_amount` and never touches the retainer, so on such a row both `previous_final_retainer` and `new_final_retainer` are NULL and only the total and implementation pairs move. **Audit only** — `client_tax_plans` carries the live amounts and **nothing reads this table to make a money decision**, so a failed insert is logged and surfaced in the response but never reverses an amendment that already committed.

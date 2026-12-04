@@ -169,7 +169,7 @@ dismissible: false
 
 ### Tax plan status and the forms picker (2026-11-24)
 
-`TAX_plan_check_back` (a paused plan's check-back date) → the PF, the member on a Direct plan. `TAX_form_plan_pick` / `TAX_form_on_existing_plan` / `TAX_form_on_paused_plan` → **Tracy Miller only**. `FAILURE_tax_intake_deposit_ach` → **Jake only** since 2026-11-24. Closing a plan clears its step bells by title allowlist (`utils/tax-plan-bells.ts`): **a new action-required tax step bell belongs on that list.** Since 2026-11-25 that runs on every close (the Status bar, every automatic stop, and Lost, which also clears MAP 1's two step bells), and `notifyByRule` reads the same list the other way: an action-required step bell whose link names a stopped or completed plan is not raised (#791). [tax-plan-status.md](tax-plan-status.md).
+`TAX_plan_check_back` (a paused plan's check-back date) → the PF, the member on a Direct plan. `TAX_form_plan_pick` / `TAX_form_on_existing_plan` / `TAX_form_on_paused_plan` → **Tracy Miller only**. `FAILURE_tax_intake_deposit_ach` → **Jake only** since 2026-11-24; `FAILURE_stripe_payment_unmatched` (a tax payment the webhook could not match, 2026-12-04) → **Jake only**. Closing a plan clears its step bells by title allowlist (`utils/tax-plan-bells.ts`): **a new action-required tax step bell belongs on that list.** Since 2026-11-25 that runs on every close (the Status bar, every automatic stop, and Lost, which also clears MAP 1's two step bells), and `notifyByRule` reads the same list the other way: an action-required step bell whose link names a stopped or completed plan is not raised (#791). [tax-plan-status.md](tax-plan-status.md).
 
 ### Ended agreements (2026-11-25)
 

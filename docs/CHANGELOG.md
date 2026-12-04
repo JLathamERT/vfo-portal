@@ -8,6 +8,23 @@
 
 ---
 
+## 2026-12-04 — Tax: Re-engage a refunded plan; tax payments matched by their plan and never paid twice — by Jake
+
+**Why.** A client who took the refund at Client decision 1 could not come back on the same plan: a refunded plan cannot be reopened and the amend step closes once Client decision 1 is answered, so the portal pushed the team to start a new plan from step 1 (Tracy, 2026-12-03). The first live use is a client coming back at half the original fee.
+
+**What was built (Re-engage).**
+- A **"Client wants to re-engage"** row with a **Re-engage** button on Client decision 1 once the retainer was refunded there (admins only; `reengageBlocker` in `actions/tax/reengage.ts` lists what stops it: a share already paid, a later payment, a fee arrangement, no payment link, a Lost client, another open plan).
+- The team types **one figure**: the total, or on a member-paying classic plan the client's price (gross), of which we request 2/3 (the pricing step's rounding). It is split **50/50**, retainer now and implementation later, at any amount (no 3-payment schedule). Shares: the fixed member-pays split on a member-paying plan, otherwise each share moves with the total like Amend fee (`scaleShares`, now exported). The pop-up (`ReengageModal.jsx`) shows the split and the shares as read-only boxes on one line, and the whole email.
+- `tax_plan_reengage` (ADMIN_ONLY): keeps the old retainer and refund in the new `client_tax_reengagements`, puts the plan back in progress at the new fee with an unpaid retainer and Client decision 1 open, mints a new `post_review_decision_token` (the old email's buttons stop), stamps `client_tax_plans.reengaged_at`, logs the change in the status log, and emails `TAX_reengage_payment` / `|member` (Send mode). `resend: true` sends it again while unpaid.
+- When the new retainer has cleared and its invoice and receipt exist, `invoice-receipt.ts` calls `continueReengagedPlan`: the payment is the client's yes (`Confirmed`), and `continueAfterClientDecision1` runs as for a Continue click (shares, the confirmation email, the Client decision 2 ask; bell title "paid the re-engaged retainer").
+- A re-engaged retainer is **locked in**: `refund.ts` and `set-refund-override.ts` refuse; the four Client decision 1 reminder ladders skip `reengaged_at` plans. Accounting > Payments, the client's and the member's Payments keep the earlier retainer and refund as rows (`utils/tax-reengage-history.ts` + `normalize.ts`).
+
+**What was found and fixed (Stripe matching, gotcha #823).** Two test plans on one Stripe customer: the webhook's `.maybeSingle()` customer lookup errored, matched nothing, answered 200, and the payment was never booked; the open `/tax-pay` link then took a second payment. Tax events are now matched by the `tax_plan_id` the checkout stamps (`utils/tax-stripe-plan.ts`), an unmatched tax payment bells Jake (`FAILURE_stripe_payment_unmatched`), and `stripe-checkout.ts` refuses a second Checkout when Stripe already holds a paid or clearing, unrefunded payment of that kind for the plan. MAP 1 and onboarding are still matched by customer (Issue JLathamERT/vfo-edge-functions#721). Also learned: a merge to main put the shared test backend back to main mid-test, so a payment ran without the branch's code (gotcha #822).
+
+**Tested on the test site** (shared `vfo-admin-api` up to v202, `vfo-admin-api-jake` up to v174; Jake's click-throughs): re-engage + card payment on a client-paying and a member-paying plan (fee, split, shares, emails, invoice and receipt with new numbers, the $300 licence, the carry-on, share emails, Client decision 2 bell); two plans on one customer both booked; a second payment refused both when the first was booked and when it was not (Stripe check); the unmatched-payment bell. **Not exercised:** a bank (ACH) payment on a re-engaged plan, the Resend button's email, a refund attempt on a re-engaged plan, and a re-engage on a 3-payment plan (Issue JLathamERT/vfo-edge-functions#720, which also tracks the first live use).
+
+---
+
 ## 2026-12-04 — Test site: every email is sent, nothing left in Drafts — by Jake
 
 **Why (Jake):** Taylor bought on the public test page as herself (tpratt@elitert.com), signed out, and both emails stayed in the test site's Drafts: nobody had clicked, and a staff address never counted as "about" anyone (the 2026-11-13 rule). *"EVERYTHING IN STAGING IS SUPPOSED TO BE SEND MODE."*
