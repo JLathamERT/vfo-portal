@@ -378,7 +378,7 @@ export default function TaxPlannersPanel({ section }) {
 
   // ---- Section: Tax Planner KPIs ----
   if (section === 'tax_planner_kpis') {
-    if (loading) return <KpiPageSkeleton title="Tax Planner KPIs" layout="single" chips={4} subTabs={[70, 170, 130, 140]} />
+    if (loading) return <KpiPageSkeleton title="Tax Planner Count" layout="single" chips={4} subTabs={[140, 170, 130, 140]} />
     return <TaxPlannerKpiPanel planners={planners} />
   }
 

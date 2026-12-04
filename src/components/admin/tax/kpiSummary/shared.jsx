@@ -27,12 +27,6 @@ export function StatusDot({ status }) {
   return <span aria-hidden="true" style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', marginRight: '8px', background: DOT[statusTone(status)], flexShrink: 0 }} />
 }
 
-export const card = {
-  background: 'var(--vfo-card)', border: '1px solid var(--vfo-border-soft)', borderRadius: '14px',
-  boxShadow: 'var(--vfo-shadow-card)',
-}
-export const cardTitle = { fontSize: '12px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', color: 'var(--vfo-ink)' }
-export const heroGradient = 'linear-gradient(120deg, #002973 0%, #0a3f9e 48%, #125ecc 100%)'
-export const thStyle = { padding: '8px 12px', fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--vfo-muted)', background: 'var(--vfo-tint)', borderBottom: '1px solid var(--vfo-border-soft)', whiteSpace: 'nowrap', position: 'sticky', top: 0, zIndex: 1 }
-export const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }
-export const footNote = { padding: '10px 16px', borderTop: '1px solid var(--vfo-border-soft)', fontSize: '11.5px', color: 'var(--vfo-muted)', display: 'flex', gap: '18px', flexWrap: 'wrap' }
+// The table pieces moved to KpiKit.jsx (HOUSE_STYLE §4) when the Movement page
+// became the second detailed KPI page; re-exported so these imports stay.
+export { card, cardTitle, heroGradient, thStyle, num, footNote } from '../../KpiKit'

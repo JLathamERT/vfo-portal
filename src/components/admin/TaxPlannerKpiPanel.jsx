@@ -17,7 +17,7 @@ const LENSES = [
 ]
 
 const SUB_TABS = [
-  { key: 'kpis', label: 'KPIs' },
+  { key: 'kpis', label: 'Tax Planner Count' },
   { key: 'cumulative', label: 'Cumulative Summary' },
   { key: 'fees', label: 'Average Fees' },
   { key: 'formula', label: 'Success Formula' },
@@ -72,7 +72,7 @@ export default function TaxPlannerKpiPanel({ planners = [] }) {
       {subTab === 'kpis' && (
         <>
           <KpiHero
-            title="Tax Planner KPIs"
+            title="Tax Planner Count"
             subtitle={`${statusCounts.all} tax planners total · ${scoped.length} in view`}
             lenses={LENSES}
             counts={statusCounts}
