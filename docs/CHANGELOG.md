@@ -8,6 +8,14 @@
 
 ---
 
+## 2026-12-04 — Tax: the tax returns reminder sounds less harsh — by Jake
+
+**Why (Tracy):** *"we are still waiting for your tax returns, which we asked for on ..."* read as harsh to a client.
+
+- `TAX_returns_reminder` now opens *"Just a friendly reminder that we need your tax returns, requested on [Request Date]. Once we have the tax returns, the VFO Tax Planning team can begin their review."* Words only: subject, formatting, the bold *last 3 years* and the Upload button are unchanged. Migration `20261204190000_tax_returns_reminder_wording` (data only), applied on the test site and live the same day; no code change, so no release.
+
+---
+
 ## 2026-12-04 — Events: Early Bird playbook and "Already purchased" in the tickets email; corporate members register or buy for themselves; refund but keep their place; Events after Profile — by Jake
 
 **Why:** marketing sends Early Bird buyers *The Advisor & Accountant Collaboration Playbook* and asked for it in the email after they buy (the last piece before the event page goes live). Testing it, Jake saw the email list only that purchase's people while My Tickets shows every purchase, so the email now separates the two.
