@@ -159,7 +159,7 @@ Audit trail of `member_type` changes.
 | `changed_at` | timestamptz | default `now()` |
 | `changed_by` | text | |
 
-**Touched by:** Any handler that changes `members.member_type` — `member_profile_save`, and since 2026-09-16 the **membership renewal sweep** (`actions/membership/sweep.ts` pass 1, `changed_by='membership-renewal-sweep'`) when the plan carried a `next_year_member_type` that differs from the current one. Also written by hand — the 2026-08-04 superadmin correction of member **30006** (the accountant `member_type` clone defect, gotcha #329) inserted an audit row alongside the `members` update; a manual data fix should do the same.
+**Touched by:** Any handler that changes `members.member_type` — `member_profile_save`, and since 2026-09-16 the **membership renewal sweep** (`actions/membership/sweep.ts` pass 1, `changed_by='membership-renewal-sweep'`) when the plan carried a `next_year_member_type` that differs from the current one. Also written by hand — the 2026-08-04 superadmin correction of member **30006** (the accountant `member_type` clone defect, gotcha #329) inserted an audit row alongside the `members` update; a manual data fix should do the same. **Read** by `member_movement_load` (2026-12-04): the Movement sub-tab rebuilds each member's type on a past day from it, so a type change made without a row here is invisible to that report ([flows/member-movement.md](../flows/member-movement.md)).
 
 ---
 
@@ -181,6 +181,25 @@ Audit trail of `member_type` changes.
 Index `member_activity_log_member_idx (member_number, updated_at desc)`. **RLS:** enabled, deny-all in the same migration; anon probe `Content-Range: */0` verified on the test site 2026-11-27.
 
 **Touched by:** `utils/member-activity.ts` (insert / grouped update, from `member_login` and from `index.ts` after a member's successful authed action), `member_activity_load` (read). Nothing else. Growth Credit purchases and Marketplace picks are NOT stored here; the loader reads them from `gc_transactions`.
+
+---
+
+## `member_manual_renewals`
+
+**2026-12-04** (`20261204210000_member_manual_renewals.sql`). Renewals an admin adds by hand on the Advisor / Accountant Movement sub-tab, for a member renewed outside the portal (still billed on the old system). The portal's own renewals are worked out from `member_payment_plans` + `member_payment_schedule` and are not stored. Flow → [flows/member-movement.md](../flows/member-movement.md).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial | pk |
+| `member_number` | text | not null. No FK; the handler checks the member exists. |
+| `renewed_on` | date | not null. One row per member per date (the add handler refuses a second). |
+| `note` | text | nullable, up to 500 characters. |
+| `created_by` | text | not null. The admin's session email. |
+| `created_at` | timestamptz | default `now()` |
+
+Index `member_manual_renewals_renewed_on_idx (renewed_on)`. **RLS:** enabled, deny-all in the same migration; anon probe `Content-Range: */0` verified on the test site 2026-12-04.
+
+**Touched by:** `member_movement_load` (read), `member_manual_renewal_add` (insert), `member_manual_renewal_remove` (delete). On the test site, Reset everyone wipes it and Reset mine clears the person's rows.
 
 ---
 
