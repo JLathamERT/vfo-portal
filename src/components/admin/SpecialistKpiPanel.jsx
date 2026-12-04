@@ -59,7 +59,7 @@ export default function SpecialistKpiPanel({ experts = [], ecoMap = {} }) {
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px' }}>
       <KpiHero
-        title="Specialist KPIs"
+        title="Specialist Count"
         subtitle={`${statusCounts.all} specialists total · ${scoped.length} in view`}
         lenses={LENSES}
         counts={statusCounts}

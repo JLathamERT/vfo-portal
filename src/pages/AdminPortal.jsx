@@ -897,10 +897,10 @@ function loadDataSkeleton(tab, section) {
       </AccountingPageSkeleton>
     )
   }
-  if (section === 'advisor_kpis') return <KpiPageSkeleton title="Advisor KPIs" subTabs />
-  if (section === 'accountant_kpis') return <KpiPageSkeleton title="Accountant KPIs" subTabs />
-  if (section === 'strategic_member_kpis') return <KpiPageSkeleton title="Strategic Member KPIs" layout="single" />
-  if (section === 'specialist_kpis') return <KpiPageSkeleton title="Specialist KPIs" layout="specialist" chips={4} />
+  if (section === 'advisor_kpis') return <KpiPageSkeleton title="Advisor Count" subTabs={[110, 270, 150]} />
+  if (section === 'accountant_kpis') return <KpiPageSkeleton title="Accountant Count" subTabs={[130, 290, 170]} />
+  if (section === 'strategic_member_kpis') return <KpiPageSkeleton title="Strategic Member Count" layout="single" />
+  if (section === 'specialist_kpis') return <KpiPageSkeleton title="Specialist Count" layout="specialist" chips={4} />
   if (section === 'advisor_onboarding' || section === 'accountant_onboarding') return <OnboardingPageSkeleton />
   if (section === 'specialist_onboarding') return <OnboardingPageSkeleton specialist />
   if (section === 'strategic_partners') return wrap('1200px', <StrategicPartnersSkeleton />)

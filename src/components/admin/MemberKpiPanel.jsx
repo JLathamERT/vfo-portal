@@ -3,6 +3,7 @@ import { KpiHero, SplitDonut, BreakdownRows, BreakdownCard } from './KpiKit'
 import { STANDING_COLORS } from '../shared/statusColors'
 import SubTabs from '../shared/SubTabs'
 import { MemberNameLink } from '../shared/personLinks'
+import MemberMovementPanel from './MemberMovementPanel'
 
 // ── Member-type families ──────────────────────────────────────────────
 // A "family" is a headline product grouped with its constituent member_types.
@@ -80,12 +81,12 @@ const STANDING = {
 
 export default function MemberKpiPanel({ allMembers, category }) {
   const [lens, setLens] = useState('active')
-  const [subTab, setSubTab] = useState('kpis')          // 'kpis' | 'standing'
+  const [subTab, setSubTab] = useState('kpis')          // 'kpis' (the Count tab) | 'standing' | 'movement'
   const [standing, setStanding] = useState('suspended') // 'suspended' | 'paused' | 'arrears'
 
   const isAdvisorPage = category === 'advisor'
   const isStrategic = category === 'strategic_member'
-  const title = isAdvisorPage ? 'Advisor KPIs' : isStrategic ? 'Strategic Member KPIs' : 'Accountant KPIs'
+  const title = isAdvisorPage ? 'Advisor Count' : isStrategic ? 'Strategic Member Count' : 'Accountant Count'
   const breakdownLabel = isStrategic ? 'Breakdown by group' : 'Breakdown by member type'
   const noun = isAdvisorPage ? 'advisors' : isStrategic ? 'strategic members' : 'accountants'
   const nounTitle = noun.charAt(0).toUpperCase() + noun.slice(1)
@@ -197,10 +198,22 @@ export default function MemberKpiPanel({ allMembers, category }) {
   return (
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px' }}>
       {showStandingTab && (
-        <SubTabs tabs={[{ key: 'kpis', label: 'KPIs' }, { key: 'standing', label: `Suspended, Paused & Arrears ${nounTitle}` }]} active={subTab} onChange={setSubTab} style={{ marginBottom: '20px' }} />
+        <SubTabs tabs={[
+          { key: 'kpis', label: title },
+          { key: 'standing', label: `Suspended, Paused & Arrears ${nounTitle}` },
+          { key: 'movement', label: `${isAdvisorPage ? 'Advisor' : 'Accountant'} Movement` },
+        ]} active={subTab} onChange={setSubTab} style={{ marginBottom: '20px' }} />
       )}
 
-      {showStandingTab && subTab === 'standing' ? (
+      {showStandingTab && subTab === 'movement' ? (
+        <MemberMovementPanel
+          pool={pool}
+          families={families}
+          typeToFamily={typeToFamily}
+          category={isAdvisorPage ? 'advisor' : 'accountant'}
+          nounTitle={nounTitle}
+        />
+      ) : showStandingTab && subTab === 'standing' ? (
         <StandingView
           nounTitle={nounTitle}
           standing={standing}

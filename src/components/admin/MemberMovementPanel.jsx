@@ -1,0 +1,469 @@
+import { useEffect, useMemo, useState } from 'react'
+import { callApi } from '../../lib/api'
+import { formatDate, isoDay } from '../../lib/dates'
+import { card, cardTitle, heroGradient, thStyle, num, footNote } from './KpiKit'
+import { MONTHS, selectStyle, refreshBtnStyle, toolbarStyle, errorStyle } from './accountingTable'
+import { btnPrimary, btnSecondary, btnDanger, BTN_SMALL, btnState } from '../shared/buttonStyles'
+import { MemberNameLink } from '../shared/personLinks'
+
+// The Advisor / Accountant Movement sub-tab (2026-12-04): the monthly member
+// report from the team's month-end email. For the picked month (or a whole year):
+// the total on the first day, who joined, who was lost or removed, who moved
+// between member types, the total on the last day, and every renewal, itemised.
+//
+// Everything is rebuilt from the member list the page already has (join_date,
+// leave_date, elite_status, member_type) and member_type_history, read through
+// member_movement_load with the renewals. A member's type on a past day is their
+// type now, with every later history row undone. The counted pool is the same as
+// the Count sub-tab's (VFO Reconciliation / Team Member stay out).
+
+// Which rows sit in which part of the table, and the ladder that says whether a
+// move between two types is an upgrade or a downgrade (lowest first, Jake
+// 2026-12-04). A move with a type off the ladder is listed as another change.
+const LAYOUT = {
+  advisor: {
+    full: ['implementation', 'catalyst', 'accelerator', 'fusion', 'corporate'],
+    notFull: ['financial'],
+    ladder: ['financial', 'corporate', 'implementation', 'catalyst', 'accelerator', 'fusion'],
+  },
+  accountant: {
+    full: ['impl_ft', 'vfo_ft', 'plus', 'advanced'],
+    notFull: ['vfo_associate'],
+    ladder: ['vfo_associate', 'impl_ft', 'vfo_ft', 'plus', 'advanced'],
+    // Survey #1-#3 are not members for this report (Jake 2026-12-04).
+    exclude: ['survey'],
+  },
+}
+
+const COLS = [
+  { key: 'opening', label: 'Opening' },
+  { key: 'joined', label: 'New' },
+  { key: 'lost', label: 'Lost' },
+  { key: 'removed', label: 'Removed' },
+  { key: 'moved', label: 'Up / Downgrade' },
+  { key: 'closing', label: 'Closing' },
+  { key: 'net', label: 'Movement' },
+]
+
+const pad = (n) => String(n).padStart(2, '0')
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+const dayBefore = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d - 1))
+  return dt.toISOString().slice(0, 10)
+}
+const lastDayOf = (year, month) => `${year}-${pad(month + 1)}-${pad(new Date(Date.UTC(year, month + 1, 0)).getUTCDate())}`
+const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '0')
+const isGone = (m) => m.elite_status === 'Lost' || m.elite_status === 'Removed'
+
+function defaultPeriod() {
+  const t = todayIso()
+  let year = Number(t.slice(0, 4))
+  let month = Number(t.slice(5, 7)) - 2
+  if (month < 0) { month = 11; year -= 1 }
+  return { year, month }
+}
+
+export default function MemberMovementPanel({ pool: countPool, families, typeToFamily, category, nounTitle }) {
+  const layout = LAYOUT[category]
+  // A member whose type is in an excluded family now is left out of every period.
+  const pool = useMemo(() => {
+    const out = new Set(layout.exclude || [])
+    return out.size ? countPool.filter((m) => !out.has(typeToFamily[m.member_type])) : countPool
+  }, [countPool, layout, typeToFamily])
+  const [{ year, month }, setPeriod] = useState(defaultPeriod)
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    let live = true
+    setLoading(true)
+    setError('')
+    callApi('member_movement_load')
+      .then((res) => { if (!live) return; if (res?.error) setError(res.error); else setData(res) })
+      .catch((e) => { if (live) setError(e?.data?.error || e?.message || 'Unknown error') })
+      .finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
+  }, [reloadKey])
+
+  const today = todayIso()
+  const start = month >= 0 ? `${year}-${pad(month + 1)}-01` : `${year}-01-01`
+  const end = month >= 0 ? lastDayOf(year, month) : `${year}-12-31`
+  const closeDay = end < today ? end : today
+  const openDay = dayBefore(start)
+  const future = start > today
+  const periodLabel = month >= 0 ? `${MONTHS[month]} ${year}` : `${year}`
+
+  const years = useMemo(() => {
+    const ty = Number(today.slice(0, 4))
+    const out = []
+    for (let y = ty; y >= 2026; y--) out.push(y)
+    return out
+  }, [today])
+
+  // Each member's type-history rows, newest first, as calendar days.
+  const historyOf = useMemo(() => {
+    const map = {}
+    for (const h of data?.type_history || []) {
+      const k = String(h.member_number)
+      ;(map[k] = map[k] || []).push({ ...h, day: isoDay(h.changed_at) })
+    }
+    Object.values(map).forEach((rows) => rows.sort((a, b) => String(b.changed_at).localeCompare(String(a.changed_at))))
+    return map
+  }, [data])
+  const historyFrom = useMemo(() => {
+    const days = (data?.type_history || []).map((h) => isoDay(h.changed_at)).filter(Boolean).sort()
+    return days[0] || null
+  }, [data])
+
+  const report = useMemo(() => {
+    if (!data || future) return null
+    const typeAt = (m, day) => {
+      let t = m.member_type || null
+      for (const h of historyOf[String(m.plugin_member_number)] || []) {
+        if (h.day > day) t = h.old_type || null
+        else break
+      }
+      return t
+    }
+    const famOf = (type) => typeToFamily[type] || 'other'
+    const inAt = (m, day) => (!m.join_date || m.join_date <= day) && !(isGone(m) && (!m.leave_date || m.leave_date <= day))
+    const inPeriod = (d) => !!d && d >= start && d <= closeDay
+
+    const counts = {}
+    const bump = (fam, col, by = 1) => { (counts[fam] = counts[fam] || {})[col] = (counts[fam][col] || 0) + by }
+    const lists = { joined: [], lost: [], removed: [], up: [], down: [], other: [] }
+    const rank = (fam) => layout.ladder.indexOf(fam)
+
+    for (const m of pool) {
+      const was = inAt(m, openDay)
+      const is = inAt(m, closeDay)
+      const left = isGone(m) && inPeriod(m.leave_date)
+      const leftCol = m.elite_status === 'Removed' ? 'removed' : 'lost'
+      if (was) {
+        const tOpen = typeAt(m, openDay)
+        bump(famOf(tOpen), 'opening')
+        if (is) {
+          const tClose = typeAt(m, closeDay)
+          bump(famOf(tClose), 'closing')
+          if (famOf(tOpen) !== famOf(tClose)) {
+            bump(famOf(tOpen), 'moved', -1)
+            bump(famOf(tClose), 'moved', 1)
+            const a = rank(famOf(tOpen)); const b = rank(famOf(tClose))
+            const kind = a < 0 || b < 0 ? 'other' : b > a ? 'up' : 'down'
+            lists[kind].push({ m, detail: `${tOpen || '—'} → ${tClose || '—'}` })
+          }
+        } else {
+          bump(famOf(tOpen), leftCol)
+          lists[leftCol].push({ m, detail: `${typeAt(m, dayBefore(m.leave_date || closeDay)) || '—'} · left ${formatDate(m.leave_date, '—')}` })
+        }
+      } else if (is) {
+        const tClose = typeAt(m, closeDay)
+        bump(famOf(tClose), 'closing')
+        bump(famOf(tClose), 'joined')
+        lists.joined.push({ m, detail: `${tClose || '—'} · joined ${formatDate(m.join_date, '—')}` })
+      } else if (inPeriod(m.join_date) && left) {
+        const tJoin = typeAt(m, m.join_date)
+        bump(famOf(tJoin), 'joined')
+        bump(famOf(tJoin), leftCol)
+        lists.joined.push({ m, detail: `${tJoin || '—'} · joined ${formatDate(m.join_date, '—')}` })
+        lists[leftCol].push({ m, detail: `${tJoin || '—'} · left ${formatDate(m.leave_date, '—')}` })
+      }
+    }
+
+    const rowOf = (fam) => {
+      const c = counts[fam] || {}
+      const r = { key: fam, label: families.find((f) => f.key === fam)?.label || 'Other' }
+      COLS.forEach(({ key }) => { r[key] = c[key] || 0 })
+      r.net = r.closing - r.opening
+      return r
+    }
+    const sum = (rows, label, key) => {
+      const r = { key, label }
+      COLS.forEach(({ key: k }) => { r[k] = rows.reduce((a, x) => a + x[k], 0) })
+      return r
+    }
+    const listed = new Set([...layout.full, ...layout.notFull])
+    const fullRows = layout.full.map(rowOf)
+    const notFullRows = layout.notFull.map(rowOf)
+    const otherRows = [...families.map((f) => f.key).filter((k) => !listed.has(k)), 'other']
+      .map(rowOf).filter((r) => COLS.some(({ key }) => r[key] !== 0))
+    const groups = [
+      { key: 'full', title: `Full paying ${nounTitle.toLowerCase()}`, rows: fullRows, total: sum(fullRows, `Total full paying`, 'full-total') },
+      { key: 'notFull', title: 'Not full paying', rows: notFullRows, total: sum(notFullRows, 'Total not full paying', 'nf-total') },
+      ...(otherRows.length ? [{ key: 'other', title: 'Other member types', rows: otherRows, total: sum(otherRows, 'Total other', 'o-total') }] : []),
+    ]
+    const grand = sum(groups.map((g) => g.total), `All ${nounTitle.toLowerCase()}`, 'grand')
+    const byName = (a, b) => (a.m.name || '').localeCompare(b.m.name || '')
+    Object.values(lists).forEach((l) => l.sort(byName))
+    return { groups, grand, full: groups[0].total, lists }
+  }, [data, future, historyOf, typeToFamily, pool, openDay, closeDay, start, families, layout, nounTitle])
+
+  const poolNumbers = useMemo(() => new Set(pool.map((m) => String(m.plugin_member_number))), [pool])
+  const memberByNumber = useMemo(() => {
+    const map = {}
+    pool.forEach((m) => { map[String(m.plugin_member_number)] = m })
+    return map
+  }, [pool])
+  const renewals = useMemo(() => {
+    if (!data || future) return []
+    const inP = (d) => !!d && d >= start && d <= closeDay
+    const portal = (data.portal_renewals || [])
+      .filter((r) => poolNumbers.has(String(r.member_number)) && inP(String(r.renewed_on).slice(0, 10)))
+      .map((r) => ({ key: `p-${r.plan_id}-${r.renewed_on}`, number: String(r.member_number), day: String(r.renewed_on).slice(0, 10), how: r.how }))
+    const manual = (data.manual_renewals || [])
+      .filter((r) => poolNumbers.has(String(r.member_number)) && inP(String(r.renewed_on).slice(0, 10)))
+      .map((r) => ({ key: `m-${r.id}`, id: r.id, number: String(r.member_number), day: String(r.renewed_on).slice(0, 10), how: r.note ? `Added by hand · ${r.note}` : 'Added by hand', by: r.created_by }))
+    return [...portal, ...manual].sort((a, b) => a.day.localeCompare(b.day) || a.number.localeCompare(b.number))
+  }, [data, future, poolNumbers, start, closeDay])
+
+  const onAdded = (row) => setData((d) => ({ ...d, manual_renewals: [...(d?.manual_renewals || []), row] }))
+  const onRemoved = (id) => setData((d) => ({ ...d, manual_renewals: (d?.manual_renewals || []).filter((r) => r.id !== id) }))
+
+  return (
+    <div>
+      <div style={toolbarStyle}>
+        <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--vfo-heading)', marginRight: '6px' }}>
+          {nounTitle.replace(/s$/, '')} Movement
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--vfo-muted)', marginLeft: '6px' }}>· {periodLabel}</span>
+        </div>
+        <select style={selectStyle} value={year} aria-label="Year" onChange={(e) => setPeriod((p) => ({ ...p, year: Number(e.target.value) }))}>
+          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+        <select style={selectStyle} value={month} aria-label="Month" onChange={(e) => setPeriod((p) => ({ ...p, month: Number(e.target.value) }))}>
+          <option value={-1}>All months</option>
+          {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
+        </select>
+        <div style={{ flex: '1 1 auto' }} />
+        <button type="button" onClick={() => setReloadKey((k) => k + 1)} disabled={loading} style={{ ...refreshBtnStyle, opacity: loading ? 0.6 : 1 }}>Refresh</button>
+      </div>
+
+      {error ? (
+        <div style={errorStyle}>Could not load the movements: {error}</div>
+      ) : loading && !data ? (
+        <div style={{ ...card, padding: '40px', textAlign: 'center', color: 'var(--vfo-faint)', fontSize: '13px' }}>Loading the movements…</div>
+      ) : future ? (
+        <div style={{ ...card, padding: '40px', textAlign: 'center', color: 'var(--vfo-faint)', fontSize: '13px' }}>{periodLabel} has not started yet.</div>
+      ) : report ? (
+        <div style={{ opacity: loading ? 0.55 : 1, transition: 'opacity .15s' }}>
+          <Headline report={report} renewed={renewals.length} openDay={openDay} closeDay={closeDay} end={end} nounTitle={nounTitle} />
+          <MovementTable report={report} start={start} closeDay={closeDay} end={end} historyFrom={historyFrom} />
+          <Itemised report={report} renewals={renewals} memberByNumber={memberByNumber} pool={pool}
+            start={start} closeDay={closeDay} onAdded={onAdded} onRemoved={onRemoved} />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function Headline({ report, renewed, openDay, closeDay, end, nounTitle }) {
+  const g = report.grand
+  const f = report.full
+  const figure = (label, value, sub) => (
+    <div style={{ minWidth: '150px' }}>
+      <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', opacity: 0.7 }}>{label}</div>
+      <div style={{ fontSize: '40px', fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.05, marginTop: '6px', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+      <div style={{ fontSize: '12px', fontWeight: 600, opacity: 0.75, marginTop: '4px' }}>{sub}</div>
+    </div>
+  )
+  return (
+    <div style={{ borderRadius: '16px', padding: '22px 26px', background: heroGradient, boxShadow: '0 14px 34px rgba(0,41,115,0.22)', color: '#ffffff', display: 'flex', gap: '40px', flexWrap: 'wrap', marginBottom: '12px' }}>
+      {figure(`At close of ${formatDate(openDay)}`, g.opening, `${f.opening} full paying`)}
+      {figure('Movement', signed(g.net), `${signed(f.net)} full paying · ${g.joined} new · ${g.lost + g.removed} lost or removed · ${renewed} renewed`)}
+      {figure(closeDay < end ? `Today, ${formatDate(closeDay)}` : `At close of ${formatDate(closeDay)}`, g.closing, `${f.closing} full paying`)}
+      <div style={{ alignSelf: 'flex-end', marginLeft: 'auto', fontSize: '12px', fontWeight: 600, opacity: 0.7 }}>All {nounTitle.toLowerCase()}, as counted on the Count sub-tab</div>
+    </div>
+  )
+}
+
+function MovementTable({ report, start, closeDay, end, historyFrom }) {
+  const td = { padding: '9px 14px', borderTop: '1px solid var(--vfo-border-soft)' }
+  const hl = { background: 'var(--vfo-tint)' }
+  const cell = (r, key, strong) => {
+    const v = r[key]
+    const shown = key === 'moved' || key === 'net' ? (v === 0 ? '—' : signed(v)) : key === 'opening' || key === 'closing' ? v : (v === 0 ? '—' : key === 'joined' ? `+${v}` : `-${v}`)
+    const color = key === 'net' || key === 'moved' ? (v > 0 ? 'var(--vfo-success-text)' : v < 0 ? '#c0392b' : 'var(--vfo-muted)') : (strong ? 'var(--vfo-heading)' : 'var(--vfo-ink)')
+    return <td key={key} style={{ ...td, ...num, ...(key === 'net' ? hl : {}), color, fontWeight: strong || key === 'net' ? 800 : 500 }}>{shown}</td>
+  }
+  const totalRow = (r, grand) => (
+    <tr key={r.key} style={{ background: grand ? 'var(--vfo-input)' : 'var(--vfo-tint)' }}>
+      <td style={{ ...td, fontWeight: 800, color: 'var(--vfo-heading)', borderTop: grand ? '2px solid var(--vfo-border)' : td.borderTop }}>{r.label}</td>
+      {COLS.map(({ key }) => cell(r, key, true))}
+    </tr>
+  )
+  return (
+    <div style={{ ...card, overflow: 'hidden' }}>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '760px' }}>
+          <thead>
+            <tr>
+              <th style={{ ...thStyle, textAlign: 'left', padding: '8px 14px' }}>Member type</th>
+              {COLS.map(({ key, label }) => (
+                <th key={key} style={{ ...thStyle, textAlign: 'right', padding: '8px 14px', ...(key === 'net' ? { color: 'var(--vfo-heading)' } : {}) }}>
+                  {key === 'opening' ? `${label} ${formatDate(dayBefore(start))}` : key === 'closing' ? `${label} ${formatDate(closeDay)}` : label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {report.groups.map((g, i) => [
+              ...(i > 0 ? [<tr key={`${g.key}-gap`} aria-hidden="true"><td colSpan={COLS.length + 1} style={{ height: '14px', padding: 0, background: 'var(--vfo-page, #f4f7fd)' }} /></tr>] : []),
+              <tr key={`${g.key}-h`}>
+                <td colSpan={COLS.length + 1} style={{ ...cardTitle, padding: '10px 14px', fontSize: '11.5px', color: '#ffffff', background: heroGradient }}>{g.title}</td>
+              </tr>,
+              ...g.rows.map((r) => (
+                <tr key={r.key}>
+                  <td style={{ ...td, fontWeight: 600, color: 'var(--vfo-ink)', paddingLeft: '24px' }}>{r.label}</td>
+                  {COLS.map(({ key }) => cell(r, key, false))}
+                </tr>
+              )),
+              totalRow(g.total, false),
+            ])}
+            <tr aria-hidden="true"><td colSpan={COLS.length + 1} style={{ height: '14px', padding: 0, background: 'var(--vfo-page, #f4f7fd)' }} /></tr>
+            {totalRow(report.grand, true)}
+          </tbody>
+        </table>
+      </div>
+      <div style={footNote}>
+        <span>Opening = members on the books at the close of the day before the period. Closing = at the close of {closeDay < end ? 'today' : 'the last day'}.</span>
+        <span>New = joined in the period · Lost / Removed = left in the period (the member's status and leave date) · Up / Downgrade = moved between rows.</span>
+        {historyFrom && start < historyFrom && <span>Type changes are recorded from {formatDate(historyFrom)}, so any before then are not shown.</span>}
+      </div>
+    </div>
+  )
+}
+
+function Itemised({ report, renewals, memberByNumber, pool, start, closeDay, onAdded, onRemoved }) {
+  const { lists } = report
+  const sections = [
+    { key: 'joined', title: 'New members', rows: lists.joined },
+    { key: 'lost', title: 'Non-renewals (Lost)', rows: lists.lost },
+    { key: 'removed', title: 'Removed', rows: lists.removed },
+    { key: 'up', title: 'Upgrades', rows: lists.up },
+    { key: 'down', title: 'Downgrades', rows: lists.down },
+    ...(lists.other.length ? [{ key: 'other', title: 'Other type changes', rows: lists.other }] : []),
+  ]
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(460px, 1fr))', gap: '12px', marginTop: '12px' }}>
+      {sections.slice(0, 1).map((s) => <ListCard key={s.key} title={s.title} rows={s.rows} />)}
+      <RenewalsCard renewals={renewals} memberByNumber={memberByNumber} pool={pool} start={start} closeDay={closeDay} onAdded={onAdded} onRemoved={onRemoved} />
+      {sections.slice(1).map((s) => <ListCard key={s.key} title={s.title} rows={s.rows} />)}
+    </div>
+  )
+}
+
+function CardShell({ title, count, children }) {
+  return (
+    <div style={{ ...card, overflow: 'hidden', alignSelf: 'start' }}>
+      <div style={{ ...cardTitle, padding: '11px 16px', borderBottom: '1px solid var(--vfo-border-soft)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        {title}
+        <span style={{ marginLeft: 'auto', fontSize: '13px', fontWeight: 800, color: 'var(--vfo-heading)', fontVariantNumeric: 'tabular-nums', letterSpacing: 0 }}>{count}</span>
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function PersonRow({ number, name, detail, action }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '9px 16px', borderTop: '1px solid var(--vfo-tint)', fontSize: '13px' }}>
+      <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', width: '74px', flexShrink: 0, fontFamily: 'monospace' }}>{number}</span>
+      <span style={{ minWidth: '120px', flexShrink: 0 }}>
+        <MemberNameLink memberNumber={number} style={{ fontSize: '13px', fontWeight: 600 }}>{name || number}</MemberNameLink>
+      </span>
+      <span style={{ flex: 1, minWidth: 0, color: 'var(--vfo-muted)', fontSize: '12px' }}>{detail}</span>
+      {action}
+    </div>
+  )
+}
+
+const emptyLine = (text) => <div style={{ padding: '14px 16px', fontSize: '12.5px', color: 'var(--vfo-faint)', fontStyle: 'italic' }}>{text}</div>
+
+function ListCard({ title, rows }) {
+  return (
+    <CardShell title={title} count={rows.length}>
+      {rows.length === 0 ? emptyLine('None in this period.') : rows.map(({ m, detail }, i) => (
+        <PersonRow key={`${m.plugin_member_number}-${i}`} number={m.plugin_member_number} name={m.name} detail={detail} />
+      ))}
+    </CardShell>
+  )
+}
+
+function RenewalsCard({ renewals, memberByNumber, pool, start, closeDay, onAdded, onRemoved }) {
+  const [adding, setAdding] = useState(false)
+  const [who, setWho] = useState('')
+  const [day, setDay] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [removing, setRemoving] = useState(null)
+
+  const options = useMemo(() => pool
+    .filter((m) => !isGone(m))
+    .slice()
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+    .map((m) => ({ number: String(m.plugin_member_number), label: `${m.plugin_member_number} - ${m.name || ''}` })), [pool])
+  const pickedNumber = (options.find((o) => o.label === who) || options.find((o) => o.number === who.trim()))?.number || ''
+
+  const open = () => { setAdding(true); setErr(''); setWho(''); setNote(''); setDay(start <= closeDay ? start : '') }
+  const save = async () => {
+    if (!pickedNumber) { setErr('Pick a member from the list.'); return }
+    if (!day) { setErr('Enter the renewal date.'); return }
+    setBusy(true); setErr('')
+    try {
+      const res = await callApi('member_manual_renewal_add', { member_number: pickedNumber, renewed_on: day, note })
+      if (res?.error) { setErr(res.error); return }
+      onAdded(res.renewal)
+      setAdding(false)
+    } catch (e) {
+      setErr(e?.data?.error || e?.message || 'Could not add the renewal.')
+    } finally { setBusy(false) }
+  }
+  const remove = async (r) => {
+    if (!window.confirm(`Remove the renewal for ${memberByNumber[r.number]?.name || r.number} on ${formatDate(r.day)}?`)) return
+    setRemoving(r.id)
+    try {
+      const res = await callApi('member_manual_renewal_remove', { id: r.id })
+      if (res?.error) { window.alert(res.error); return }
+      onRemoved(r.id)
+    } catch (e) {
+      window.alert(e?.data?.error || e?.message || 'Could not remove the renewal.')
+    } finally { setRemoving(null) }
+  }
+  const input = { ...selectStyle, minWidth: 0 }
+
+  return (
+    <CardShell title="Renewals" count={renewals.length}>
+      {renewals.length === 0 && !adding && emptyLine('None in this period.')}
+      {renewals.map((r) => (
+        <PersonRow key={r.key} number={r.number} name={memberByNumber[r.number]?.name}
+          detail={`${formatDate(r.day)} · ${r.how}`}
+          action={r.id ? (
+            <button type="button" style={btnState({ ...btnDanger, ...BTN_SMALL }, removing === r.id)} disabled={removing === r.id} onClick={() => remove(r)}>Remove</button>
+          ) : null} />
+      ))}
+      <div style={{ padding: '10px 16px 14px', borderTop: '1px solid var(--vfo-tint)' }}>
+        {adding ? (
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input list="movement-renewal-members" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Member name or number" aria-label="Member" style={{ ...input, flex: '1 1 200px' }} />
+            <datalist id="movement-renewal-members">
+              {options.map((o) => <option key={o.number} value={o.label} />)}
+            </datalist>
+            <input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Renewal date" style={input} />
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" aria-label="Note" maxLength={500} style={{ ...input, flex: '1 1 160px' }} />
+            <button type="button" onClick={save} disabled={busy} style={btnState({ ...btnPrimary, ...BTN_SMALL }, busy)}>Add renewal</button>
+            <button type="button" onClick={() => setAdding(false)} disabled={busy} style={{ ...btnSecondary, ...BTN_SMALL }}>Cancel</button>
+            {err && <div style={{ flexBasis: '100%', fontSize: '12px', color: '#c0392b' }}>{err}</div>}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <button type="button" onClick={open} style={{ ...btnPrimary, ...BTN_SMALL }}>Add a renewal</button>
+            <span style={{ fontSize: '11.5px', color: 'var(--vfo-faint)' }}>For a renewal outside the portal, such as a member still billed on the old system.</span>
+          </div>
+        )}
+      </div>
+    </CardShell>
+  )
+}

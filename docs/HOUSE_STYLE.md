@@ -20,8 +20,8 @@
 |---|---|---|---|
 | **List** (§2) | A directory of people or clients: search, filter, sort, a row opens one | Client Overview (the look), Advisors (the code: `MembersPanel` list view) | `shared/ListTable.jsx`, `admin/ListFilterButton.jsx` |
 | **Section** (§3) | A stand-alone area with sub-tabs along the top and the content below: Growth Credits, Events, FAQ Editor, Tax Diagnostics, Notifications, Portal Backlog | Events (More ▾ → Events), except its header card (§3) | `PageHeading`, `AccountingCombinedPanel` pills, cards, `ListTable` |
-| **KPI, simple** (§4) | Counts of people or records by status | Advisor KPIs (Members → Advisors → KPIs) | `admin/KpiKit.jsx` |
-| **KPI, detailed** (§4) | A summary table: steps, fees, teams, days, pass rates | Tax Planner KPIs → Cumulative Summary / Average Fees / Success Formula (Paxton) | `admin/tax/kpiSummary/shared.jsx` |
+| **KPI, simple** (§4) | Counts of people or records by status | Advisor KPIs → Advisor Count | `admin/KpiKit.jsx` |
+| **KPI, detailed** (§4) | A summary table: steps, fees, teams, days, pass rates, movements | Tax Planner KPIs → Cumulative Summary / Average Fees / Success Formula (Paxton); Advisor KPIs → Advisor Movement | `admin/KpiKit.jsx` (the table pieces) |
 | **Accounting** (§5) | Money: revenue, reconciliation, recurring, outstanding links, held payouts | Accounting → Specialists → VFO Specialist Revenue | `AccountingCombinedPanel`, the table styles in `SpecialistRevenuePanel.jsx`, `cardFeeColumn.jsx` |
 | **Program tracker** (§6) | One client's or member's steps through a program, phase by phase | Regular Priorities (MAP 4) and the MAP 1 track | `shared/TrackKit.jsx`, `StepDate`, `StepEmailsChip`, `PhaseNotes`, `buttonStyles.js` |
 | **Profile** (§7) | One person or client: hero, then cards of fields | The admin member profile (2026-11-27 refresh) | `shared/ProfileKit.jsx` |
@@ -153,9 +153,9 @@ Model: Events. Also Growth Credits, FAQ Editor, Tax Diagnostics, Notifications, 
 
 ## 4. KPI pages: two kinds
 
-Both live as sub-tabs of the area they measure (Members → Advisors → KPIs, Tax Planners → Tax Planner KPIs). The first sub-tab is the simple view; detailed views are later sub-tabs.
+Both live as sub-tabs of the area they measure (Advisors → Advisor KPIs, Tax Planners → Tax Planner KPIs). The first sub-tab is the simple view, named for what it counts (**Advisor Count**, **Tax Planner Count**, Jake 2026-12-04: every sub-tab is a KPI, so none is called "KPIs"); a page with no sub-tabs titles its strip the same way (Specialist Count). Detailed views are later sub-tabs.
 
-### Simple: counts by status (Advisor KPIs)
+### Simple: counts by status (Advisor Count)
 
 Use when the question is "how many, in which status".
 
@@ -164,15 +164,15 @@ Use when the question is "how many, in which status".
 3. A row: `BreakdownCard` + `BreakdownRows` (the ranked leaderboard) on the left and wide, `SplitDonut stack` on the right and narrow (Legacy vs New, Top of the T). Specialist KPIs has them the other way round, which is the odd one out.
 4. Skeleton: `KpiPageSkeleton`.
 
-### Detailed: a summary table (Paxton's Tax Planner KPI sub-tabs)
+### Detailed: a summary table (Paxton's Tax Planner KPI sub-tabs, Advisor Movement)
 
 Use when the question is "where do cases drop off, how long, how much, who converts best".
 
-1. **Toolbar** in one row: the view title (20px) with "· N cases", `ListFilterButton` (team), the period `<select>` (All time / This month / This quarter / YTD / Custom), small summary chips, then Refresh on the right.
+1. **Toolbar** in one row: the view title (20px) with "· N cases", `ListFilterButton` (team), the period `<select>` (All time / This month / This quarter / YTD / Custom), small summary chips, then Refresh on the right. A month-by-month report uses Accounting's year + month `<select>`s instead (`accountingTable.js`, "All months" = the year; Advisor Movement).
 2. **Headline figures:** stat tiles with a 3px coloured rail along the top (green / amber / red pass rate), or a navy gradient strip for two or three big numbers (Average Fees, Success Formula).
-3. **The table:** a real `<table>` in a card, the sticky tinted uppercase header (`thStyle`), numbers right-aligned in tabular figures, a tinted subtotal row per group, a highlighted column for the measure that matters, rows with too few cases greyed, and a footnote row saying how it is counted.
+3. **The table:** a real `<table>` in a card, the sticky tinted uppercase header (`thStyle`), numbers right-aligned in tabular figures, a tinted subtotal row per group, a highlighted column for the measure that matters, rows with too few cases greyed, and a footnote row saying how it is counted. When rows fall into named groups, each group opens on a navy gradient band (`heroGradient`, white uppercase title) and a strip of page colour separates the groups and the grand total (Advisor Movement, Jake 2026-12-04).
 4. Pass-rate colours: green at 70% and up, amber from 40%, red below (`RAG` in `kpiSummary/shared.jsx`).
-5. A second detailed KPI page first moves `card`, `cardTitle`, `thStyle`, `num`, `footNote`, `RAG`, `StatusDot` out of `tax/kpiSummary/shared.jsx` into `admin/KpiKit.jsx`, then imports them.
+5. `card`, `cardTitle`, `heroGradient`, `thStyle`, `num`, `footNote` live in `admin/KpiKit.jsx` (moved 2026-12-04, re-exported from `tax/kpiSummary/shared.jsx`); a new detailed KPI page imports them from there. `RAG` and `StatusDot` stay in the tax summary's `shared.jsx` (tax step meanings).
 
 ## 5. Accounting pages
 
