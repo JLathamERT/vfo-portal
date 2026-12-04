@@ -2,17 +2,16 @@ import { useMemo, useState } from 'react'
 import { btnSecondary, btnState } from '../../shared/buttonStyles'
 import { hexA } from '../KpiKit'
 import { departmentsText } from './portalDepartments'
-import { LIVE_WHATS_NEW_DAYS, byReleaseThenNewest, liveWithin } from './backlogModel'
+import { LIVE_WHATS_NEW_DAYS, byNewest, liveWithin } from './backlogModel'
 import { KindLabel } from './TaskBits'
 import { GOLD, ReleaseImportancePill } from './BigNewsBadge'
 import { formatDate } from '../../../lib/dates'
 
 // The What's new tab (Backlog 5a, named by Paxton 2026-11-23): what is waiting
 // to be announced and what has gone Live (until it is archived), each section
-// newest first, as full-width announcement cards with the whole write-up so the
-// team knows what to tell members. Release importance (Backlog 5b) orders each
-// section Big news, Normal, Minor, and styles the cards: Big news stands out in
-// gold, Minor is muted. A card opens the drawer; the buttons are superadmin-only.
+// newest first (Jake 2026-12-04), as full-width announcement cards with the
+// whole write-up so the team knows what to tell members. Release importance
+// (Backlog 5b) styles the cards: Big news stands out in gold, Minor is muted. A card opens the drawer; the buttons are superadmin-only.
 //
 // Live shows its last 30 days (Jake 2026-12-03: it kept piling up); "Show N
 // older" lists the rest under them, until someone archives them.
@@ -22,9 +21,9 @@ export default function AnnounceTab({ requests, people, canManage, busyId, onOpe
     const onBoard = requests.filter((r) => r.review_status === 'approved' && !r.archived_at)
     const allLive = onBoard.filter((r) => r.progress === 'live')
     return {
-      ready: onBoard.filter((r) => r.progress === 'ready_to_announce').sort(byReleaseThenNewest('ready_at')),
-      live: allLive.filter((r) => liveWithin(r, LIVE_WHATS_NEW_DAYS)).sort(byReleaseThenNewest('live_at')),
-      older: allLive.filter((r) => !liveWithin(r, LIVE_WHATS_NEW_DAYS)).sort(byReleaseThenNewest('live_at')),
+      ready: onBoard.filter((r) => r.progress === 'ready_to_announce').sort(byNewest('ready_at')),
+      live: allLive.filter((r) => liveWithin(r, LIVE_WHATS_NEW_DAYS)).sort(byNewest('live_at')),
+      older: allLive.filter((r) => !liveWithin(r, LIVE_WHATS_NEW_DAYS)).sort(byNewest('live_at')),
     }
   }, [requests])
   const liveCard = (r) => (
@@ -122,8 +121,10 @@ function AnnouncementCard({ request: r, people, onOpen, section, action }) {
           <div style={{ fontSize: minor ? '13px' : '14px', color: minor ? 'var(--vfo-muted)' : 'var(--vfo-ink)', lineHeight: 1.6, marginTop: '10px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {writeup}
           </div>
+        ) : big || section === 'ready' ? (
+          <div style={{ fontSize: '13px', color: '#c98a14', fontWeight: 700, marginTop: '10px' }}>Needs its write-up</div>
         ) : (
-          <div style={{ fontSize: '13px', color: 'var(--vfo-faint)', fontStyle: 'italic', marginTop: '10px' }}>No write-up — minor change.</div>
+          <div style={{ fontSize: '13px', color: 'var(--vfo-faint)', fontStyle: 'italic', marginTop: '10px' }}>{minor ? 'No write-up — minor change.' : 'No write-up.'}</div>
         )}
         {meta.length > 0 && (
           <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', fontWeight: 600, marginTop: '10px', overflowWrap: 'anywhere' }}>{meta.join(' · ')}</div>

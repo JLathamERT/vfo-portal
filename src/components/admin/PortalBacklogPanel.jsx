@@ -274,8 +274,16 @@ export default function PortalBacklogPanel({ link }) {
       setNotice('A task always belongs to someone. Assign it to a lane instead.')
       return Promise.resolve()
     }
-    if (progress === 'ready_to_announce' && r.progress !== 'ready_to_announce' && !isTask(r) && !String(r.announcement || '').trim()) {
+    // Every item needs its write-up for Ready to announce, tasks too, and Big
+    // news needs one to go Live (Jake 2026-12-04).
+    const noWriteup = !String(r.announcement || '').trim()
+    if (progress === 'ready_to_announce' && r.progress !== 'ready_to_announce' && noWriteup) {
       setNotice(`Write up what "${r.title}" does before moving it to Ready to announce.`)
+      setOpenId(r.id)
+      return Promise.resolve()
+    }
+    if (progress === 'live' && r.progress !== 'live' && r.release_importance === 'big' && noWriteup) {
+      setNotice(`"${r.title}" is Big news: write up what it does before it goes Live.`)
       setOpenId(r.id)
       return Promise.resolve()
     }

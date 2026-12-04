@@ -18,7 +18,10 @@ export default function BacklogCard({ request: r, people, onOpen, draggable, onD
   // A task someone else gave you (Backlog 4c).
   const from = task && r.requester_admin_id !== r.assignee_admin_id
     ? (people[r.requester_admin_id] || 'a former admin') : null
-  const needsWriteup = !task && r.review_status === 'approved' && !r.archived_at && r.progress === 'done' && !String(r.announcement || '').trim()
+  // Requests and tasks alike (Jake 2026-12-04): in Review on its way to Ready to
+  // announce, in Ready to announce, or Big news anywhere.
+  const needsWriteup = r.review_status === 'approved' && !r.archived_at && !String(r.announcement || '').trim()
+    && (r.progress === 'done' || r.progress === 'ready_to_announce' || r.release_importance === 'big')
   const liveOn = r.progress === 'live' && r.live_at ? formatDate(String(r.live_at).slice(0, 10), '–') : null
   const departments = departmentsText(r.departments)
   // A press on a button inside never starts a drag of the card.
