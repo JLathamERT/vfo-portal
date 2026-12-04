@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-04 → 8 + 741 = **749**; past values in CHANGELOG)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-04 → 8 + 742 = **750**; past values in CHANGELOG)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -49,7 +49,7 @@ $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatc
 # 4. Type-check baseline — must be 0; --no-lock avoids the v5 deno.lock the bundler rejects (#112)
 & "$env:USERPROFILE\.deno\bin\deno.exe" check --no-lock supabase/functions/vfo-admin-api/index.ts   # or plain `deno` when it is on PATH
 
-# 5. Frontend build — expect exit 0. (v: 2026-12-02 → **57** route pages, never the dev-only `/phone-preview`; whether it is PUBLISHED is the live-* tag's answer (step 2), never this line's)
+# 5. Frontend build — expect exit 0. (v: 2026-12-04 → **57** route pages, never the dev-only `/phone-preview`; whether it is PUBLISHED is the live-* tag's answer (step 2), never this line's)
 cd C:\vfo-react; npm run build
 
 # 6. Pipeline smoke gate — hand it to the person running the chat in EXACTLY this form: THEIR portal email (TEAM table, TEAM_RULES.md), a literal <password>, never a token, never Read-Host
@@ -129,7 +129,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 - **#485** — **a webhook verifier that tries several secrets must RECORD which one matched:** **#487 / #319** — **`timeoutFor()`'s 60 s tier is keyed on the action NAME (`automation_*`), not on the work**, so any other long-running write silently gets the 20 s … (**#788**: book the money, answer, then run the rest)
 - **#252** — a revshare `share` is ALWAYS dollars of the TOTAL engagement. **#659 / #661** — every split reads ONE helper (`revshareBaseFor`), a base that can move after the money does is stamped at the payout, and a per-plan money switch leaves … **#660** — a refund button claims the row and reads the provider's existing refunds before making one (a key replays 24 h only). **#670** — `clients.status='lost'` is a MONEY GATE:
 - **#394** — the three legs are NOT prorated alike: **#465** — a cell rendered as THE RESIDUAL launders every payee the component has never heard of into itself and still sums to its header, so **enumerate payees from the …** **#468(b) is its inverse and the pair is the test:** **#466** — a SECOND WRITER reusing an existing type value conflates the two events permanently and every reader inherits it (`gc_add_credits` writes `"purchased"` for a …
-- **#609** — widening a money-like column to `numeric`: **#304** — `member_contribution` is a member-funded DISCOUNT and Member Share is entered ALREADY NET of it — never subtract or scale it again.
+- **#304** — `member_contribution` is a member-funded DISCOUNT and Member Share is entered ALREADY NET of it — never subtract or scale it again.
 - **#303** — NEVER initialise a payout-leg status to a TERMINAL value with the transfer behind a condition; use an exhaustive branch chain, and a non-terminal status is safe only if EVERY retry path accepts it.
 - **#377** — `"Pending"` is a POST-TRIGGER value the sweep RETRIES. **#380** — when a guard stops short-circuiting, re-audit every sibling leg's terminal check. **#441** — the same rule read from the other end:
 - **#265** — a stranded-leg rescue must verify the UPSTREAM leg resolved first. **#277** — a backfill of an already-collected payment MUST settle every leg its sweep can rescue. **#362** — a pre-settled leg is skipped FOREVER.
@@ -143,6 +143,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 - **#159 / #317 / #268 / #479** — verify `capabilities.transfers === 'active'` before a Connect transfer — **an account id is NOT a payable account** (the admin's "Set Up … **#488** — a Connect transfer flows **platform → its own connected account ONLY**, so a second company's share must be collected on the PLATFORM and FORWARDED, never … **#489** — a fixed `Idempotency-Key` replays Stripe's FIRST response for **24 h including an ERROR body**, so one environmental refusal locks the retry out until tomorrow …
 - **#396 / #397 / #552** — reminder ladders count BUSINESS days via `businessDelayCutoffIso`. **#773** — a ladder chasing "not succeeded" chases CLEARING payments too.
 - **#819** — every payment kind stamps its `*_made_at` (card success / ACH start, only while empty) and clears it on failure; Accounting files by it.
+- **#823** — a Stripe event matched by customer `.maybeSingle()` books nothing when two rows share it; tax matches by plan id.
 
 **Data loss**
 - **#206** — Supabase blocks direct SQL `DELETE FROM storage.objects`. **#305** — `client_tax_progress.tax_specialist_id` is FK ON DELETE SET NULL and NULL means PLAN-LEVEL, so a naive specialist delete orphans progress rows and corrupts …
@@ -177,7 +178,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | Logins, sessions, roles, gates · **member portal tiers** (Tier 1 / 2 / 3 positive lists, a type on none cannot sign in, `MEMBER_TIER2_ACTIONS`, gate 6d, L6) · **corporate members** (lead's portal, view only, 6b2, *v: 2026-11-30*) · **two-step sign-in**, session ending (*v: 2026-12-02*) | [architecture/04-auth-and-sessions.md](architecture/04-auth-and-sessions.md) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L6 |
 | **Feature switches** (`portal_feature_flags`): every key, what it gates, how it is flipped | [flows/feature-switches.md](flows/feature-switches.md) |
 | `api.js`, orchestration, caching, timeouts | [architecture/06-orchestration-files.md](architecture/06-orchestration-files.md) |
-| Tax pipeline (**any** step, incl. the **Rapid Route**, the **Feature Switches** `portal_licensing` / `tpom_additional_benefits` / `tax_reminders` … | [flows/tax-planning.md](flows/tax-planning.md) · plan status, form picker: [flows/tax-plan-status.md](flows/tax-plan-status.md) |
+| Tax pipeline (**any** step, incl. the **Rapid Route**, the **Feature Switches** `portal_licensing` / `tpom_additional_benefits` / `tax_reminders` … | [flows/tax-planning.md](flows/tax-planning.md) · plan status, Re-engage, form picker: [flows/tax-plan-status.md](flows/tax-plan-status.md) |
 | **The public VFO Tax Diagnostic** (`/tax-diagnostic`, **pay-first since 2026-09-30** — auto-approve, a lead's Confirm / Deny + refund, Dismiss, the admin Tax Diagnostics page (tabs … | [flows/tax-intake.md](flows/tax-intake.md) · plan of record [plans/direct-tax-planning/README.md](plans/direct-tax-planning/README.md) |
 | **SDP - Advanced Tax Strategy Governance** — SDP's own clients: agreement, retainer (runs year after year), impact fees, sweep, split, Accounting > SDP ATSG; `sdp_atsg_*` tables (*v: 2026-11-20*) | [flows/sdp-atsg.md](flows/sdp-atsg.md) · [tables/tax.md](tables/tax.md) (SDP ATSG tables) |
 | **Portal Backlog** — More ▾ tab: requests, review, board, likes, Also tell, write-ups, archive, `BACKLOG_*` bells (*v: 2026-12-03*) | [flows/portal-backlog.md](flows/portal-backlog.md) · [tables/portal-backlog.md](tables/portal-backlog.md) |

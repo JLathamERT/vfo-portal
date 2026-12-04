@@ -24,7 +24,7 @@ The **Status bar** on the plan page ([`TaxPlanStatus.jsx`](../../src/components/
 
 - **Who:** admins on any plan (`tax_plan_status_load` / `_set`, `ADMIN_ONLY_ACTIONS`); a member on their OWN Direct plan through the `tax_direct_plan_status_*` twins (`directMemberHandler`). **Tax planners no longer can:** `msm_update_tax_status` is gone.
 - **`tax_plan_status_set`** (`actions/tax/plan-status.ts`): `{ tax_plan_id, to, send_email, message, skip_reason, check_back_on, next_tax_year }`, `to` = `paused` / `stopped` / `next_tax_year` / `completed` / `live`.
-  1. Checks: a closed plan can't be paused; Pause needs a future check-back date; Next tax year needs a year later than the plan's own; a refunded plan, a Lost client's plan, or a plan whose client has another open plan can't go back to `live`.
+  1. Checks: a closed plan can't be paused; Pause needs a future check-back date; Next tax year needs a year later than the plan's own; a refunded plan, a Lost client's plan, or a plan whose client has another open plan can't go back to `live` (a plan refunded at Client decision 1 comes back through **Re-engage**, below).
   2. Paused, Stopped and Next tax year need the email, or the reason there is none.
   3. **The change is claimed first** (an update guarded on the status, kind and check-back date it read), then the email is sent. A failed send puts the old status back, so a double click never emails twice and a status never changes without its email.
   4. Logged in `client_tax_plan_status_log`: from, to, who, the whole email or why not.
@@ -55,6 +55,17 @@ The **Status bar** on the plan page ([`TaxPlanStatus.jsx`](../../src/components/
 ## Next tax year list
 
 Client Overview, tax section ([`NextTaxYearList.jsx`](../../src/components/admin/tax/NextTaxYearList.jsx), `tax_next_year_list`). **The rule: if we hold money for work not done, the same plan comes back; if not, it is a new plan with a new fee** (plan of record section 8). The list shows *Continue this plan* and *Start [year] plan*, the likely one as the main button. A client who already has another open plan is offered neither; a moved plan leaves the list once the client has a newer plan.
+
+## Re-engage a refunded plan (2026-12-04)
+
+A client who took the refund at Client decision 1 and comes back continues on the SAME plan at a new fee. Code: `actions/tax/reengage.ts` (`tax_plan_reengage`, `ADMIN_ONLY_ACTIONS`, role-checked in the handler too); the pop-up is `ReengageModal.jsx`, opened from the **Client wants to re-engage** row on the Client decision 1 step.
+
+- **Offered only when** (`reengageBlocker`): the retainer was refunded (`refund_status='succeeded'`) at Client decision 1 (`decision1State` is `refund`), no retainer share was paid, there is no later payment and no fee arrangement, and the plan has its Stripe customer and payment link. The client must not be Lost and must have no other open plan.
+- **The fee:** the team types one figure. On a member-paying classic plan (not Direct) it is the client's price (gross) and we request 2/3 of it, like the pricing step. The fee is split 50/50, retainer now and implementation later, at any amount (never a 3-payment schedule). The shares: the fixed member-pays split on a member-paying plan (`memberPaysTaxSplitColumns`), otherwise each share moves with the total like Amend fee (`scaleShares`). `preview: true` returns the split, the shares and the email without writing.
+- **On send:** the plan's earlier retainer and refund are kept in `client_tax_reengagements`; the plan goes back to `live` at the new fee with the retainer slot and the refund cleared, `post_review_decision='Continue - Revenue Share'` with no client decision, a NEW `post_review_decision_token` (the old Client decision 1 email's buttons stop working), `reengaged_at` stamped, the payment reminders counted from now, and a status-log row. Then `TAX_reengage_payment` (or `|member` to the member) goes in Send mode with the normal `/tax-pay` link. A failed send keeps the re-engaged plan and offers **Resend payment request** (`resend: true`).
+- **When the new retainer has cleared** and its invoice and receipt exist, `invoice-receipt.ts` calls `continueReengagedPlan`: one guarded write records `post_review_client_decision='Confirmed'`, then `continueAfterClientDecision1` runs as for a Continue click (the shares, the confirmation email, the Client decision 2 ask). A card clears at once; a bank payment when it settles.
+- **Locked in:** the payment email says the retainer can't be refunded again, and `refund.ts` / `set-refund-override.ts` refuse a re-engaged plan. The Client decision 1 reminder ladders skip it.
+- **Payments:** the earlier retainer and its refund stay as rows in Accounting > Payments and the client's and member's Payments (`utils/tax-reengage-history.ts`).
 
 ## The automatic client status
 
