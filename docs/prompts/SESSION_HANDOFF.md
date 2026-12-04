@@ -1,5 +1,5 @@
 <!-- CANONICAL COPY of the VFO mid-session handoff prompt. Run it with `/handoff` (the command file in both repos reads THIS file), or paste it, at the END of a chat
-     that is getting long but is NOT ready to ship. Edit here only, in a worktree, through a PR. Last updated: 2026-11-05 (work that outlives the branch is an Issue); 2026-11-04 (a test build left on the test site is OWED); 2026-11-01 (two-person workflow: /handoff and /start, the By line, a test build left on live is OWED, the dev server stopped by port; 2026-10-28: open the next chat from the branch's worktree, #686). -->
+     that is getting long but is NOT ready to ship. Edit here only, in a worktree, through a PR. Last updated: 2026-12-04 (the Backlog item line); 2026-11-05 (work that outlives the branch is an Issue); 2026-11-04 (a test build left on the test site is OWED); 2026-11-01 (two-person workflow: /handoff and /start, the By line, a test build left on live is OWED, the dev server stopped by port; 2026-10-28: open the next chat from the branch's worktree, #686). -->
 
 # MID-SESSION HANDOFF — close this chat without shipping
 
@@ -26,6 +26,7 @@ Branch (both repos): <branch name>
 React worktree:  C:\vfo-react\.claude\worktrees\<name>
 Edge worktree:   C:\vfo-edge-functions\.claude\worktrees\<name>
 Last commit:     <sha> <subject>          Uncommitted: <none | list the files>
+Backlog item:    <#id and title on the live Portal Backlog, or "none yet">
 
 DONE:      <bullet or two — what is finished and verified>
 STOPPED AT: <where the work paused - the precise resumption point, concretely>
