@@ -8,6 +8,16 @@
 
 ---
 
+## 2026-12-04 — Movement sub-tab: only the table's types count; Back returns to the Movement page — by Jake
+
+**Why.** On the first live look Jake saw Legacy TBM and FAC Historic counted under "Other member types", and a name clicked on the Movement cards opened the profile with "Back to list", which went to Advisor / Accountant Search.
+
+**What changed (website only).**
+- Only members whose type on the day is a row of the table count; the "Other member types" group is gone. Moving between a counted and an uncounted type is ±1 in Up / Downgrade and listed under *Moved into or out of the counted types*, so the rows still add up. Renewals and the member picker use the members counted today.
+- The Movement cards' name links carry `origin=advisor_kpis` / `accountant_kpis`; `AdminPortal` honours both, and Back reopens the KPI page, which remembers its sub-tab and period for the session. The member profile's back link now reads **Back** everywhere (it still returns to the list when there is no origin).
+
+**Checked.** Click-tested by Jake on the dev server: both Movement tabs, Back from a New member on October 2026 to the same tab and month, Back from Advisor Search unchanged.
+
 ## 2026-12-04 — Advisor / Accountant Movement sub-tab (the monthly member report), "Count" sub-tab names, and the test site's Reset everyone working again — by Jake
 
 **Why.** Paul asked (Dec 3) for the month-end email's member table straight from the portal: the totals on the 1st, the month's movements (new, lost, removed, up / downgrades), the totals at month end, split advisors / accountants, month by month, with renewals and every movement itemised, and now including Financial Collaborators and VFO Associates. Jake also wanted the first KPI sub-tab named for what it shows, since every sub-tab is a KPI.
