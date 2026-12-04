@@ -23,14 +23,12 @@ export const RELEASE_IMPORTANCE = [
   { key: 'minor', label: 'Minor' },
 ]
 export const releaseImportanceLabel = (v) => RELEASE_IMPORTANCE.find((o) => o.key === v)?.label || 'Normal'
-const RELEASE_RANK = { big: 0, normal: 1, minor: 2 }
 
-// The What's new tab's order in each section: Big news, then Normal, then
-// Minor; within a level, newest first by `field` (ready_at or live_at).
-export function byReleaseThenNewest(field) {
+// The What's new tab's order in each section: newest first by `field`
+// (ready_at or live_at), whatever the release importance (Jake 2026-12-04;
+// Big news went first until then, and still stands out by its gold card).
+export function byNewest(field) {
   return (a, b) => {
-    const r = (RELEASE_RANK[a.release_importance] ?? 1) - (RELEASE_RANK[b.release_importance] ?? 1)
-    if (r) return r
     const da = a[field] || '', db = b[field] || ''
     return db.localeCompare(da) || (b.id - a.id)
   }

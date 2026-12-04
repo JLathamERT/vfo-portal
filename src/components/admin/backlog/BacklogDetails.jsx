@@ -138,7 +138,7 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
           ) : (
             <>
               <div style={{ fontSize: '12px', color: 'var(--vfo-faint)', marginBottom: '8px', lineHeight: 1.45 }}>
-                What the finished change does, in words ready to announce. Things change between the request and the work, so keep it current. {task ? 'Optional for a task.' : 'Needed before Ready to announce.'}
+                What the finished change does, in words ready to announce. Things change between the request and the work, so keep it current. Needed before Ready to announce, and for Big news.
               </div>
               <textarea aria-label="What it does" rows={5} value={writeup} onChange={(e) => { setWriteup(e.target.value); setWriteupState('') }}
                 placeholder="For example: Members can now..." style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5 }} />
@@ -309,12 +309,17 @@ const FIELD_NAMES = { title: 'title', request_text: 'description', departments: 
 // Written by scripts/portal-backlog-title-fix.sql (edge repo), with no actor.
 const TITLE_FIX_NOTE = 'Title replaced (imported title was cut off)'
 const isTitleFix = (e) => e.kind === 'edited' && e.actor_admin_id == null && e.note === TITLE_FIX_NOTE
+// Written by migration 20261204220000_portal_backlog_departments.sql (edge
+// repo), with no actor: the move onto the new department list (Jake 2026-12-04).
+const DEPT_FIX_NOTE = 'Department moved to the new list'
+const isDeptFix = (e) => e.kind === 'edited' && e.actor_admin_id == null && e.note === DEPT_FIX_NOTE
 
 function describe(e, people) {
   const col = (v) => { const c = parseColumn(v); return columnName(c.progress, c.assignee, people) }
   if (e.kind === 'moved') return `Moved from ${col(e.from_value)} to ${col(e.to_value)}`
   if (e.kind === 'approved' && e.to_value) return `Approved into ${col(e.to_value)}`
   if (isTitleFix(e)) return TITLE_FIX_NOTE
+  if (isDeptFix(e)) return `${DEPT_FIX_NOTE}: ${e.to_value || '–'}`
   if (e.kind === 'edited' && e.note) return `Edited ${e.note.split(', ').map((f) => FIELD_NAMES[f] || f).join(', ')}`
   // Before Backlog 5a an archive carried the announced date; since then it is
   // just "Archived", and Mark as announced carries the date.
@@ -348,11 +353,11 @@ function History({ request, people }) {
             {e.kind === 'restored' && e.from_value && (
               <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '2px' }}>Had been announced on {formatDate(e.from_value, '–')}</div>
             )}
-            {isTitleFix(e) && e.from_value && (
+            {(isTitleFix(e) || isDeptFix(e)) && e.from_value && (
               <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '2px', overflowWrap: 'anywhere' }}>Was: {e.from_value}</div>
             )}
             <div style={{ fontSize: '11.5px', color: 'var(--vfo-faint)', marginTop: '2px' }}>
-              {e.kind === 'imported' ? 'Sheet import' : isTitleFix(e) ? 'Title clean-up' : (people[e.actor_admin_id] || 'A former admin')} · {formatDateTime(e.created_at, '–')}
+              {e.kind === 'imported' ? 'Sheet import' : isTitleFix(e) ? 'Title clean-up' : isDeptFix(e) ? 'Department refresh' : (people[e.actor_admin_id] || 'A former admin')} · {formatDateTime(e.created_at, '–')}
             </div>
           </div>
         </div>

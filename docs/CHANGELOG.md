@@ -8,6 +8,18 @@
 
 ---
 
+## 2026-12-04 — Portal Backlog: fourteen departments, What's new newest first, write-ups for tasks and Big news, the chats hand over the backlog task and its write-up — by Jake
+
+**Why.** Jake's four backlog edits: the eleven departments were the old sheet's and no longer matched the portal (a catch-all "General Update" held a fifth of the items); What's new put Big news above newer items; a Big news dev task sat in Ready to announce with "No write-up — minor change." under it, because a task's write-up was optional; and the team should see every chat's work on the backlog without Jake writing it up himself.
+
+**What changed.**
+- **Departments:** fourteen, one per area of the portal (Member Portal, Client Portal & CIQ, Advisor & Accountant Onboarding, Partnership Fast Track, MSM & 90 Day Plans, Holistic Planning, Tax Planning, Specialists, Growth Credits, Website / Plugin, Events, Accounting & Payments, Emails & Notifications, Admin Tools), in `constants/portal-departments.ts` and `portalDepartments.js`. Migration `20261204220000_portal_backlog_departments.sql` (data only) moves every item, in every state: a hand-picked department for each General Update item and a few others (by id AND exact title, so nothing else can match), a rename for the rest, one History line each ("Department moved to the new list", by "Department refresh").
+- **What's new:** both sections newest first (`byNewest`); Big news keeps its gold card.
+- **Write-ups:** a task needs one to enter Ready to announce, like a request; Big news can't be set without one, can't have it cleared, and can't go Live without one (server and page). Cards show "Needs its write-up" for tasks too; What's new says it on a Big news or Ready item without one, "No write-up — minor change." only on Minor, "No write-up." otherwise.
+- **The chats:** `SESSION_STARTER.md` (*Once the plan is approved*) reads live's open backlog items and names the one the work belongs to, or gives a plain Title / Description / Department block for Add dev task; `SESSION_HANDOFF.md` carries `Backlog item:`; `SESSION_WRAPUP.md` Part 6 ends with the item's plain-English write-up, a Release importance and where to move the card.
+
+**Checked.** Website build, `deno check` 0, action count 753 (unchanged). Branch on Jake's test copy (`vfo-admin-api-jake` v178). The migration ran on the test site over eight seeded test items with old departments (the hand-picked, renamed, several-department, empty and unmatched cases): each landed as expected with one History line; the seeded items were deleted afterwards. **Not click-tested:** Jake skipped the click-through, so the new write-up refusals and the What's new order are proven by `deno check` and the build only.
+
 ## 2026-12-04 — Movement sub-tab: Full / Limited Members, stronger totals, names in table order — by Jake
 
 **What changed (website only, Jake's edits after the live look).** The groups are **Full Members - Advisors / Accountants** and **Limited Members - Advisors / Accountants** (totals "Total Full Members" / "Total Limited Members", the strip says "Full Members"). A group's total row has a light blue fill and a blue rule; the grand total is a solid navy bar. The lists under the table show names only (no member number) and follow the table's row order (Implementation first), then name; renewals the same. "Joined", "Left", "Not counted" and the strip's words are capitalised. Click-tested by Jake on the dev server.

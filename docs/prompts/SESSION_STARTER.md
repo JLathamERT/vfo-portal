@@ -1,4 +1,4 @@
-<!-- CANONICAL COPY of the VFO session starter. Run it with `/start <task>` (the command file in both repos reads THIS file), or paste it. Edit here only, in a worktree, through a PR. Last updated: 2026-11-12 (each person's own test backend: state it, bring it to this chat's build, the dev server's Backend line); 2026-11-05 (owed work is in GitHub Issues, the hub is read whole); 2026-11-04 (all testing on the test site: the dev server, the entrypoint checks); 2026-11-04 (STEP 0 item 5: check the deploy keys' expiry dates); 2026-11-03 (STEP 0 item 4: read the plan of record the task belongs to); 2026-11-01 (two-person workflow: every standing rule moved to docs/TEAM_RULES.md, /start, leftover dev servers listed at start, which build is live stated at start; 2026-10-31: the 2b freshness check is re-run before EVERY deploy, #702). -->
+<!-- CANONICAL COPY of the VFO session starter. Run it with `/start <task>` (the command file in both repos reads THIS file), or paste it. Edit here only, in a worktree, through a PR. Last updated: 2026-12-04 (once the plan is approved: the Portal Backlog task, read from live, or a Title / Description / Department block); 2026-11-12 (each person's own test backend: state it, bring it to this chat's build, the dev server's Backend line); 2026-11-05 (owed work is in GitHub Issues, the hub is read whole); 2026-11-04 (all testing on the test site: the dev server, the entrypoint checks); 2026-11-04 (STEP 0 item 5: check the deploy keys' expiry dates); 2026-11-03 (STEP 0 item 4: read the plan of record the task belongs to); 2026-11-01 (two-person workflow: every standing rule moved to docs/TEAM_RULES.md, /start, leftover dev servers listed at start, which build is live stated at start; 2026-10-31: the 2b freshness check is re-run before EVERY deploy, #702). -->
 
 # VFO SESSION STARTER
 
@@ -71,6 +71,25 @@ A chat ending and the work shipping are **not** the same event, and conflating t
 **Proactively offer the handoff** when a chat has run long, when a phase completes and the next one is unrelated, or when the person says they want a fresh chat — and when they ask for it, produce the block exactly as `/handoff` would. Never suggest a wrap-up as a way to end a chat that is not ready to merge.
 
 **The person decides when the work ships — nothing else triggers it.** Never start a wrap-up on your own. When the person runs `/wrapup` (or pastes the wrap-up prompt), complete it in full; it ends with stopping this chat's dev server and removing the worktrees once the release is confirmed.
+
+---
+
+## ONCE THE PLAN IS APPROVED — THE PORTAL BACKLOG TASK
+
+Every piece of work that changes the portal has an item on the live Portal Backlog (More ▾ → Portal Backlog), so the team can see it (Jake 2026-12-04). As soon as the person approves the plan, and before the first edit:
+
+1. **Look for one already there.** Read live's open items (read-only, MCP `execute_sql` on `ejpsprsmhpufwogbmxjv`):
+   `select id, kind, review_status, progress, title, departments from portal_requests where review_status in ('pending','approved') and archived_at is null order by id;`
+2. **One covers this work:** name it (#id, its title, where it sits) and stop there, unless it has no department: then give the one department to add with its Edit. Say "move it to Working on" if it is not there yet.
+3. **None does:** give the person this block, to paste into **Add dev task** (the **+** on their lane's To do):
+   ```
+   Title:       <a short name for the change, 140 characters at most>
+   Description: <one to three plain sentences: what is changing, for whom, and why>
+   Department:  <exactly one name from src/components/admin/backlog/portalDepartments.js>
+   ```
+   Write it for the whole team, not for a developer: everyday words, no file, table, action or version names, no "Phase 2". It names who it is for ("Members", "the tax team", "admins") and what they will get.
+
+Skip this for a chat that changes nothing in the portal (a question, a data look-up), and for a `CONTINUING` chat whose handoff names its backlog item already. Keep the item's number: the handoff carries it and the wrap-up ends with its write-up.
 
 ---
 

@@ -1,18 +1,22 @@
-// The Portal Backlog's departments and chip colours, in the old sheet's order.
+// The Portal Backlog's departments, one per area of the portal (Jake
+// 2026-12-04; the old sheet's eleven until then), with their chip colours.
 // The backend validates against the same list in constants/portal-departments.ts
 // (edge repo) — change both together.
 export const PORTAL_DEPARTMENTS = [
-  { name: 'Member Settings', color: '#E0E0E0' },
-  { name: 'Onboarding', color: '#BFDDF5' },
-  { name: 'MSM', color: '#F9C9A8' },
+  { name: 'Member Portal', color: '#E0E0E0' },
+  { name: 'Client Portal & CIQ', color: '#1F5C6B' },
+  { name: 'Advisor & Accountant Onboarding', color: '#BFDDF5' },
+  { name: 'Partnership Fast Track', color: '#0B5AB0' },
+  { name: 'MSM & 90 Day Plans', color: '#F9C9A8' },
   { name: 'Holistic Planning', color: '#0F6B3E' },
   { name: 'Tax Planning', color: '#B00000' },
-  { name: 'Partnership FT', color: '#0B5AB0' },
-  { name: 'CIQ', color: '#1F5C6B' },
-  { name: 'GCM', color: '#E1CDF0' },
   { name: 'Specialists', color: '#C7DDE0' },
+  { name: 'Growth Credits', color: '#E1CDF0' },
   { name: 'Website / Plugin', color: '#FCE7A2' },
-  { name: 'General Update', color: '#3A3A3A' },
+  { name: 'Events', color: '#F5D0DC' },
+  { name: 'Accounting & Payments', color: '#CDEBD3' },
+  { name: 'Emails & Notifications', color: '#D6DCF5' },
+  { name: 'Admin Tools', color: '#3A3A3A' },
 ]
 
 const BY_NAME = Object.fromEntries(PORTAL_DEPARTMENTS.map((d) => [d.name, d]))
