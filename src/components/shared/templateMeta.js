@@ -357,7 +357,7 @@ export const TEMPLATE_META = {
     ['member_connect_setup', 'Member payout setup — Stripe Connect onboarding link so they can receive revenue share', 'To: Member'],
   ],
   'CONNECT_PAYOUT': [
-    ['manual_connect_payment', 'Accounting > Manually sent Stripe Connect Payment — confirms the amount and memo to whoever was paid (member, specialist, tax planning group or strategic partner)', 'To: Recipient'],
+    ['manual_connect_payment', 'Accounting > Manual Stripe Connect Transfer — confirms the amount and memo to whoever was paid (member, specialist, tax planning group or strategic partner)', 'To: Recipient'],
   ],
   'SPECIALIST_PAYOUT': [
     ['specialist_connect_setup', 'Specialist payout setup — Stripe Connect onboarding link so they can receive revenue share'],

@@ -8,6 +8,32 @@
 
 ---
 
+## 2026-12-07 — Leaderboards; refunds show on Tax Planning Revenue; every Tax row adds up to Received — by Jake
+
+**Why.** Portal 2027 piece 3 (plan → [plans/portal-2027/README.md](plans/portal-2027/README.md)): the sheets' member leaderboards, in the portal from 1 January 2027. While testing, Jake found Tax Planning Revenue never showed a refund, and set two rules for the revenue pages: refunds always show, and Received always equals the sum of the other money columns. (Piece 2, importing 2026 from the sheets, was built, tested, and then cancelled by Jake the same day; it never touched live and was taken out of both repos.)
+
+**What changed (website, plus three columns in one backend read).**
+- **Leaderboards** (More ▾ → Leaderboards, Accounting grant): Revenue (VFO Specialists, No Rebate, Holistic, Tax Planning, Total), Deals (VFO Specialists, VFO Services, Total) and Specialist Count, for a year or a month, from 2027 (the test site also 2026). A switch adds corporate members into their lead or shows them apart, on every board. Built on the Revenue pages' own loads and calculations, in their table style with a Totals row. Elite Resource Team always listed.
+- **Refunds:** Tax Planning Revenue draws each refunded retainer as its own negative Refund row in the month it went back, taking the retainer's shares back off (the retainer's legs read "refunded"), and each fee-reduction refund out of Elite VFO Income. On live: 9 refunds, $80,364, had been counted as money in. Negative shares print (-$550.00) instead of a dash. `tax_planning_load` selects the refund columns.
+- **Received = sum:** a 3-payment plan's retainer split is shared between its Initial and Final Retainer rows by the cash each brought in; a portal licence's $300 stays in Elite VFO Income. Holistic already added up. Tax Reconciliation and the Tax KPI VFO revenue figure follow.
+
+**Checked.** Leaderboards click-tested by Jake on the dev server (test site, an Already-paid test payment with a No Rebate line). The refund and sum rules checked by running the page's own calculation on live-shaped plans (four refunded plans each net to $0.00; 3-payment, licence and partial-refund rows each add up); the test site has no refunded or 3-payment tax plan to click through. Website build OK; `deno check` 0.
+
+## 2026-12-07 — Portal 2027 piece 1: No Rebate per specialist deal, partner commission recorded, the Introductions tab with Pay this introducer — by Jake
+
+**Why.** From 1 January 2027 the portal replaces the revenue sheets (plan → [plans/portal-2027/README.md](plans/portal-2027/README.md), Portal Backlog #79). The sheets tracked three things the portal did not: which specialist deals are No Rebate, the partner commission on each member share, and the monthly introduction payments. The leaderboards and statements need all three.
+
+**What changed.** Flow → [flows/specialist-revenue-records.md](flows/specialist-revenue-records.md).
+- **No Rebate** (a house `Switch` under each member line of the SpecRev form, not on inter-company): the member's figure goes to `no_rebate_member_share` and `member_share` is 0. It is never charged, paid or added to Money Mapping (the payout engine closes it as `no_payout_due`), and the form's totals leave it out. The ERT / VFOS share is charged and paid as normal. Replaces the sheets' separate "-NRA / -NRB" member numbers.
+- **Partner commission, recorded only:** stamped on each SpecRev line at save (`utils/specialist-revenue-commission.ts`): rate × (ERT + VFOS share). An accountant's one member connection at 10%, else the introducer at their Introducer Benefit %. None on a No Rebate line or on *Record deals*. The form previews it and the request detail shows it. Monthly plans stamp it once, and both webhook copies carry it onto each month. Checked against all 15 commission rows in the 2026 sheets.
+- **Members:** `double_accreditation` (Revenue card) and `introduction_type` (Introductions card, six values).
+- **Introductions tab** (Profile ▾, the introducer): every member they introduced, with each one's payment history; **Pay** (Accounting tab admins) asks *Pay this introducer?* for a month and amount (pre-filled from the last payment) and sends a manual Stripe payment, one per introduced member per month. New table `member_introduction_payments`, actions `member_introductions_load` / `member_introduction_pay` (753 → 755).
+- **Management fee:** briefly added as a line Type and removed the same day at Jake's word. It is not in the portal (`20261207190000_drop_revenue_type.sql` drops the test site's column; a no-op on live).
+
+**Migrations** (edge): `20261207180000_revenue_records_2027.sql`, `20261207190000_drop_revenue_type.sql`, `20261207200000_no_rebate_member_share.sql`. Test site applied; deny-all RLS on the new table, anon probe `*/0`, security advisor at its baseline. **Live: not applied.**
+
+**Checked by Jake on the dev server** (test site, `vfo-admin-api-jake`): a bank-transfer request with three member lines: an introduced advisor (10% commission to the introducer), an accountant (10% to the connected member), and a No Rebate line (tracked only, out of the totals and the charge, no commission); the request detail; the Introductions tab; a sandbox $25 payment for the month (Paid, confirmation email); the same month again refused.
+
 ## 2026-12-07 — VFO Tax Planning: the Tax 5 Amend fee step opens at Client decision 2 in the admin portal — by Jake
 
 **Why.** A VFOS liaison asked (2026-12-04) to amend a client's fee as soon as it is agreed, without first answering the Tax Team's two specialist steps (*VFO specialist introductions / discussions*, *Confirm ready for implementation*), which can wait weeks and let the change be forgotten. The Tax 5b **Amend fee** step sat behind the whole Post Allocation lock, which waits for *Confirm ready* to be Yes or Undecided.

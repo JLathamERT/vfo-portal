@@ -195,7 +195,7 @@ Sandbox switching is per-pipeline and per-action: handlers read `pipeline_sandbo
 | `POST /v1/transfers` | **SpecRev ERT share** — forwards a line's `ert_share` from the VFO Services balance to ERT's connected account (2026-09-11) | `utils/specialist-revenue-payout.ts` (the ERT loop, after the member loop) |
 | `POST /v1/checkout/sessions` | **Tax intake deposit** — $500 by ACH or $515.24 by card, NO customer (2026-09-17; card-or-ACH 2026-09-23) | `actions/tax/intake-deposit-checkout.ts` (the `/tax-deposit-pay` choice page — every route) |
 | `POST /v1/transfers` | **Tax intake deposit team share** — $250 of the $500 forwarded to the planner's group when "Tax planner review complete" is saved `Proceed with tax planning` (2026-09-17; trigger moved off the Green/Red Proceed 2026-09-21, decision 27) | `utils/tax-deposit-team-share.ts` (from `save-task.ts`, `allocate-planner.ts`, `revshare-sweep.ts`) |
-| `POST /v1/transfers` | **Manual Connect payment** — Accounting → Manually sent Stripe Connect Payment: a hand-typed amount from the VFO Services balance to any member / specialist / tax planning group / strategic partner Connect account (2026-10-05) | `actions/payouts/manual-connect-payment.ts` (`manual_connect_payment_send`) |
+| `POST /v1/transfers` | **Manual Connect payment** — Accounting → Manual Stripe Connect Transfer: a hand-typed amount from the VFO Services balance to any member / specialist / tax planning group / strategic partner Connect account (2026-10-05) | `actions/payouts/manual-connect-payment.ts` (`manual_connect_payment_send`) |
 | `GET /v1/accounts/{id}` | **Transfers-capability probe** before any Connect transfer — true only when `capabilities.transfers === 'active'`; never throws. Probed once per request on the ERT leg, and before every manual Connect payment (`manual_connect_payment_send`) | `utils/connect-payout-readiness.ts` `connectTransfersActive` (shared with `automation_CONTRACT_revshare` + `automation_TAX_revshare`) |
 | `POST /v1/charges/<destination_payment>` **with header `Stripe-Account: <ERT acct>`** | Copies an ERT transfer's description + metadata onto the payment Stripe created on **ERT's** side, which is otherwise bare (2026-09-11). Best-effort — never affects payout status. Also used for the deposit team share and the manual Connect payment (`Stripe-Account: <recipient acct>`) | `utils/ert-destination-memo.ts` `stampErtDestinationPayment` |
 
@@ -555,11 +555,11 @@ Probe `capabilities.transfers` first; the ERT-side memo is stamped after (`stamp
 
 ### Manual "Send funds to ERT" catch-up transfer — REMOVED 2026-10-05
 
-`specialist_revenue_ert_transfer` was a superadmin-only, hand-typed transfer to ERT's connected account for money collected before the ERT share column existed (fired live twice, $4,119.77 and $978.68). Removed with its Specialist Revenue section on Jake's instruction; the automatic ERT-share leg above is unaffected. Its shape (probe first, per-form `client_ref` idempotency key, destination memo stamp) lives on in the Accounting **Manually sent Stripe Connect Payment** page — see CHANGELOG 2026-10-05.
+`specialist_revenue_ert_transfer` was a superadmin-only, hand-typed transfer to ERT's connected account for money collected before the ERT share column existed (fired live twice, $4,119.77 and $978.68). Removed with its Specialist Revenue section on Jake's instruction; the automatic ERT-share leg above is unaffected. Its shape (probe first, per-form `client_ref` idempotency key, destination memo stamp) lives on in the Accounting **Manual Stripe Connect Transfer** page — see CHANGELOG 2026-10-05.
 
-### Manually sent Stripe Connect Payment (2026-10-05)
+### Manual Stripe Connect Transfer (2026-10-05)
 
-Accounting → **Manually sent Stripe Connect Payment** sends a hand-typed amount to **anyone holding a Connect account id** — `members` / `experts` / `tax_planning_groups` / `strategic_member_groups` `.stripe_account_id` — from the **VFO Services** platform balance (`manual_connect_payment_send`, `actions/payouts/manual-connect-payment.ts`; gate = the Accounting tab grant, not superadmin):
+Accounting → **Manual Stripe Connect Transfer** sends a hand-typed amount to **anyone holding a Connect account id** — `members` / `experts` / `tax_planning_groups` / `strategic_member_groups` `.stripe_account_id` — from the **VFO Services** platform balance (`manual_connect_payment_send`, `actions/payouts/manual-connect-payment.ts`; gate = the Accounting tab grant, not superadmin):
 
 ```
 POST /v1/transfers

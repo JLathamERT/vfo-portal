@@ -53,6 +53,8 @@ import AccountingCombinedPanel, { PILL_KEY as ACCOUNTING_PILL_KEY } from '../com
 import OutstandingLinksPanel from '../components/admin/OutstandingLinksPanel'
 import HeldPayoutsPanel, { HeldPayoutsLabel } from '../components/admin/HeldPayoutsPanel'
 import SpecialistRevenueAutomationPanel from '../components/admin/SpecialistRevenueAutomationPanel'
+import LeaderboardsPanel from '../components/admin/LeaderboardsPanel'
+import StatementsPanel from '../components/admin/StatementsPanel'
 import GrowthCreditsPanel from '../components/admin/GrowthCreditsPanel'
 import GrowthCreditsAccountingPanel from '../components/admin/GrowthCreditsAccountingPanel'
 import MoneyMappingAccountingPanel from '../components/admin/MoneyMappingAccountingPanel'
@@ -77,7 +79,7 @@ const PROFILE_ORIGIN_TABS = ['member_overview', 'client_overview', 'accounting',
 // Every accountingSection key the Accounting tab renders a block for. Used only by
 // the fallback card below, so a stale sessionStorage key can never blank the page.
 const ACCOUNTING_SECTIONS = [
-  'payments', 'manual_connect_payment',
+  'payments', 'manual_connect_payment', 'statements',
   'specialist_revenue', 'specialist_payment_input', 'specialist_recurring', 'specialist_deposits', 'specialist_reconciliation', 'specialist_held_payouts',
   'specialist_license', 'specialist_bg',
   'holistic_revenue', 'holistic_reconciliation', 'holistic_held_payouts',
@@ -101,7 +103,7 @@ export default function AdminPortal() {
   const [activeTab, setActiveTab] = useState(() => {
     const t = sessionStorage.getItem('adminActiveTab')
     // Never restore an admin into a tab they lack.
-    if (!canSeeTab(t === 'payments' ? 'accounting' : t)) return null
+    if (!canSeeTab(t === 'payments' || t === 'leaderboards' ? 'accounting' : t)) return null
     if (t === 'staging' && !IS_STAGING) return null
     if (t === 'members') return 'advisors'
     // Legacy: the standalone Payments tab is now a sub-tab of Accounting.
@@ -454,6 +456,14 @@ export default function AdminPortal() {
     setShowSettings(false)
   }
 
+  function selectLeaderboards() {
+    setActiveTab('leaderboards')
+    sessionStorage.setItem('adminActiveTab', 'leaderboards')
+    setNavClickCount(c => c + 1)
+    setShowEditor(false)
+    setShowSettings(false)
+  }
+
   function selectPortalBacklog() {
     setActiveTab('portal_backlog')
     sessionStorage.setItem('adminActiveTab', 'portal_backlog')
@@ -542,6 +552,7 @@ export default function AdminPortal() {
     if (tab === 'tax_diagnostics') return selectTaxDiagnostics()
     if (tab === 'sdp_atsg') return selectSdpAtsg()
     if (tab === 'portal_backlog') return selectPortalBacklog()
+    if (tab === 'leaderboards') return selectLeaderboards()
     if (tab === 'feature_switches') return selectFeatureSwitches()
     if (tab === 'staging') return selectStaging()
   }
@@ -645,6 +656,9 @@ export default function AdminPortal() {
             <FaqEditorPanel />
           )}
 
+          {activeTab === 'leaderboards' && (
+            <LeaderboardsPanel allMembers={allMembers} />
+          )}
           {activeTab === 'portal_backlog' && (
             <PortalBacklogPanel link={backlogLink} />
           )}
@@ -744,6 +758,9 @@ export default function AdminPortal() {
           {activeTab === 'accounting' && canSeeTab('accounting') && accountingSection === 'payments' && (
             <AllPaymentsTab />
           )}
+          {activeTab === 'accounting' && canSeeTab('accounting') && accountingSection === 'statements' && (
+            <StatementsPanel />
+          )}
           {activeTab === 'accounting' && canSeeTab('accounting') && accountingSection === 'manual_connect_payment' && (
             <ManualConnectPaymentPanel />
           )}
@@ -753,7 +770,7 @@ export default function AdminPortal() {
               maxWidth="1200px" initialKey={accountingSection}
               tabs={[
                 { key: 'specialist_revenue', label: 'Revenue', render: () => <SpecialistRevenuePanel allExperts={allExperts} allMembers={allMembers} embedded /> },
-                { key: 'specialist_payment_input', label: 'New Payment', render: () => <SpecialistPaymentInput allExperts={allExperts} allMembers={allMembers} embedded /> },
+                { key: 'specialist_payment_input', label: 'New Payment', render: () => <SpecialistPaymentInput allExperts={allExperts} allMembers={allMembers} memberConnections={memberConnections} embedded /> },
                 { key: 'specialist_reconciliation', label: 'Reconciliation', render: () => <SpecialistReconciliationPanel allMembers={allMembers} embedded /> },
                 { key: 'specialist_recurring', label: 'Recurring', render: () => <SpecialistRecurringPanel embedded /> },
                 { key: 'specialist_deposits', label: 'Bank Transfer Account', render: () => <SpecialistDepositsPanel embedded /> },

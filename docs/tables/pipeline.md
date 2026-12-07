@@ -290,7 +290,7 @@ A person-keyed one-time token backing the admin-initiated payment-method-change 
 
 ## `manual_connect_payments` (Accounting manual Connect payment, added 2026-10-05)
 
-One row per submission of Accounting → **Manually sent Stripe Connect Payment** — a hand-typed Stripe Connect transfer from the VFO Services platform balance to any member / specialist / tax planning group / strategic partner. Cross-domain like `card_update_tokens`: `entity_type` says which table `entity_key` names. Created by migration `20261005120000_manual_connect_payments.sql`.
+One row per submission of Accounting → **Manual Stripe Connect Transfer** — a hand-typed Stripe Connect transfer from the VFO Services platform balance to any member / specialist / tax planning group / strategic partner. Cross-domain like `card_update_tokens`: `entity_type` says which table `entity_key` names. Created by migration `20261005120000_manual_connect_payments.sql`.
 
 | Column | Type | Notes |
 |---|---|---|

@@ -20,7 +20,9 @@ export const NAVY = '#002973'
 export const BLUE = '#125ecc'
 
 export function money(n) {
-  return `$${(Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  // A negative amount (a refund) reads -$1,100.00, not $-1,100.00.
+  const v = Number(n) || 0
+  return `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 export function requestDate(r) {
@@ -440,7 +442,10 @@ function RequestDetail({ request, actions, received, heldMemberTotal }) {
               <div key={line.id} style={{ display: 'grid', gridTemplateColumns: detailGrid, gap: '10px', alignItems: 'center', padding: '9px 0', borderTop: '1px solid var(--vfo-tint)', fontSize: '13px', color: 'var(--vfo-ink-2)' }}>
                 <div>
                   <div style={{ fontWeight: 600 }}><RecipientName line={line} /></div>
-                  <div style={{ fontSize: '11px', color: 'var(--vfo-faint)' }}>{line.recipient_type === 'specialist' ? 'Specialist' : (line.member_number || 'Member')} · {line.revenue_decision || 'Revenue Share'}</div>
+                  <div style={{ fontSize: '11px', color: 'var(--vfo-faint)' }}>{line.recipient_type === 'specialist' ? 'Specialist' : (line.member_number || 'Member')} · {line.revenue_decision || 'Revenue Share'}{line.no_rebate ? ' · No Rebate' : ''}</div>
+                  {Number(line.commission_amount) > 0 && (
+                    <div style={{ fontSize: '11px', color: 'var(--vfo-faint)' }}>Partner commission {money(line.commission_amount)} to <MemberNameLink memberNumber={line.commission_member_number}>{line.commission_member_number}</MemberNameLink></div>
+                  )}
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ opacity: ertNote && ertNote.color === PENDING_COLOR ? 0.55 : 1 }}>{money(line.ert_share)}</span>
@@ -450,6 +455,7 @@ function RequestDetail({ request, actions, received, heldMemberTotal }) {
                 <div style={{ textAlign: 'right' }}>
                   <span style={{ opacity: note && note.color === PENDING_COLOR ? 0.55 : 1 }}>{money(line.member_share)}</span>
                   {note && <span style={{ ...shareNoteStyle, color: note.color }}>{note.text}</span>}
+                  {line.no_rebate && Number(line.no_rebate_member_share) > 0 && <span style={{ ...shareNoteStyle, color: 'var(--vfo-muted)' }}>{money(line.no_rebate_member_share)} No Rebate, tracked</span>}
                 </div>
                 <div style={{ textAlign: 'right' }}>{line.deals || 0}</div>
                 <div style={{ fontSize: '12px', color: line.transaction_details ? 'var(--vfo-ink-2)' : 'var(--vfo-faint)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>{line.transaction_details || '—'}</div>

@@ -166,16 +166,16 @@ export default function HolisticRevenuePanel({ embedded = false }) {
               {isMoneyMapping(p) ? (
                 <>
                   <span style={dashCell}>—</span>
-                  <ShareCell value={p.member} state={creditedNote(p.memberState)} money={money} color={p.member > 0 ? 'var(--vfo-ink)' : '#c7d0de'} fontWeight={p.member > 0 ? 600 : 400} dash="—" />
+                  <ShareCell value={p.member} state={creditedNote(p.memberState)} money={money} color={p.member !== 0 ? 'var(--vfo-ink)' : '#c7d0de'} fontWeight={p.member !== 0 ? 600 : 400} dash="—" />
                 </>
               ) : (
                 <>
-                  <ShareCell value={p.member} state={p.memberState} money={money} color={p.member > 0 ? '#16a34a' : '#c7d0de'} fontWeight={p.member > 0 ? 600 : 400} dash="—" />
+                  <ShareCell value={p.member} state={p.memberState} money={money} color={p.member !== 0 ? '#16a34a' : '#c7d0de'} fontWeight={p.member !== 0 ? 600 : 400} dash="—" />
                   <span style={dashCell}>—</span>
                 </>
               )}
               <ShareCell value={p.vfos} state={p.vfosState} money={money} />
-              <ShareCell value={p.strategic} state={p.strategicState} money={money} color={p.strategic > 0 ? '#8b5cf6' : '#c7d0de'} dash="—" />
+              <ShareCell value={p.strategic} state={p.strategicState} money={money} color={p.strategic !== 0 ? '#8b5cf6' : '#c7d0de'} dash="—" />
             </div>
           ))}
         </div>

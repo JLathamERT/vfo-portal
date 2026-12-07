@@ -183,31 +183,38 @@ export function clearedTaxPayments(rows) {
 
     // 3-payment shape: the retainer step collected initial_retainer_amount only, and NO
     // revenue share fires on it — all three retainer legs pay out once, on the FULL
-    // retainer_amount, when the final retainer settles. So this row books the cash and
-    // shows every share leg as still awaiting; the split rides on the Final Retainer row
-    // below, which is where the transfers actually happen.
+    // retainer_amount, when the final retainer settles.
+    //
+    // Every row's Received equals the sum of its columns (Jake 2026-12-07). So the
+    // retainer's split is shared between its two payments in proportion to the cash
+    // each brought in: the Initial Retainer row carries its part of each share (still
+    // awaiting the final retainer until that settles, which is when they all pay), the
+    // Final Retainer row the rest. Together they are the whole retainer's split, as before.
     const threePayment = isThreePaymentPlan(r)
     const retainerBlock = threePayment ? `${r.id}-retainer` : null
+    const initialAmt = parseNum(r.initial_retainer_amount)
+    const initialPart = threePayment && ret > 0 ? Math.min(initialAmt / ret, 1) : 0
+    const finalPaid = threePayment && PAID.has(r.final_retainer_status) && parseNum(r.final_retainer_amount) > 0
 
     if (PAID.has(r.retainer_status) && threePayment && parseNum(r.initial_retainer_amount) > 0) {
       const clearedAt = r.retainer_made_at || r.retainer_invoice_email_sent_at || r.retainer_date
       if (clearedAt) {
-        // Computed but not displayed: a leg that will never carry money keeps its plain
-        // dash, exactly as everywhere else on this tab.
-        const willPayMember = memberPortion(ret) > 0
-        const willPayStrat = stratPer(ret) > 0
-        const willPayPlanner = plannerPortion(ret) > 0
-        // Same reading a blank retainer leg gets today: the share is waiting on the
-        // client, not lost. 'payment clearing' still wins while the cash is in flight.
+        const mi = memberPortion(retShareBase) * initialPart
+        const si = stratPer(retShareBase) * initialPart
+        const pi = plannerPortion(retShareBase) * initialPart
+        // Until the final retainer settles, this payment's shares wait on the client, not
+        // lost ('payment clearing' still wins while the cash is in flight). Once it has,
+        // they read as the final retainer's legs do, since that is when they all paid.
         const deferred = legState(null, { paymentStatus: r.retainer_status, context: 'tax_retainer' })
+        const legOf = (paid, status) => (finalPaid ? legState(paid, { paymentStatus: r.final_retainer_status, context: 'tax_retainer', ...status }) : deferred)
         out.push({
-          id: `${r.id}-ret`, kind: 'Initial Retainer', clearedAt, amount: parseNum(r.initial_retainer_amount), fee: parseNum(r.card_processing_fee),
-          member: 0, strategic: 0, planner: 0, vfos: 0, status: r.retainer_status,
-          retainerBlock, sharesDeferred: true,
-          memberState: willPayMember ? deferred : null,
-          plannerState: willPayPlanner ? deferred : null,
-          strategicState: willPayStrat ? deferred : null,
-          vfosState: deferred,
+          id: `${r.id}-ret`, kind: 'Initial Retainer', clearedAt, amount: initialAmt, fee: parseNum(r.card_processing_fee),
+          member: mi, strategic: si, planner: pi, vfos: initialAmt - mi - si - pi, status: r.retainer_status,
+          retainerBlock, sharesDeferred: !finalPaid,
+          memberState: mi > 0 ? legOf(r.retainer_rev_paid, { revShare: r.retainer_rev_share }) : null,
+          plannerState: pi > 0 ? (finalPaid ? plannerStateFor(pi, r.retainer_planner_paid, r.final_retainer_status, 'tax_retainer') : deferred) : null,
+          strategicState: si > 0 ? legOf(r.retainer_strat_paid, {}) : null,
+          vfosState: finalPaid ? vfosStateFor(r.retainer_status) : deferred,
           paymentNote: paymentNoteFor(r.retainer_status),
           ...base,
         })
@@ -217,16 +224,21 @@ export function clearedTaxPayments(rows) {
     // The final retainer settles → the whole retainer's split books here, computed on
     // retainer_amount (initial + final) exactly as the payout engine pays it, off the
     // same retainer_* leg columns. Its own RECEIVED is only this payment's cash.
-    if (threePayment && PAID.has(r.final_retainer_status) && parseNum(r.final_retainer_amount) > 0) {
+    if (finalPaid) {
       const clearedAt = r.final_retainer_made_at || r.final_retainer_charge_date || r.final_retainer_receipt_email_sent_at
       if (clearedAt) {
-        const mp = memberPortion(retShareBase)
-        const sp = stratPer(retShareBase)
-        const pp = plannerPortion(retShareBase)
+        // The rest of the retainer's split (see the Initial Retainer row above).
+        const rest = 1 - initialPart
+        const mp = memberPortion(retShareBase) * rest
+        const sp = stratPer(retShareBase) * rest
+        const pp = plannerPortion(retShareBase) * rest
+        const finalAmt = parseNum(r.final_retainer_amount)
+        // A portal licence's cash is in Elite VFO Income (the note under Received says
+        // where it goes), so Received is still the sum of the columns.
         out.push({
-          id: `${r.id}-fret`, licence: retLicence, kind: 'Final Retainer', clearedAt, amount: parseNum(r.final_retainer_amount), fee: parseNum(r.final_retainer_card_fee),
+          id: `${r.id}-fret`, licence: retLicence, kind: 'Final Retainer', clearedAt, amount: finalAmt, fee: parseNum(r.final_retainer_card_fee),
           member: mp, strategic: sp, planner: pp,
-          vfos: Math.max(ret - retLicence - mp - sp - pp, 0), status: r.final_retainer_status,
+          vfos: finalAmt - mp - sp - pp, status: r.final_retainer_status,
           retainerBlock,
           memberState: legState(r.retainer_rev_paid, { revShare: r.retainer_rev_share, paymentStatus: r.final_retainer_status, context: 'tax_retainer' }),
           plannerState: plannerStateFor(pp, r.retainer_planner_paid, r.final_retainer_status, 'tax_retainer'),
@@ -246,7 +258,9 @@ export function clearedTaxPayments(rows) {
         const pp = retainerIsHistoric ? 0 : plannerPortion(retShareBase)
         out.push({
           id: `${r.id}-ret`, licence: retLicence, kind: 'Retainer', clearedAt, amount: ret, fee: parseNum(r.card_processing_fee), member: mp, strategic: sp, planner: pp,
-          vfos: Math.max(ret - retLicence - mp - sp - pp, 0), status: r.retainer_status,
+          // Received = the sum of the columns: a portal licence's cash stays in Elite VFO
+          // Income, with the note under Received saying where it goes.
+          vfos: ret - mp - sp - pp, status: r.retainer_status,
           // The retainer's revenue share fires on the client's decision after the
           // review, not on the charge — hence its own context. ALL THREE legs fire on
           // that one trigger, so all three carry it: without it a blank strategic leg
@@ -301,6 +315,47 @@ export function clearedTaxPayments(rows) {
         strategicState: sp > 0 ? legState(r.implementation_strat_paid, { paymentStatus: 'succeeded' }) : null,
         vfosState: vfosStateFor('succeeded'),
         paymentNote: 'No payment — shares on the final fee',
+        ...base,
+      })
+    }
+
+    // Refunds (2026-12-07): money given back is its own row, in the month it went back,
+    // so a period's totals are net of it. Before this the page drew a refunded retainer
+    // as money in and nothing ever took it back out.
+    //  - A retainer refund (actions/tax/refund.ts) is only ever made BEFORE any retainer
+    //    share is paid (it refuses once one has), so the refund takes the retainer row's
+    //    shares back off in proportion, and that row's legs read "refunded" instead of
+    //    waiting on a payout that will never come.
+    //  - A fee-reduction refund gives back part of a retainer whose shares were already
+    //    worked out on the reduced fee, so it comes out of Elite VFO Income only.
+    const refundAmt = r.refund_status === 'succeeded' ? parseNum(r.refund_amount) : 0
+    if (refundAmt > 0 && r.refund_date) {
+      const src = out.find(p => p.id === `${r.id}-ret`)
+      const f = src && src.amount > 0 ? Math.min(refundAmt / src.amount, 1) : 0
+      // Each slice comes back as the exact negative of the retainer row's (in proportion
+      // for a partial refund), so a fully refunded retainer nets to $0.00 in every column.
+      const back = v => { const x = -((Number(v) || 0) * f); return x === 0 ? 0 : x }
+      const m = back(src?.member), sp = back(src?.strategic), pp = back(src?.planner)
+      const full = f >= 0.999
+      if (src && full) {
+        const refunded = { note: 'refunded', tone: null }
+        for (const k of ['memberState', 'plannerState', 'strategicState', 'vfosState']) if (src[k]) src[k] = refunded
+        src.sharesDeferred = false
+      }
+      out.push({
+        id: `${r.id}-refund`, kind: 'Refund', clearedAt: r.refund_date, amount: -refundAmt, fee: 0,
+        member: m, strategic: sp, planner: pp,
+        vfos: full ? back(src?.vfos) : -refundAmt - m - sp - pp, status: 'succeeded',
+        memberState: null, plannerState: null, strategicState: null, vfosState: null, paymentNote: null,
+        ...base,
+      })
+    }
+    const reductionAmt = r.fee_reduction_refund_status === 'succeeded' ? parseNum(r.fee_reduction_refund_amount) : 0
+    if (reductionAmt > 0 && r.fee_reduction_refunded_at) {
+      out.push({
+        id: `${r.id}-feeref`, kind: 'Fee reduction refund', clearedAt: r.fee_reduction_refunded_at, amount: -reductionAmt, fee: 0,
+        member: 0, strategic: 0, planner: 0, vfos: -reductionAmt, status: 'succeeded',
+        memberState: null, plannerState: null, strategicState: null, vfosState: null, paymentNote: null,
         ...base,
       })
     }

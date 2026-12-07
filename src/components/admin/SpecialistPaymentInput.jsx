@@ -2,7 +2,8 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { callApi } from '../../lib/api'
 import { readable } from '../shared/readableColor'
 import { MarkReceivedButton } from './specialistRevenueShared'
-import { cardBox, ProfileCard } from '../shared/ProfileKit'
+import { cardBox, ProfileCard, Switch } from '../shared/ProfileKit'
+import { previewCommission } from '../../lib/specialistCommission'
 
 // Accounting → VFO Specialist Payment Input.
 // Pick a specialist to charge, add recipient lines (recipient + ERT share + VFOS share +
@@ -129,7 +130,7 @@ const BANK_CHOICES = [
 // interCompanyOnly: the New Payment sub-tab of Accounting → VFOS IAG Inter-Company Transfers,
 // where that is the one method, chosen and fixed. Without it the method is not offered:
 // inter-company transfers are sent only from their own tab (Jake 2026-12-03).
-export default function SpecialistPaymentInput({ allExperts = [], allMembers = [], onSent, embedded = false, interCompanyOnly = false }) {
+export default function SpecialistPaymentInput({ allExperts = [], allMembers = [], memberConnections = [], onSent, embedded = false, interCompanyOnly = false }) {
   const startMethod = interCompanyOnly ? 'inter_company' : 'link'
   const methods = PAYMENT_METHODS.filter(o => (o.key === 'inter_company') === interCompanyOnly)
   const [expertKey, setExpertKey] = useState('')
@@ -166,6 +167,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
           recipient_type: 'member', member_number: m.member_number, expert_id: null,
           recipient_name: name, recipient_email: m.email || '',
           revenue_decision: m.revenue_decision || 'Revenue Share',
+          member: m,
         }
       })
     const specOpts = [...allExperts]
@@ -186,7 +188,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
   }, [recipientOptions])
 
   function addLine() {
-    setLines(ls => [...ls, { id: lineSeq++, recipientKey: '', ert_share: '', vfos_share: '', member_share: '', deals: '', transaction_details: '' }])
+    setLines(ls => [...ls, { id: lineSeq++, recipientKey: '', ert_share: '', vfos_share: '', member_share: '', deals: '', transaction_details: '', no_rebate: false }])
   }
   function removeLine(id) { setLines(ls => ls.filter(l => l.id !== id)) }
   function updateLine(id, patch) { setLines(ls => ls.map(l => l.id === id ? { ...l, ...patch } : l)) }
@@ -194,7 +196,8 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
   const totals = useMemo(() => {
     let member = 0, ert = 0, vfos = 0, deals = 0
     lines.forEach(l => {
-      member += amount(l.member_share)
+      // A No Rebate member share is tracked only: never charged or paid (#79).
+      if (!(l.no_rebate && !interCompanyOnly)) member += amount(l.member_share)
       ert += amount(l.ert_share)
       vfos += amount(l.vfos_share)
       deals += parseInt(String(l.deals).replace(/[^0-9]/g, '')) || 0
@@ -235,6 +238,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
           revenue_decision: r.revenue_decision,
           ert_share: l.ert_share, vfos_share: l.vfos_share, member_share: l.member_share, deals: l.deals,
           transaction_details: l.transaction_details,
+          no_rebate: !!l.no_rebate,
         }
       })
       let res
@@ -441,6 +445,25 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
               <div>
                 <SearchSelect options={recipientOptions} value={l.recipientKey} onChange={k => updateLine(l.id, { recipientKey: k })} placeholder="Select a member…" />
                 {r && <RevenueBadge decision={r.revenue_decision} />}
+                {r && r.recipient_type === 'member' && !interCompany && (() => {
+                  const c = noMoney ? null : previewCommission({ member: r.member, memberConnections, allMembers, ertShare: amount(l.ert_share), vfosShare: amount(l.vfos_share), noRebate: l.no_rebate })
+                  return (
+                    <>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+                        <Switch on={!!l.no_rebate} label="No Rebate" onClick={() => updateLine(l.id, { no_rebate: !l.no_rebate })} />
+                        <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--vfo-ink)' }}>No Rebate</span>
+                      </div>
+                      {l.no_rebate && (
+                        <div style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--vfo-muted)', lineHeight: 1.4 }}>The member share is tracked only: the member already has it, so it is not charged or paid. The ERT / VFOS share is charged as normal.</div>
+                      )}
+                      {c && (
+                        <div style={{ marginTop: '6px', fontSize: '11.5px', color: 'var(--vfo-muted)', lineHeight: 1.4 }}>
+                          {c.note || <>Partner commission: <strong style={{ color: 'var(--vfo-ink)' }}>{money(c.amount)}</strong> to {c.partner.name} ({c.rate}%), recorded only</>}
+                        </div>
+                      )}
+                    </>
+                  )
+                })()}
               </div>
               <input style={{ ...numInput, border: noMoney || interCompany ? '1px solid var(--vfo-border-strong)' : reqBorder(houseFilled), ...(ertLocked ? offInput : null) }} disabled={ertLocked} inputMode="decimal" placeholder="0.00" value={l.ert_share} onChange={e => updateLine(l.id, { ert_share: e.target.value })} />
               <input style={{ ...numInput, border: noMoney || interCompany ? '1px solid var(--vfo-border-strong)' : reqBorder(houseFilled), ...(vfosLocked ? offInput : null) }} disabled={vfosLocked} inputMode="decimal" placeholder="0.00" value={l.vfos_share} onChange={e => updateLine(l.id, { vfos_share: e.target.value })} />

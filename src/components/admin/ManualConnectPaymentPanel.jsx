@@ -7,7 +7,7 @@ import Tag from '../shared/Tag'
 import { emptyRowStyle, headerRowStyle, refreshBtnStyle, rowStyle, tableStyle } from './accountingTable'
 import { formatDateTime } from '../../lib/dates'
 
-// Accounting > Manually sent Stripe Connect Payment. Pick anyone with a Stripe
+// Accounting > Manual Stripe Connect Transfer (was "Manually sent Stripe Connect Payment", renamed 2026-12-07). Pick anyone with a Stripe
 // Connect account, type an amount + memo, Send: the transfer happens at once from the
 // VFO Services balance and the recipient gets a short confirmation email. The server
 // resolves the account, probes it and logs every send (manual_connect_payments).
@@ -169,7 +169,7 @@ export default function ManualConnectPaymentPanel() {
 
   return (
     <div style={wrap}>
-      <PageHeading eyebrow="Accounting" title="Manually sent Stripe Connect Payment"
+      <PageHeading eyebrow="Accounting" title="Manual Stripe Connect Transfer"
         sub="Sends money straight from the VFO Services Stripe balance to the person's Stripe Connect account, then emails them a short confirmation." />
 
       {loadError && <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', borderRadius: '12px', padding: '14px', fontSize: '13px', marginBottom: '16px' }}>{loadError}</div>}
