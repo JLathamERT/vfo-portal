@@ -8,6 +8,18 @@
 
 ---
 
+## 2026-12-07 — VFO Tax Planning: the Tax 5 Amend fee step opens at Client decision 2 in the admin portal — by Jake
+
+**Why.** A VFOS liaison asked (2026-12-04) to amend a client's fee as soon as it is agreed, without first answering the Tax Team's two specialist steps (*VFO specialist introductions / discussions*, *Confirm ready for implementation*), which can wait weeks and let the change be forgotten. The Tax 5b **Amend fee** step sat behind the whole Post Allocation lock, which waits for *Confirm ready* to be Yes or Undecided.
+
+**What changed (website only).** `stepGate` in `TaxPrioritiesTab.jsx`, inside the Post Allocation lock:
+- **Admin portal** (`adminSeat`: not read-only, planner, Direct or mirror): **Amend fee** opens once **Client decision 2** has an answer, with no specialist needed. Before then its hint reads *Unlocks when "Client decision 2" is answered*.
+- **Tax planner portal:** unchanged; Amend fee still waits for *Confirm ready*.
+- **Implementation decision**, both portals, still needs *Confirm ready* AND the Amend fee answer. While both are missing its hint reads *Complete "Confirm ready" and "Amend fee" first*; the other two hints are as before.
+- **No backend change:** `amend-fee.ts` at `tax5` never read the Tax 5a steps. It needs the client's Client decision 1 answer and refuses once the implementation decision is recorded, so an answer stays changeable until then. Documented in `flows/tax-fee-process.md` (*The two amend steps*).
+
+**Checked by Jake on the dev server** (test site, `vfo-admin-api-jake` v179 = main, test plan 100089 on 10001-002 seeded at Client decision 2 = Continue DD): Amend fee open with Confirm ready unanswered; amended $8,000 → $7,000 (implementation $3,000) and again to $7,500; Implementation decision still locked; still open with the specialist removed; locked again with Client decision 2 cleared, and open again once re-answered; the new hints; the tax planner portal keeps the lock. **Seeding note:** a seeded plan needs `tax4_meeting_date` set, or Client decision 2 locks once cleared (*Detailed tax plan meeting confirmation* reads that column, not a progress row).
+
 ## 2026-12-04 — The VFO Services mark has five circles, like the brand artwork — by Jake
 
 **Why.** The portal's circle mark (drawn in June) had six rings; the VFO Services logo has five. Jake supplied the artwork.

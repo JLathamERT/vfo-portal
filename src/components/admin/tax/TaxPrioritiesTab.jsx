@@ -3666,9 +3666,23 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
         const decision2Done = prereqDone(null, 'Client decision 2')
         return { locked: true, hint: decision2Done ? decision1Gate.hint : 'Complete "Client decision 2" first' }
       }
-      // The whole phase waits on the Tax 5a confirmation — that is what "reaches"
-      // the amend step too, so it needs no gate of its own.
-      if (!tax5bUnlocked) return { locked: true, hint: 'Unlocks when "Confirm ready for implementation" is Yes or Undecided on any specialist' }
+      // The whole phase waits on the Tax 5a confirmation — EXCEPT the amend step
+      // in the admin portal, which opens as soon as Client decision 2 is answered,
+      // so VFOS (Tracy, the PF) can set a fee already agreed without waiting on the
+      // specialist steps (Jake 2026-12-07). The tax planner portal keeps the
+      // original lock. amend-fee.ts (tax5) never read the Tax 5a steps: it gates
+      // on the client's Client decision 1 answer only, which decision1Gate above
+      // has already proven.
+      if (!tax5bUnlocked) {
+        const adminSeat = !readOnly && !plannerMode && !directMode && !mirror
+        if (so === AMEND_FEE_TAX5_CODE && adminSeat) {
+          return decision2Status ? { locked: false, hint: '' } : { locked: true, hint: 'Unlocks when "Client decision 2" is answered' }
+        }
+        if (so === 'tax_implement_decision' && amendTax5Blocks) {
+          return { locked: true, hint: 'Complete "Confirm ready" and "Amend fee" first' }
+        }
+        return { locked: true, hint: 'Unlocks when "Confirm ready for implementation" is Yes or Undecided on any specialist' }
+      }
       // The implementation fee may still be amended here, and Client decision 2
       // / the implementation charge are computed from it — so the amend step is
       // the Implementation decision's new prerequisite. EVERY fee shape,

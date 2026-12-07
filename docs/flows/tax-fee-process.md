@@ -231,6 +231,8 @@ The two names are **deliberately different**. A step row is resolved by NAME, so
 
 **Two request shapes.** `{ tax_plan_id, stage, keep: true }` writes **nothing** and short-circuits **before** the state guards — the step must stay answerable even on a plan where an actual change would now be refused. `{ tax_plan_id, stage, new_total }` re-derives everything.
 
+**When the Tax 5b step opens on screen** *(2026-12-07, Jake, for Tracy)*. The rest of the Post Allocation phase waits for *Confirm ready for implementation* (Yes or Undecided on any specialist, or Client decision 2 = *Move to Implementation*). The **Amend fee** step does not wait in the **admin portal**: it opens as soon as **Client decision 2 has an answer**, so VFOS (Tracy, the client's PF) can set a fee that is already agreed before the specialist steps are done. The **tax planner portal** keeps the old lock (`stepGate` in `TaxPrioritiesTab.jsx`, `adminSeat`). Nothing changed on the server: `amend-fee.ts` at `tax5` never read the Tax 5a steps, and it still needs the client's Client decision 1 answer and refuses once the implementation decision is recorded. Until then the answer stays editable, so the fee can be changed again.
+
 **Two order gates sit AHEAD of the `keep` short-circuit**, so neither answer can land early: stage `tax5` refuses while Client decision 1 is unanswered by the client (`decision1Blocker`, 2026-09-23), and stage `tax4` refuses **400 `Complete the "Detailed tax plan presentation" step first`** while that step has no plan-level answer (2026-09-25; resolved by name within the plan's program, and a program without the step is left ungated).
 
 ### Which plans get the steps *(the three-way rule, 2026-09-01 / v802)*
