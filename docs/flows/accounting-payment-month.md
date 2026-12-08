@@ -11,7 +11,8 @@ Every Accounting money screen files a payment under the day it was **made**:
 | Card | when the card succeeded | the Stripe webhook / the off-session charge |
 | ACH (bank pull) | when the payer submitted it, even if it clears next month | the webhook at `payment_intent.processing` / the off-session charge at start |
 | Hand-keyed bank (micro-deposits) | at checkout, when the payer submitted it | the webhook |
-| Check, bank transfer | the day the money **arrived**, typed by the admin | Check cleared / Mark payment received |
+| Check | the day the money **arrived**, typed by the admin | Check cleared |
+| SpecRev bank transfer | the day of the newest deposit the admin ticked as paying it (2026-12-08) | Mark payment received |
 
 **From the release on only** (backend v1169, 2026-12-03; plan decision 7): a payment made before then has no made date and stays in the month it was always filed in. Made dates set by hand on live on 2026-12-03 (Issue #709): two SpecRev payments kept in November, and the seven bank payments still clearing at the release pinned to December, the month they clear in.
 
@@ -49,7 +50,9 @@ The tax intake deposit already had `deposit_processing_at`.
 
 ## The typed arrival date (checks, bank transfers)
 
-`automation_CONTRACT_checkcleared`, `automation_TAX_checkcleared` and `specialist_revenue_confirm_received` take `arrived_on` (`YYYY-MM-DD`): empty = today in US Eastern (an older page sends none), never in the future, not before 2020. `utils/arrival-date.ts` stores the day at **17:00 UTC**, the same calendar day in every US zone and in UTC. The website asks for it in `shared/ArrivalDateDialog.jsx`; SpecRev's Mark payment received prefills it from the newest house-account deposit of exactly the request's amount that is still wholly unused (`specialist_revenue_deposits_load`), and says so under the date.
+`automation_CONTRACT_checkcleared` and `automation_TAX_checkcleared` take `arrived_on` (`YYYY-MM-DD`): empty = today in US Eastern (an older page sends none), never in the future, not before 2020. `utils/arrival-date.ts` stores the day at **17:00 UTC**, the same calendar day in every US zone and in UTC. The website asks for it in `shared/ArrivalDateDialog.jsx`.
+
+SpecRev's Mark payment received types no date since 2026-12-08: the admin ticks the house-account deposit(s) that paid the request (`admin/DepositPickDialog.jsx`), and `specialist_revenue_confirm_received` stores the newest ticked deposit's US Eastern day the same way (17:00 UTC). The links are kept in `specialist_revenue_deposit_links` ([tables/specialists.md](../tables/specialists.md)).
 
 The SpecRev "Already paid" method asks for no date (open decision, Issue in the edge repo).
 
