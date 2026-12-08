@@ -78,11 +78,16 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
   const cardStyle = { ...cardBox, borderRadius: '14px', padding: '18px 20px', marginBottom: 0 }
   const label = { fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--vfo-muted)' }
   const heading = { fontSize: '14px', fontWeight: 800, color: 'var(--vfo-heading)', margin: '24px 0 10px' }
-  const grid = '104px 1.5fr 150px 1.2fr 120px 130px'
+  const grid = '104px 1.6fr 1.2fr 1.2fr 130px'
   const row = { display: 'grid', gridTemplateColumns: grid, gap: '12px', padding: '12px 18px', borderBottom: '1px solid var(--vfo-border-soft)', alignItems: 'center', fontSize: '13px', color: 'var(--vfo-ink)' }
 
   const acct = data?.account
   const movements = data?.movements || []
+  // A payment's draw from the account is shown on the deposit(s) linked to it ("$X for
+  // <specialist>"), so its own "Applied to a payment" row is left out. Draws with no
+  // linked deposit (before linking, or outside Specialist Revenue) still show.
+  const linkedRequests = new Set(movements.flatMap(m => (m.links || []).map(l => l.request_id)))
+  const shown = movements.filter(m => !(m.type === 'applied_to_payment' && m.request_id && linkedRequests.has(m.request_id)))
   const waitingTotal = requests.reduce((s, r) => s + (Number(r.gross_amount) || 0), 0)
   const stripeUrl = acct?.stripe_account_id ? `https://dashboard.stripe.com/${acct.stripe_account_id}/${data.sandbox ? 'test/' : ''}customers/${acct.stripe_customer_id}` : null
 
@@ -145,12 +150,12 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
           <div style={heading}>Account activity</div>
           <div style={tableStyle}>
             <div style={{ ...headerRowStyle, gap: '12px', gridTemplateColumns: grid }}>
-              <span>Date</span><span>What</span><span>Sent by</span><span>Status</span><span style={{ textAlign: 'right' }}>Amount</span><span style={{ textAlign: 'right' }}>Account balance</span>
+              <span>Date</span><span>What</span><span>Memo</span><span>Status</span><span style={{ textAlign: 'right' }}>Amount</span>
             </div>
             <div style={{ ...totalsRowStyle, gap: '12px', gridTemplateColumns: grid }}>
-              <span style={totalsLabelStyle}>Balance</span><span /><span /><span /><span /><span style={{ textAlign: 'right' }}>{money(data.balance)}</span>
+              <span style={totalsLabelStyle}>Balance</span><span /><span /><span /><span style={{ textAlign: 'right' }}>{money(data.balance)}</span>
             </div>
-            {movements.map(m => {
+            {shown.map(m => {
               const deposit = m.type === 'funded'
               const collected = m.type === 'applied_to_payment'
               return (
@@ -159,7 +164,7 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
                   <span style={{ minWidth: 0 }}>
                     {deposit
                       ? <>
-                        <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>Deposit from {m.sender_name || 'unknown sender'}</span>
+                        <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>Deposit from {m.sender_name || 'unknown sender'}{m.network && m.network !== 'ach' ? ` (${NETWORK[m.network] || m.network})` : ''}</span>
                         {(m.links || []).map(l => (
                           <div key={l.request_id} style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '3px' }}>
                             {money(l.amount)} for {l.specialist_name ? <SpecialistNameLink expertId={l.expert_id}>{l.specialist_name}</SpecialistNameLink> : `payment ${l.request_id}`}
@@ -170,14 +175,12 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
                       : <span style={{ fontWeight: 600 }}>{TYPE_LABEL[m.type] || m.type}{collected && (m.specialist_name
                         ? <> for <SpecialistNameLink expertId={m.expert_id}>{m.specialist_name}</SpecialistNameLink></>
                         : ' in Stripe, outside Specialist Revenue')}</span>}
-                    {m.reference && <div style={{ fontSize: '11.5px', color: 'var(--vfo-muted)', marginTop: '2px', overflowWrap: 'anywhere' }}>{m.reference}</div>}
                   </span>
-                  <span style={{ color: 'var(--vfo-muted)' }}>{deposit ? (NETWORK[m.network] || m.network || '—') : '—'}</span>
+                  <span style={{ color: 'var(--vfo-muted)', minWidth: 0, overflowWrap: 'anywhere' }}>{m.reference?.trim() || '—'}</span>
                   <span>
                     {deposit && <DepositStatus m={m} />}
                   </span>
                   <span style={{ textAlign: 'right', fontWeight: 700, color: m.amount < 0 ? 'var(--vfo-muted)' : 'var(--vfo-heading)' }}>{m.amount < 0 ? `-${money(-m.amount)}` : money(m.amount)}</span>
-                  <span style={{ textAlign: 'right', color: 'var(--vfo-muted)' }}>{money(m.ending_balance)}</span>
                 </div>
               )
             })}
