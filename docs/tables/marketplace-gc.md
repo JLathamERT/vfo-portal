@@ -59,6 +59,7 @@ Append-only credit ledger. `balance_after` is captured per-tx so audits don't ne
 | `card_fee` | numeric(10,2) | **NEW 2026-11-10**, nullable. The card processing fee inside `amount_usd` (card purchases only, from the session's `metadata.card_processing_fee`). |
 | `invoice_number` / `receipt_number` | text | **NEW 2026-11-10**, nullable. The purchase's `INV-GC-…` / `REC-GC-…`, kept so a re-run reuses them. |
 | `docs_emailed_at` | timestamptz | **NEW 2026-11-10**, nullable. The invoice + receipt latch: claimed before the send, released on failure (#611). |
+| `subscription_id` | bigint | **NEW 2026-12-08** (`20261208120000_gc_transactions_subscription_id.sql`, additive nullable, fk → `gc_subscriptions.id` ON DELETE SET NULL, partial index). **Which recurring service a charge belongs to**, so the Recurring tab lists a subscription's charges without matching on the service NAME (#554). Written by `gc_redeem` (the first charge, linked once the subscription row exists), `automation_GC_recurring_sweep` (every renewal) and `gc_update_redemption`'s reject → `refunded` row when it cancels the subscription. The migration backfills older rows by member + service name + the subscription's open window (3 rows on live). NULL on every non-recurring row. **Apply on live BEFORE the backend release:** the sweep writes it on every renewal insert, and on a database without the column that insert fails after the credits are already taken. |
 | `created_at` | timestamptz | default `now()` |
 
 **Read for Accounting → Growth Credits by `gc_load_accounting`.**
@@ -131,12 +132,12 @@ Pending/completed redemption requests linking a member to a `gc_services` row.
 | `member_number` | text | not null. fk → `member_plugin_settings.plugin_member_number` (CASCADE). |
 | `service_id` | integer | not null. fk → `gc_services.id` (NO ACTION). |
 | `credits` | integer | not null. Snapshot of `gc_services.credit_cost` at redemption time. |
-| `status` | text | default `'pending'`. Status field. |
+| `status` | text | default `'pending'`, bare text. **`fulfilled` from the moment of redemption since 2026-12-08** (`gc_redeem` writes it; nobody ticked the old Pending queue, and migration `20261208130000` turned the 46 live `pending` rows `fulfilled`), or **`rejected`** once an admin rejects it (which refunds). A `pending` row can only be older than that change and means the same as `fulfilled`. |
 | `created_at` | timestamptz | default `now()` |
 
 **Touched by:** `gc_load_redemptions`, `gc_load_all_redemptions`, `gc_redeem`, `gc_update_redemption`.
 
-**Renewals of a recurring service deliberately file NO row here** — charge 2..n is not a new request for the fulfilment queue to work, so `gc_transactions` is the entire audit trail from the second charge on. The corollary the code relies on: a *pending* (therefore rejectable) redemption of a recurring service is always the **initial** one.
+**Renewals of a recurring service deliberately file NO row here** — charge 2..n is not a new request for the fulfilment queue to work, so `gc_transactions` is the entire audit trail from the second charge on. The corollary the code relies on: a redemption of a recurring service is always a subscription's **first** charge. Since 2026-12-08 every non-rejected redemption stays rejectable, so `gc_update_redemption` cancels the live subscription only when the rejected row is the member's **newest** redemption of that service (an older one belonged to a subscription since canceled).
 
 ---
 

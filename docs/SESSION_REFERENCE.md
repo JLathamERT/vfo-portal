@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-07 → 8 + 750 = **758**; past values in CHANGELOG)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-08 → 8 + 751 = **759**; past values in CHANGELOG)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -195,7 +195,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | PIP Meetings | [flows/pip-meetings.md](flows/pip-meetings.md) |
 | CIQ · the **$25/month CIQ licence** (Premium client portal — *Standard* until 2026-10-28 — `ciq_licence`, portal licensing L4 — turn on/off, `/portal-license-pay`, Update payment method, failed-payment email + reminder, tax takeover, My One Page Plan … | [flows/ciq.md](flows/ciq.md) · [tables/ciq.md](tables/ciq.md) · licence → [flows/ciq-licence.md](flows/ciq-licence.md) |
 | 90 Day Plan / training tracks · the MSM Home meeting log + meeting types (*v: 2026-11-11*) | [flows/msm-tracking.md](flows/msm-tracking.md) |
-| Growth Credits · the Black Friday sale + Purchases (Flow F) | [flows/gift-credits.md](flows/gift-credits.md) · [tables/marketplace-gc.md](tables/marketplace-gc.md) |
+| Growth Credits · the Black Friday sale + Purchases (Flow F) · Recurring, Reject-only (*v: 2026-12-08*) | [flows/gift-credits.md](flows/gift-credits.md) · [tables/marketplace-gc.md](tables/marketplace-gc.md) |
 | **Events** — tickets, free registration, `/events`, `/events/fusion`, HubSpot (*v: 2026-12-03*), More ▾ → Events | [flows/events.md](flows/events.md) · [tables/events.md](tables/events.md) · [integrations/hubspot.md](integrations/hubspot.md) |
 | The member / client **Help (?) buttons** / the **FAQ Editor** tab (two portals, tiers per FAQ, *v: 2026-11-27*) / `faq_items` + `faq_categories` / FAQ PDF documents / any new grantable tab key | [flows/member-help-faq.md](flows/member-help-faq.md) · [tables/faq.md](tables/faq.md) |
 | **Member Activity log** — admin Profile ▾ → Activity, `member_activity_log` (*v: 2026-11-27*) | [flows/member-activity.md](flows/member-activity.md) |
