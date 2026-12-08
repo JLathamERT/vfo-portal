@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-12-08 — Decision and decline emails check the typed message before sending; PFT and Tailored Route emails send, not draft — by Jake
+
+**Why.** On 2026-12-02 a Tailored Route decision email went out on live starting "Your message": the label shown on the track after a send had been copied along with the earlier message and pasted into the next one. Jake asked for the step to be "dummy proofed". The same day he asked for every Partnership Fast Track and Tailored Route email to send instead of waiting in Gmail Drafts.
+
+**What changed.**
+- **Leftover-text check** (website only): `src/components/shared/messageCheck.js` looks at the typed middle of an email for the shapes leftovers take: a heading line at the top or a label in front of the text, a second greeting (naming someone else is called out), a sign-off, a sentence the email already carries (each caller passes its own), a `Subject:` / `Attached:` line, a placeholder (`[..]`, `{..}`, `<..>`, XXX, TBD, "insert .. here"), or under 20 characters. It is shape-based and cannot judge meaning.
+- **Are you sure? pop-up** (`shared/MessageCheckModal.jsx`, on the house `Modal`): what it found, then **Edit message**, **Remove it for me** (heading, greeting and sign-off only; it puts the text back in the box unsent), **Send anyway**.
+- Wired into **Send Decision Email** (`PostMeetingDecision.jsx`, the Tailored Route and PFT decision step) and **Send Decline Email** (`PFTEngagementTrack.jsx`, the PFT "we declined" card, which greets with "Dear").
+- **Send mode:** all 19 `PARTNERSHIP_FAST_TRACK` `email_templates` rows (12 active) flipped to `send_mode=true` on the test site and live on 2026-12-08 with Jake's word, before this PR merged. The code already keys each send on `(PARTNERSHIP_FAST_TRACK, template_name)` (#356), and no PFT screen carried draft-era wording (#428). The 12 active ones now send for real on live.
+- Docs: [flows/partnership-fast-track.md](flows/partnership-fast-track.md) (the check, send mode, the stale "all PFT emails are Gmail drafts" line).
+
+**Hub.** UPDATE: the SYSTEM MAP send-mode count, 315 of 402 on live (was 286 of 392 on 2026-11-25).
+
+**Tested.** Jake on the dev server (test site), all twelve steps: the decision step's heading, Edit message, Remove it for me, a second greeting naming someone else, a sign-off, a placeholder (no Remove button); the decline card's inline label + Remove, a "Dear" greeting, and a clean message sending with no pop-up. The rules were also run against 19 sample messages. Not tested: a send-mode email on live (no PFT email has been sent since the flip).
+
 ## 2026-12-08 — Tax forms say "introduced by", not "referred by" — by Jake
 
 **Why.** Anton asked (2026-12-08) for the portal to say *introduced by* wherever it said *referred by*, to match the wording he uses in member training.
