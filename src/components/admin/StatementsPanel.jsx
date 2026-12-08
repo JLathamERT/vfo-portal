@@ -17,7 +17,7 @@ import { emptyRowStyle, errorStyle, headerRowStyle, refreshBtnStyle, rowStyle, s
 // year, to look over before anything is sent. Open a row to see the statement exactly
 // as it will be emailed. Nothing sends by itself: Send (one statement, inside its row)
 // and Send all not yet sent (the month) are clicks, each confirmed first. Live: To the
-// member, Bcc Paxton. Test site: the email guard sends it to whoever clicked, only.
+// member, with the template's Cc and Bcc. Test site: the email guard sends it to whoever clicked, only.
 // member_statement_sends remembers what went, so a member is not sent the same month
 // twice by accident (Send again is its own deliberate click).
 //
@@ -190,7 +190,7 @@ function Statements() {
       {sendAll === 'confirm' && (
         <Modal title={`Send ${unsent.length} statement${unsent.length === 1 ? '' : 's'}?`} onClose={() => setSendAll(null)}>
           <p style={{ fontSize: '13px', color: 'var(--vfo-ink-2)', lineHeight: 1.6, margin: '0 0 16px' }}>
-            Every {MONTHS[month]} {year} statement not yet sent goes out now, each to its member with Paxton in Bcc.
+            Every {MONTHS[month]} {year} statement not yet sent goes out now, each to its member, with the statement email's Cc and Bcc.
             {IS_STAGING ? ' On the test site they all come to you, and nobody else.' : ''} Statements already sent are skipped.
           </p>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
@@ -233,7 +233,7 @@ function StatementPreview({ st, sent, onSend }) {
       {confirm && (
         <Modal title={already ? 'Send this statement again?' : 'Send this statement?'} onClose={() => !busy && setConfirm(false)}>
           <p style={{ fontSize: '13px', color: 'var(--vfo-ink-2)', lineHeight: 1.6, margin: '0 0 12px' }}>
-            {st.monthName} {st.year} statement for {st.name}, to their email with Paxton in Bcc.{IS_STAGING ? ' On the test site it comes to you, and nobody else.' : ''}
+            {st.monthName} {st.year} statement for {st.name}, to their email, with the statement email's Cc and Bcc.{IS_STAGING ? ' On the test site it comes to you, and nobody else.' : ''}
             {already ? ' It was already sent once.' : ''}
           </p>
           {error && <div style={{ color: '#e74c3c', fontSize: '12px', marginBottom: '10px' }}>{error}</div>}
