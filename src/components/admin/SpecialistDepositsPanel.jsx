@@ -12,7 +12,8 @@ import { cardBox } from '../shared/ProfileKit'
 // Accounting > Specialists > VFO Specialist Revenue > Bank Transfer Account. The shared
 // Stripe account specialists push bank transfers to, read live (specialist_revenue_deposits_load):
 // what is sitting in it, every movement, and the payments waiting for money. The account
-// is pooled, so a person decides what a deposit is for; "Mark payment received" collects it.
+// is pooled, so a person decides what a deposit is for: "Mark payment received" makes them
+// tick the deposit(s) that paid the payment, and each deposit row shows what it is linked to.
 
 const SNAP = 'specialistdeposits:'
 
@@ -27,6 +28,21 @@ const TYPE_LABEL = {
   return_canceled: 'Return canceled',
   transferred_to_balance: 'Moved to our Stripe balance by Stripe',
   adjusted_for_overdraft: 'Overdraft adjustment',
+}
+
+// A deposit's status from its links. One from before linking began reads Stripe's own
+// pooled view instead (the oldest money counts as used first).
+function DepositStatus({ m }) {
+  const returnNote = m.unmatched > 0 && m.return_after
+    ? <div style={{ fontSize: '11.5px', color: 'var(--vfo-muted)', marginTop: '4px', lineHeight: 1.4 }}>Stripe tries to send unused money back after {formatDate(m.return_after, '—')}</div>
+    : null
+  if (m.before_linking) {
+    return m.unmatched > 0
+      ? <><StatusPill label={m.unmatched < m.amount ? `${money(m.unmatched)} not collected` : 'Not collected'} color="#e06717" />{returnNote}</>
+      : <span style={{ color: 'var(--vfo-muted)' }}>Collected before linking</span>
+  }
+  if (!(m.unlinked > 0)) return <span style={{ color: 'var(--vfo-muted)' }}>Linked</span>
+  return <><StatusPill label={m.unlinked < m.amount ? `${money(m.unlinked)} not linked` : 'Not linked'} color="#e06717" />{returnNote}</>
 }
 
 export default function SpecialistDepositsPanel({ embedded = false }) {
@@ -142,7 +158,15 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
                   <span style={{ color: 'var(--vfo-muted)' }}>{formatDate(m.created_at, '—')}</span>
                   <span style={{ minWidth: 0 }}>
                     {deposit
-                      ? <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>Deposit from {m.sender_name || 'unknown sender'}</span>
+                      ? <>
+                        <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>Deposit from {m.sender_name || 'unknown sender'}</span>
+                        {(m.links || []).map(l => (
+                          <div key={l.request_id} style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '3px' }}>
+                            {money(l.amount)} for {l.specialist_name ? <SpecialistNameLink expertId={l.expert_id}>{l.specialist_name}</SpecialistNameLink> : `payment ${l.request_id}`}
+                            {l.request_amount != null && Math.round(l.request_amount * 100) !== Math.round(l.amount * 100) ? ` (part of ${money(l.request_amount)})` : ''}
+                          </div>
+                        ))}
+                      </>
                       : <span style={{ fontWeight: 600 }}>{TYPE_LABEL[m.type] || m.type}{collected && (m.specialist_name
                         ? <> for <SpecialistNameLink expertId={m.expert_id}>{m.specialist_name}</SpecialistNameLink></>
                         : ' in Stripe, outside Specialist Revenue')}</span>}
@@ -150,12 +174,7 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
                   </span>
                   <span style={{ color: 'var(--vfo-muted)' }}>{deposit ? (NETWORK[m.network] || m.network || '—') : '—'}</span>
                   <span>
-                    {deposit && (m.unmatched > 0
-                      ? <>
-                        <StatusPill label={m.unmatched < m.amount ? `${money(m.unmatched)} not collected` : 'Not collected'} color="#e06717" />
-                        <div style={{ fontSize: '11.5px', color: 'var(--vfo-muted)', marginTop: '4px', lineHeight: 1.4 }}>Stripe tries to send it back after {formatDate(m.return_after, '—')}</div>
-                      </>
-                      : <StatusPill label="Collected" color="#16a34a" />)}
+                    {deposit && <DepositStatus m={m} />}
                   </span>
                   <span style={{ textAlign: 'right', fontWeight: 700, color: m.amount < 0 ? 'var(--vfo-muted)' : 'var(--vfo-heading)' }}>{m.amount < 0 ? `-${money(-m.amount)}` : money(m.amount)}</span>
                   <span style={{ textAlign: 'right', color: 'var(--vfo-muted)' }}>{money(m.ending_balance)}</span>
@@ -165,7 +184,7 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
             {movements.length === 0 && <div style={{ textAlign: 'center', padding: '30px', color: 'var(--vfo-faint)', fontSize: '14px' }}>Nothing has been paid into this account yet.</div>}
           </div>
           {data.truncated && <p style={{ fontSize: '11.5px', color: 'var(--vfo-faint)', marginTop: '10px' }}>Showing the newest {movements.length} movements. Older ones are in Stripe.</p>}
-          <p style={footnoteStyle}>Every specialist pays into this one account, so Stripe doesn't know what a deposit is for. Find the payment above and click Mark payment received, or enter it first in + New Payment as a Bank transfer with no email. When part of the balance is used, the oldest deposit counts as used first.</p>
+          <p style={footnoteStyle}>Every specialist pays into this one account, so Stripe doesn't know what a deposit is for. Find the payment above, click Mark payment received and tick the deposit or deposits that paid it, or enter the payment first in + New Payment as a Bank transfer with no email. One payment can take several deposits, and one deposit can pay several payments.</p>
         </>
       )}
     </div>

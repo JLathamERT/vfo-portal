@@ -225,6 +225,27 @@ Portal credentials for the **specialist** login type (the 4th role, alongside me
 
 ---
 
+## `specialist_revenue_deposit_links` (2026-12-08)
+
+Which house-account deposit(s) paid which SpecRev bank transfer request. The house account is pooled, so Stripe never knows; Mark payment received makes the admin tick the deposits and this table is the record. One request can take several deposits, and one deposit can be split across requests. RLS deny-all. Migration `20261208180000_specialist_revenue_deposit_links.sql` (edge repo).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial | pk |
+| `request_id` | bigint | not null, fk → `specialist_revenue_requests.id` (CASCADE) |
+| `sandbox` | boolean | not null; the request's mode |
+| `deposit_id` | text | not null; the Stripe cash balance transaction (`ccsbtxn_…`, type `funded`). Indexed |
+| `deposit_amount_cents` | bigint | not null; the whole deposit, as Stripe gave it |
+| `amount_cents` | bigint | not null, > 0; the part of the deposit this request used |
+| `deposit_created_at` | timestamptz | not null; when the deposit arrived (the request's `payment_made_at` is the newest one's day) |
+| `sender_name` | text | from Stripe, when it gives one |
+| `linked_by` | text | the admin's email |
+| `created_at` | timestamptz | default `now()` |
+
+**Unique** `(request_id, deposit_id)`. **Written only by** `specrev_claim_deposits(p_request_id, p_sandbox, p_links jsonb, p_linked_by)`, a plain (invoker) function with `search_path` pinned and EXECUTE revoked from public / anon / authenticated: under `pg_advisory_xact_lock` it replaces the request's links and refuses any deposit whose links would pass its amount, returning the reason as text (null = saved). **Touched by:** `specialist_revenue_confirm_received` (claim, and delete on a refused draw), `specialist_revenue_deposits_load` (read). Requests marked received before 2026-12-08 have no rows unless linked by hand at the release; a deposit with no links that is older than the first link in its mode reads as `before_linking`.
+
+---
+
 ## Buckets
 
 - **`specialist-dd-materials`** (private) — DD checklist uploads (gotcha #69).

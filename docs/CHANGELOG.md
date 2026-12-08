@@ -8,6 +8,20 @@
 
 ---
 
+## 2026-12-08 — SpecRev bank transfers: Mark payment received links the exact deposit(s) that paid each payment — by Jake
+
+**Why.** The house bank-transfer account is pooled, so Stripe ties no deposit to a payment. Mark payment received only asked for a date (prefilled from a deposit of exactly the same amount) and drew the money from the pool, so nothing recorded which deposit paid what. A recent payment arrived as three separate deposits, none matching on its own, and each rang a "No payment is waiting for exactly $X" bell.
+
+**What changed.**
+- New table `specialist_revenue_deposit_links` (RLS deny-all) and `specrev_claim_deposits` (advisory-locked, `search_path` pinned, EXECUTE revoked from public / anon / authenticated): one row per request and deposit, with the part of the deposit used. One request can take several deposits; one deposit can be split across requests ([tables/specialists.md](tables/specialists.md)).
+- `specialist_revenue_confirm_received` takes `deposit_ids[]` instead of the typed `arrived_on`. It re-reads each deposit from Stripe, allocates oldest first (only the newest ticked one can be partly used; a deposit not needed, already fully linked, or a total short of the payment is refused), claims the links, then draws as before; a refused draw takes the links back. `payment_made_at` is the newest ticked deposit's ET day. A page that sends no deposits is refused ("reload the page"), so the backend and the website release together.
+- `specialist_revenue_deposits_load` returns each deposit's `links`, `unlinked` and `before_linking`; `unmatched` (money still in the account) is now laid over each deposit's UNLINKED part only (#829).
+- Website: Mark payment received opens `admin/DepositPickDialog.jsx` (tick deposits, running total, Mark received only when covered, "Accounting files it on …"), and Bank Transfer Account shows under each deposit which payment(s) it paid, with Linked / Not linked / "$X not linked". The deposit bell says to tick the deposit, or to wait for the rest when it may be part of a bigger payment.
+
+**Tested** on the test site by Jake (`vfo-admin-api-jake` v197, then v198 for #829): three deposits linked to one payment; one deposit split across two payments; a payment the deposits left cannot cover stays greyed out; the before-linking deposits read Stripe's own pooled view. **Not exercised:** a refused Stripe draw after the links were claimed (the links are taken back), two people linking the same deposit at the same moment (the SQL lock refuses the second), and the bell wording on a real deposit.
+
+---
+
 ## 2026-12-08 — Tax: a re-engaged plan keeps its first payment as Tax 3 history, gets short emails, and can pay after a card refund — by Jake
 
 **Why (Jake, after the first live re-engage, Issue JLathamERT/vfo-edge-functions#720).** The new payment restarted Tax 3's payment steps (they read the plan's retainer columns, which the re-engage clears), so the first payment's history vanished and the steps showed the new payment as clearing. And the client got the ordinary payment confirmation, which says the Proactive Coordinator will reach out to schedule the Detailed Tax Planning meeting: the plan is past that meeting, and anything can happen after a re-engage, so the emails must be general.
