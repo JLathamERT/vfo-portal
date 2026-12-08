@@ -14,7 +14,7 @@ import ExpandChevron from '../shared/ExpandChevron'
 import { innerTotalsStyle } from './accountingTable'
 import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
 import { formatDate } from '../../lib/dates'
-import ArrivalDateDialog from '../shared/ArrivalDateDialog'
+import DepositPickDialog, { linkableDeposits } from './DepositPickDialog'
 
 export const NAVY = '#002973'
 export const BLUE = '#125ecc'
@@ -124,34 +124,31 @@ export function StatusPill({ label, color }) {
   return <Tag color={/^#[0-9a-f]{6}$/i.test(String(color || '')) ? color : '#6b7280'}>{label}</Tag>
 }
 
-// "Mark payment received" for a pending house-account request: trusts the click,
-// draws the funds from the shared VFO account, and fires invoice/receipt + payouts.
+// "Mark payment received" for a pending house-account request: the admin ticks the
+// deposit(s) that paid it (DepositPickDialog), then it draws the funds from the shared VFO
+// account and fires invoice/receipt + payouts.
 // Shown in both the Accounting viewer and the Automation tracker.
 export function MarkReceivedButton({ request, onDone }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const [dialog, setDialog] = useState(null)
-  // Opens the date pop-up, prefilled from the newest house-account deposit of exactly
-  // this amount that is still wholly unused (the Bank Transfer Account sub-tab's own read).
+  // Opens the deposit picker with the deposits that still have money to link, read live
+  // from the Bank Transfer Account sub-tab's own load.
   async function go() {
     setBusy(true); setMsg(null)
-    let found = null
     try {
       const dep = await callApi('specialist_revenue_deposits_load')
-      const cents = Math.round(Number(request.gross_amount) * 100)
-      if (!!dep?.sandbox === !!request.sandbox) {
-        found = (dep?.movements || []).find(m => m.type === 'funded' && Math.round(Number(m.amount) * 100) === cents && Math.round(Number(m.unmatched) * 100) >= cents) || null
-      }
-    } catch { found = null }
-    setBusy(false)
-    const day = found ? new Date(found.created_at).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) : null
-    setDialog({
-      initialDate: day,
-      hint: found ? `Filled in from Stripe: a ${money(found.amount)} deposit${found.sender_name ? ` from ${found.sender_name}` : ''} on ${formatDate(found.created_at)}.` : null,
-    })
+      if (dep?.error) throw new Error(dep.error)
+      if (!!dep?.sandbox !== !!request.sandbox) throw new Error('This payment and the bank transfer account are in different modes (sandbox and live). Tell Jake.')
+      setDialog({ deposits: linkableDeposits(dep?.movements) })
+    } catch (e) {
+      setMsg({ tone: 'error', text: `Could not read the bank transfer account: ${e?.message || e}` })
+    } finally {
+      setBusy(false)
+    }
   }
-  async function confirm(day) {
-    const res = await callApi('specialist_revenue_confirm_received', { request_id: request.id, arrived_on: day })
+  async function confirm(depositIds) {
+    const res = await callApi('specialist_revenue_confirm_received', { request_id: request.id, deposit_ids: depositIds })
     if (res?.ok) {
       setDialog(null)
       setMsg({ tone: 'success', text: res.already ? 'This payment was already marked received.' : 'Payment received. The invoice, receipt and revenue shares are going out now; Refresh in a minute to see them.' })
@@ -187,11 +184,8 @@ export function MarkReceivedButton({ request, onDone }) {
       </div>
       {msg && <div style={{ fontSize: '12.5px', padding: '8px 12px', borderRadius: '8px', color: tone.c, border: `1px solid ${tone.b}`, background: tone.bg }}>{msg.text}</div>}
       {dialog && (
-        <ArrivalDateDialog title="Mark payment received" confirmLabel="Mark received" busyLabel="Confirming…"
-          initialDate={dialog.initialDate} hint={dialog.hint}
-          onConfirm={confirm} onClose={() => setDialog(null)}>
-          Pulls {money(request.gross_amount)} from the VFO account and pays out the member shares.
-        </ArrivalDateDialog>
+        <DepositPickDialog request={request} deposits={dialog.deposits}
+          onConfirm={confirm} onClose={() => setDialog(null)} />
       )}
     </div>
   )
