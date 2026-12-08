@@ -8,6 +8,12 @@
 
 ---
 
+## 2026-12-08 — SpecRev Bank Transfer Account: a tidier activity table — by Jake
+
+Website only (`SpecialistDepositsPanel.jsx`), the day deposit linking went live. Account activity drops **Sent by** (always ACH so far; a wire, FedNow, real-time or SWIFT deposit now says so after the sender, "Deposit from X (Wire)"), moves the deposit's memo out from under the sender into its own **Memo** column, leaves out a payment's "Applied to a payment" row once it has a linked deposit (the deposit's "$X for <specialist>" line says it; draws from before linking and those outside Specialist Revenue still show), and drops **Account balance**, which no longer read row to row with those rows hidden (the Balance row and the card above still give what is in the account). Tested on the test site by Jake.
+
+---
+
 ## 2026-12-08 — SpecRev bank transfers: Mark payment received links the exact deposit(s) that paid each payment — by Jake
 
 **Why.** The house bank-transfer account is pooled, so Stripe ties no deposit to a payment. Mark payment received only asked for a date (prefilled from a deposit of exactly the same amount) and drew the money from the pool, so nothing recorded which deposit paid what. A recent payment arrived as three separate deposits, none matching on its own, and each rang a "No payment is waiting for exactly $X" bell.
