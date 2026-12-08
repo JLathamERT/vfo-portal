@@ -227,6 +227,26 @@ Index `member_manual_renewals_renewed_on_idx (renewed_on)`. **RLS:** enabled, de
 
 **Touched by:** `member_introductions_load` (read), `member_introduction_pay` (insert, update).
 
+## `member_statement_sends`
+
+**2026-12-07** (`20261207220000_member_statements.sql`, Portal 2027 piece 4). What Accounting → **Statements** sent: one row per member per statement month, so a month is not sent twice by accident (the page's Send again is a deliberate click). Flow → [flows/member-statements.md](../flows/member-statements.md).
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial | pk. |
+| `member_number` | text | not null. No FK. |
+| `year` / `month` | integer | not null; CHECK year 2026-2100, month 1-12. The statement month. |
+| `status` | text | not null, CHECK in `sent`, `draft` (the template was on Draft: left in Gmail Drafts), `failed`. |
+| `sent_to` | text | The To address(es) of the last send. |
+| `sent_by` | text | not null. The admin's session email. |
+| `send_count` | integer | not null, default 1. Raised on each successful send of the month. |
+| `gmail_draft_id` / `error` | text | nullable. The Gmail draft, or the last failure's message. |
+| `sent_at` | timestamptz | not null, default now(). The last send. |
+
+`unique (member_number, year, month)`; index on (`year`, `month`). **RLS:** enabled, deny-all in the same migration; anon probe `Content-Range: */0` verified on the test site 2026-12-07. The same migration adds the `MEMBER_STATEMENTS` / `STATEMENT_monthly` email template.
+
+**Touched by:** `member_statement_send` (upsert), `member_statement_sends_load` (read).
+
 ---
 
 ## `member_contacts`

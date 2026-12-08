@@ -46,15 +46,21 @@ The Google Sheets accounting keeps running to the end of 2026; from 1 January 20
 | 28 | **A refund takes a deal off** (-1) on the Deals board and in statements, where the sheets counted it as 0. Jake 2026-12-07, after comparing the test site with the sheets | 2026-12-07 |
 | 27 | **A switch on every board** adds corporate members (-C / -FC) into their lead, or shows them on their own rows. On by default | 2026-12-07 |
 | 16 | Every sheet value that does not match the portal (member numbers, specialist names, rows not found) is listed for Jake / Tracy to confirm **before** anything is written. Tested on the test site with a made-up file on test members; on live a dry run is shown to Jake first, then the write on his word | 2026-12-07 |
+| 29 | **Statements look like the portal** (Jake, after four rounds): a navy-to-blue strip, one white card, a blue bar for the month and a green bar for the year, every table a portal list card (no grid lines, no tiles, no highlighted box), a one-figure section as one shaded "Total this year" line. Recorded in `HOUSE_STYLE.md` *Emailed statements* | 2026-12-07 |
+| 30 | **One order everywhere** on the statement: who, Member Share (bold), Gross, the ERT / VFOS / strategic split, Deals | 2026-12-07 |
+| 31 | **Every section shows**, even when empty ("No transactions this month / year.") | 2026-12-07 |
+| 32 | **Subject** `Revenue Statement - <Month> <Year> - <member name>` (the house rule, TEAM_RULES §8) | 2026-12-07 |
+| 33 | **Recipients:** To the member, one staff Cc and one staff Bcc (the addresses are on the template row, in the private edge repo) | 2026-12-07 |
+| 34 | **The statement email is listed on Email Templates** (Miscellaneous), so its Draft / Send switch can be seen and changed | 2026-12-07 |
 
 ## Pieces
 
 | Piece | What | Status |
 |---|---|---|
-| 1 | **Record everything:** No Rebate per line, partner commission per line, Double Accreditation and Introduction Type on the member, the Introductions tab with its Pay button | **passed on the test site 2026-12-07** (Jake, `vfo-admin-api-jake` + dev server). Not committed. Test-site migrations applied; **live migrations not applied** |
+| 1 | **Record everything:** No Rebate per line, partner commission per line, Double Accreditation and Introduction Type on the member, the Introductions tab with its Pay button | **passed on the test site 2026-12-07** (Jake, `vfo-admin-api-jake` + dev server). Shipping in the Portal 2027 PR; **live migrations at release** (Issue JLathamERT/vfo-edge-functions#727) |
 | 2 | ~~**Bring in 2026 from the sheets as records only:** no payouts, no emails; skip what the portal already has (match before writing). No Rebate deals, introduction payments (`source='sheet'`, status `recorded`), members who left before the portal. Money Mapping handled separately (decision 15)~~ | **CANCELLED 2026-12-07** (decision 21): built, tested on the test site, then taken out. Never run on live. Test site cleaned 2026-12-07 on Jake's OK: both tables dropped, the 19 test introduction payments deleted, the migration's history row removed |
-| 3 | **Leaderboards** (decisions 24-27) | **passed on the test site 2026-12-07** (Jake). Website only. Not committed |
-| 4 | **Statements:** the November 2026 statements must match n8n's; then the preview-and-send page | not started |
+| 3 | **Leaderboards** (decisions 24-27) | **passed on the test site 2026-12-07** (Jake). Website only. Shipping in the Portal 2027 PR |
+| 4 | **Statements:** each member's monthly statement, previewed, then sent by a click (decisions 10, 29-34) | **passed on the test site 2026-12-07** (Jake: the preview against the sheets, Send, Send again, Send all for November 2026). Shipping in the Portal 2027 PR; first live run early February 2027 (Issue JLathamERT/vfo-edge-functions#729) |
 
 ## Piece 1: what was built (2026-12-07)
 
@@ -81,6 +87,15 @@ Flow doc: [flows/specialist-revenue-records.md](../../flows/specialist-revenue-r
 
 **Received = sum of the columns** (decision 23): Holistic already held (all 37 live engagements). Tax, fixed: a 3-payment plan's retainer split is now shared between the Initial and Final Retainer rows in proportion to the cash each brought in (the Initial part reads "awaiting" until the final settles, when they all pay); a portal licence's cash stays in Elite VFO Income (the note under Received still says where it goes). Same rows feed Tax Reconciliation and the Tax KPI VFO revenue figure.
 
+## Piece 4: what was built (2026-12-07)
+
+Flow doc: [flows/member-statements.md](../../flows/member-statements.md).
+
+- **Accounting → Statements** (`StatementsPanel.jsx`, after Specialists in the Accounting menu): a year and month, one row per member with any activity that year, the month's and year-to-date share, the Sent column; open a row for the statement exactly as emailed. Live from January 2027; the test site also offers 2026.
+- **Built on the page** (`statementsShared.js`) from the Revenue pages' own loads and calculations, plus `member_statements_load` (accreditation settings, introduction payments). Accreditation per member number on its own, then corporate members added to the lead (as the sheets did).
+- **The email** (`statementHtml.js`, decisions 29-31): `MEMBER_STATEMENTS` / `STATEMENT_monthly`, subject made on the server (decision 32), sent by `member_statement_send` through `deliverRaw`; `member_statement_sends` keeps one row per member per month (Send again is deliberate). Action count 755 → 758.
+- **Migration** `20261207220000_member_statements.sql` (edge): the template row and the send-log table (deny-all RLS). Test site applied, with the Cc and the new subject on its row; live at release.
+
 ## Facts found (2026-12-07, verify before relying on them — #399)
 
 - The commission rule matches all 15 commission rows in the 2026 sheets (10% for accountants and accredited introducers, 5% for a regular advisor).
@@ -90,10 +105,10 @@ Flow doc: [flows/specialist-revenue-records.md](../../flows/specialist-revenue-r
 
 ## At release (owed)
 
-1. Live migrations, the three files above in order, one per message, **before** the backend release.
+1. Live migrations, the four files in order (`20261207180000`, `190000`, `200000`, `220000`), one per message, **before** the backend release.
 2. Enter the 16 advisor partnerships from the sheet (`introduced_by_member_number`, `connection_type`, `introduction_type`) and the double-accreditation members.
 3. Jake picks one partner for each of the 3 accountants with two connections.
-4. File an Issue (private edge repo) for anything left open, including the rebate payout question (decision 8).
+4. Filed 2026-12-07 in the private edge repo: the release jobs (items 1-3) JLathamERT/vfo-edge-functions#727, the rebate payout question (decision 8) #728, the first live statement run #729, the test site's 2026 sheet copy #730.
 
 ## The sheets (read-only sources)
 

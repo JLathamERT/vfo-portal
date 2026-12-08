@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-04 → 8 + 745 = **753**; past values in CHANGELOG)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-07 → 8 + 750 = **758**; past values in CHANGELOG)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -200,6 +200,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | The member / client **Help (?) buttons** / the **FAQ Editor** tab (two portals, tiers per FAQ, *v: 2026-11-27*) / `faq_items` + `faq_categories` / FAQ PDF documents / any new grantable tab key | [flows/member-help-faq.md](flows/member-help-faq.md) · [tables/faq.md](tables/faq.md) |
 | **Member Activity log** — admin Profile ▾ → Activity, `member_activity_log` (*v: 2026-11-27*) | [flows/member-activity.md](flows/member-activity.md) |
 | **Advisor / Accountant Movement** — the monthly member report (*v: 2026-12-04*) | [flows/member-movement.md](flows/member-movement.md) |
+| **Portal 2027** — Statements, Leaderboards, No Rebate + partner commission, Introductions tab (*v: 2026-12-07*) | [flows/member-statements.md](flows/member-statements.md) · [flows/specialist-revenue-records.md](flows/specialist-revenue-records.md) |
 | Card/bank updates, Payment Continuation · the global **Payments** ledger (Accounting → Payments, `all_payments_load` — every charge, payout and refund, #646, *v: 2026-10-21*) → [architecture/05-api-action-catalog.md](architecture/05-api-action-catalog.md) | [flows/payment-method-change.md](flows/payment-method-change.md) |
 | **Which month Accounting files a payment** — the `*_made_at` dates, the typed arrival date, from the release on only (*v: 2026-12-03*) | [flows/accounting-payment-month.md](flows/accounting-payment-month.md) |
 | Bells, rules, recipients · **who the `TEAM` email token reaches** (Automation & Config → Team Notification Emails, `team_notification_recipients`, *v: 2026-11-02*) … | [flows/notifications.md](flows/notifications.md) · [tables/notifications.md](tables/notifications.md) · [NOTIFICATION_AUDIT.md](NOTIFICATION_AUDIT.md) · `vault_upload_tokens` → [tables/pipeline.md](tables/pipeline.md) |

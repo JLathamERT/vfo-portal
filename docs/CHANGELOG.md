@@ -8,20 +8,11 @@
 
 ---
 
-## 2026-12-07 — Leaderboards; refunds show on Tax Planning Revenue; every Tax row adds up to Received — by Jake
+## 2026-12-07 — Portal 2027: No Rebate per deal, partner commission, the Introductions tab, Leaderboards and member Statements; refunds show and Received adds up — by Jake
 
-**Why.** Portal 2027 piece 3 (plan → [plans/portal-2027/README.md](plans/portal-2027/README.md)): the sheets' member leaderboards, in the portal from 1 January 2027. While testing, Jake found Tax Planning Revenue never showed a refund, and set two rules for the revenue pages: refunds always show, and Received always equals the sum of the other money columns. (Piece 2, importing 2026 from the sheets, was built, tested, and then cancelled by Jake the same day; it never touched live and was taken out of both repos.)
+**Why.** From 1 January 2027 the portal replaces the revenue sheets (plan → [plans/portal-2027/README.md](plans/portal-2027/README.md), Portal Backlog #79). The sheets tracked three things the portal did not (No Rebate deals, the partner commission on each member share, the monthly introduction payments), and the member leaderboards and monthly statements were built from them by Apps Script and n8n. One branch, four chats: piece 1 (record everything), piece 3 (Leaderboards), piece 4 (Statements). Piece 2, importing 2026 from the sheets, was built, tested and cancelled by Jake the same day: it never touched live and was taken out of both repos. While testing, Jake also found Tax Planning Revenue never showed a refund, and set two rules for the revenue pages: refunds always show, and Received always equals the sum of the other money columns.
 
-**What changed (website, plus three columns in one backend read).**
-- **Leaderboards** (More ▾ → Leaderboards, Accounting grant): Revenue (VFO Specialists, No Rebate, Holistic, Tax Planning, Total), Deals (VFO Specialists, VFO Services, Total) and Specialist Count, for a year or a month, from 2027 (the test site also 2026). A switch adds corporate members into their lead or shows them apart, on every board. Built on the Revenue pages' own loads and calculations, in their table style with a Totals row. Elite Resource Team always listed.
-- **Refunds:** Tax Planning Revenue draws each refunded retainer as its own negative Refund row in the month it went back, taking the retainer's shares back off (the retainer's legs read "refunded"), and each fee-reduction refund out of Elite VFO Income. On live: 9 refunds, $80,364, had been counted as money in. Negative shares print (-$550.00) instead of a dash. `tax_planning_load` selects the refund columns.
-- **Received = sum:** a 3-payment plan's retainer split is shared between its Initial and Final Retainer rows by the cash each brought in; a portal licence's $300 stays in Elite VFO Income. Holistic already added up. Tax Reconciliation and the Tax KPI VFO revenue figure follow.
-
-**Checked.** Leaderboards click-tested by Jake on the dev server (test site, an Already-paid test payment with a No Rebate line). The refund and sum rules checked by running the page's own calculation on live-shaped plans (four refunded plans each net to $0.00; 3-payment, licence and partial-refund rows each add up); the test site has no refunded or 3-payment tax plan to click through. Website build OK; `deno check` 0.
-
-## 2026-12-07 — Portal 2027 piece 1: No Rebate per specialist deal, partner commission recorded, the Introductions tab with Pay this introducer — by Jake
-
-**Why.** From 1 January 2027 the portal replaces the revenue sheets (plan → [plans/portal-2027/README.md](plans/portal-2027/README.md), Portal Backlog #79). The sheets tracked three things the portal did not: which specialist deals are No Rebate, the partner commission on each member share, and the monthly introduction payments. The leaderboards and statements need all three.
+### Piece 1: No Rebate, partner commission, the Introductions tab
 
 **What changed.** Flow → [flows/specialist-revenue-records.md](flows/specialist-revenue-records.md).
 - **No Rebate** (a house `Switch` under each member line of the SpecRev form, not on inter-company): the member's figure goes to `no_rebate_member_share` and `member_share` is 0. It is never charged, paid or added to Money Mapping (the payout engine closes it as `no_payout_due`), and the form's totals leave it out. The ERT / VFOS share is charged and paid as normal. Replaces the sheets' separate "-NRA / -NRB" member numbers.
@@ -33,6 +24,31 @@
 **Migrations** (edge): `20261207180000_revenue_records_2027.sql`, `20261207190000_drop_revenue_type.sql`, `20261207200000_no_rebate_member_share.sql`. Test site applied; deny-all RLS on the new table, anon probe `*/0`, security advisor at its baseline. **Live: not applied.**
 
 **Checked by Jake on the dev server** (test site, `vfo-admin-api-jake`): a bank-transfer request with three member lines: an introduced advisor (10% commission to the introducer), an accountant (10% to the connected member), and a No Rebate line (tracked only, out of the totals and the charge, no commission); the request detail; the Introductions tab; a sandbox $25 payment for the month (Paid, confirmation email); the same month again refused.
+
+### Piece 3: Leaderboards, refunds, Received = sum
+
+**What changed (website, plus three columns in one backend read).**
+- **Leaderboards** (More ▾ → Leaderboards, Accounting grant): Revenue (VFO Specialists, No Rebate, Holistic, Tax Planning, Total), Deals (VFO Specialists, VFO Services, Total) and Specialist Count, for a year or a month, from 2027 (the test site also 2026). A switch adds corporate members into their lead or shows them apart, on every board. Built on the Revenue pages' own loads and calculations, in their table style with a Totals row. Elite Resource Team always listed.
+- **Refunds:** Tax Planning Revenue draws each refunded retainer as its own negative Refund row in the month it went back, taking the retainer's shares back off (the retainer's legs read "refunded"), and each fee-reduction refund out of Elite VFO Income. On live: 9 refunds, $80,364, had been counted as money in. Negative shares print (-$550.00) instead of a dash. `tax_planning_load` selects the refund columns.
+- **Received = sum:** a 3-payment plan's retainer split is shared between its Initial and Final Retainer rows by the cash each brought in; a portal licence's $300 stays in Elite VFO Income. Holistic already added up. Tax Reconciliation and the Tax KPI VFO revenue figure follow.
+
+**Checked.** Leaderboards click-tested by Jake on the dev server (test site, an Already-paid test payment with a No Rebate line). The refund and sum rules checked by running the page's own calculation on live-shaped plans (four refunded plans each net to $0.00; 3-payment, licence and partial-refund rows each add up); the test site has no refunded or 3-payment tax plan to click through. Website build OK; `deno check` 0.
+
+### Piece 4: member Statements (Accounting → Statements)
+
+Flow → [flows/member-statements.md](flows/member-statements.md).
+- **The page:** a year and month; one row per member with any activity that year (the month's and year-to-date share, Sent); open a row for the statement exactly as it will be emailed. Built on the page (`statementsShared.js`) from the Revenue pages' own loads and calculations, so it always agrees with them, refunds included, plus `member_statements_load` (accreditation settings, introduction payments). The accreditation rebate and credit note per member number on its own, then corporate members added to the lead, as the sheets did; checked against the sheets on the test site. Live from January 2027 (until then the page says so); the test site also offers 2026.
+- **The look** (`statementHtml.js`, Jake, four rounds): the portal's strip, card and list cards; a blue bar for the month and a green bar for the year; one order everywhere (who, Member Share in bold, Gross, the split, Deals); every section shown even when empty; a one-figure section as one shaded "Total this year" line. Recorded in `HOUSE_STYLE.md` *Emailed statements*. The standard sign-off sits inside the card (#825).
+- **Sending, by a click only:** **Send statement** / **Send again** and **Send all not yet sent**, each confirmed. `member_statement_send` sends the page's HTML as the body of `MEMBER_STATEMENTS` / `STATEMENT_monthly` through `deliverRaw` (the Draft / Send switch); the subject is made on the server, `Revenue Statement - <Month> <Year> - <member name>` (`withSubjectName`); To the member, one staff Cc, one staff Bcc. `member_statement_sends` keeps one row per member per month, so a month is not sent twice by accident. The email is listed on Email Templates (Miscellaneous). An earlier draft of the confirm box named the Bcc as Paxton; it never was, and the box now names no one.
+- **Actions** `member_statements_load`, `member_statement_send`, `member_statement_sends_load` (Accounting grant + `ADMIN_ONLY_ACTIONS`). With piece 1's two, the action count goes **753 → 758**.
+
+### Migrations (edge), in order
+
+`20261207180000_revenue_records_2027.sql`, `20261207190000_drop_revenue_type.sql`, `20261207200000_no_rebate_member_share.sql`, `20261207220000_member_statements.sql` (the statement template + `member_statement_sends`, deny-all RLS). All four on the test site (its template row also carries the Cc and the new subject); **live at release** (Issue JLathamERT/vfo-edge-functions#727, with the advisor partnerships, double accreditation and the three accountants' partners to enter). Test builds: `vfo-admin-api-jake` up to v189.
+
+### Checked
+
+Statements by Jake on the dev server (test site, `vfo-admin-api-jake` v189): the November 2026 preview against the sheets (rebates and credit notes match), Send statement, Send again ("2 times"), Send all (every statement sent, none failed); on the test site every email goes to the clicker, so the real To / Cc / Bcc routing is first seen on the live run in February 2027 (Issue #729, with the paths not exercised: Draft mode, a failed send, a Money Mapping member, a corporate lead). Open: whether the accreditation rebate is paid out (#728); the test site's 2026 sheet copy (#730). Website build OK; `deno check` 0.
 
 ## 2026-12-07 — VFO Tax Planning: the Tax 5 Amend fee step opens at Client decision 2 in the admin portal — by Jake
 
