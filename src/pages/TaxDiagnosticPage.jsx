@@ -91,7 +91,7 @@ function PublicTaxDiagnostic() {
     const found = []
     if (!completedBy) found.push('Who is completing this form? is required')
     if (completedBy === 'member' && !referrerName) found.push('Please choose your name from the member list')
-    if (completedBy === 'client' && !referred) found.push('Were you referred by a VFO member? is required')
+    if (completedBy === 'client' && !referred) found.push('Were you introduced by a VFO member? is required')
     if (completedBy === 'client' && referred === 'yes' && !referrerName) found.push('Please choose the VFO member from the list')
     if (referrerNone && !heardFrom) found.push('How did you hear about us? is required')
     if (referrerNone && heardFrom === 'Other' && !heardFromOther.trim()) found.push('Please tell us how you heard about us')
@@ -161,7 +161,7 @@ function PublicTaxDiagnostic() {
 
       {completedBy === 'client' && (
         <div>
-          <label style={labelStyle}>2. Were you referred by a VFO member?{req}</label>
+          <label style={labelStyle}>2. Were you introduced by a VFO member?{req}</label>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
             {[['yes', 'Yes'], ['no', NONE_LABEL]].map(([v, text]) => (
               <label key={v} style={radioRow}>
@@ -175,7 +175,7 @@ function PublicTaxDiagnostic() {
 
       {(completedBy === 'member' || referred === 'yes') && (
         <div>
-          <label style={labelStyle}>{completedBy === 'member' ? '2. Your name (VFO member)' : '3. Which VFO member referred you?'}{req}</label>
+          <label style={labelStyle}>{completedBy === 'member' ? '2. Your name (VFO member)' : '3. Which VFO member introduced you?'}{req}</label>
           <div style={hintStyle}>
             {completedBy === 'member'
               ? 'Start typing your name and choose it from the list.'
