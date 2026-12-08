@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-12-08 — Tax: a re-engaged plan keeps its first payment as Tax 3 history, gets short emails, and can pay after a card refund — by Jake
+
+**Why (Jake, after the first live re-engage, Issue JLathamERT/vfo-edge-functions#720).** The new payment restarted Tax 3's payment steps (they read the plan's retainer columns, which the re-engage clears), so the first payment's history vanished and the steps showed the new payment as clearing. And the client got the ordinary payment confirmation, which says the Proactive Coordinator will reach out to schedule the Detailed Tax Planning meeting: the plan is past that meeting, and anything can happen after a re-engage, so the emails must be general.
+
+**What changed.**
+- **Tax 3 stays as history.** `client_tax_reengagements` also keeps the first payment's email dates (`prev_payment_email_sent_at`, `prev_retainer_confirmation_status`, `prev_retainer_confirmation_email_sent_at`, `prev_retainer_invoice_email_sent_at`); `tax_load_plans` attaches them as `reengage_tax3`, and `tax3PaymentPlan` (backend `utils/tax-reengage-history.ts`, used by the step machine; website `taxPlanRules.js`, used by the phase state and the tracker) makes Tax 3 read that payment. Without the dates it reads done with no date. The payment chase rows move to the new payment.
+- **The new payment under Client decision 1:** refunded then re-engaged, payment request sent (chase rows, Resend while unpaid), payment collected (amber "Bank payment clearing"), invoice and receipt, retainer cleared - continuing, revenue share, each with its email chip. The row that offers it reads **If the client wants to re-engage** (was "Client wants to re-engage", which read as if the client had asked).
+- **Emails:** `|reengage` twins (same recipients and Send mode) of `TAX_confirmationemail|ach`, `|ach_verify`, `|check`, `TAX_invoicereceipt_email|retainer` and `TAX_payment_reminder`, plus their member-paying twins: no meeting line, no "thank you for signing". `TAX_postreview_confirmed` is not sent on a re-engaged plan (the invoice email confirms the payment), and the meeting-booking bell never fires on one. Migration `20261208170000_tax_reengage_history_emails` (columns + 10 template rows): test site 2026-12-08, live at release.
+
+**What broke and was fixed (#828).** On the test site the new payment link answered "This payment has already been made": the first retainer was paid by card, and the refund returned the retainer but not the card fee, so Stripe shows that charge only partly refunded, and the #823 double-payment check counted only a fully refunded charge as refunded. `stripe-checkout.ts` now skips the re-engaged plan's first PaymentIntent by id. Any re-engage of a card-paid retainer would have hit it on live; the first live one was paid by bank.
+
+**Tested on the test site** (shared `vfo-admin-api` v208-v209, `vfo-admin-api-jake` v195-v196; Jake's click-through, client-paying plan): card retainer, Client decision 1 refund, re-engage, bank payment through Stripe's test bank, the short confirmation, clearing, the short invoice and receipt with new numbers, no "Continuing" email, the carry-on and shares, the bells (no meeting-booking bell), Tax 3 kept on the first payment's dates, the new Client decision 1 rows. The shared test backend was put back on main afterwards (v210). **Not exercised:** a member-paying re-engage with the new templates, the unpaid reminder (waits 2 business days), a check payment, and the bank-verification path (each the same code with another template name).
+
+---
+
 ## 2026-12-08 — Portal Backlog: bells open the right request once; the Tasks board as list rows; Tracy Miller's request dated — by Jake
 
 **Why.** Jake clicked a bell for Sarah Freitas's new request and was not taken to it; opening Portal Backlog by hand later jumped straight to it, already open. He also asked why Tracy Miller's migrated request sat last on the Requests tab with no Requested on date, and for the Tasks board's lanes and pools to look like the Approved but unassigned list, because the big cards piled up when a column held several.

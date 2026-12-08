@@ -524,6 +524,7 @@ One row per re-engagement of a refunded plan ([flows/tax-plan-status.md](../flow
 | `prev_post_review_decision`, `prev_post_review_client_decision`, `prev_post_review_client_decision_at` | Client decision 1 before |
 | `new_total_fee`, `new_retainer_amount`, `new_implementation_amount` | the new fee |
 | `prev_retainer_status`, `prev_retainer_date`, `prev_retainer_made_at`, `prev_retainer_payment_intent_id`, `prev_payment_method_type`, `prev_acct_last4`, `prev_card_processing_fee`, `prev_retainer_invoice_number`, `prev_retainer_receipt_number` | the retainer payment that was refunded (shown as a Payments row) |
+| `prev_payment_email_sent_at`, `prev_retainer_confirmation_status`, `prev_retainer_confirmation_email_sent_at`, `prev_retainer_invoice_email_sent_at` | that payment's emails (added 2026-12-08, `20261208170000_tax_reengage_history_emails.sql`): Tax 3's payment steps keep showing them (`tax3PaymentPlan`) |
 | `prev_refund_status`, `prev_refund_amount`, `prev_refund_date`, `prev_refund_id` | its refund (shown as a Payments row) |
 | `email_sent_at`, `email_skip_reason` | the payment request email |
 
