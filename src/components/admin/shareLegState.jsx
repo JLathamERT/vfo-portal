@@ -88,7 +88,8 @@ export function ShareCell({ value, state, money = defaultMoney, color, fontWeigh
   const note = (n > 0 || noteOnZero) ? state?.note : null
   return (
     <span style={{ textAlign: 'right', color, fontWeight }}>
-      <span style={{ opacity: note && state.tone !== 'done' ? 0.55 : 1 }}>{n > 0 || dash == null ? money(n) : dash}</span>
+      {/* A negative slice (a refund taking a share back) prints; only $0 takes the dash. */}
+      <span style={{ opacity: note && state.tone !== 'done' ? 0.55 : 1 }}>{n !== 0 || dash == null ? money(n) : dash}</span>
       {note && <span style={{ ...noteStyle, color: noteColor(state) }}>{note}</span>}
     </span>
   )

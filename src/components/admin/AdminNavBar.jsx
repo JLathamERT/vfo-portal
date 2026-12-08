@@ -286,7 +286,7 @@ const accountingSubmenus = [
   },
 ]
 
-const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'portal_backlog', 'feature_switches', 'automation', 'accounting']
+const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'leaderboards']
 
 // The five key tabs, for the narrow-window menu and its current-tab label.
 const KEY_TABS = [
@@ -300,7 +300,7 @@ const ADMIN_TAB_LABELS = {
   ...Object.fromEntries(KEY_TABS.map(([key, label]) => [key, label])),
   member_overview: 'Member Overview', client_overview: 'Client Overview', growth_credits: 'Growth Credits', events: 'Events',
   faq_editor: 'FAQ Editor', tax_diagnostics: 'Tax Diagnostics', sdp_atsg: 'SDP ATSG', portal_backlog: 'Portal Backlog', feature_switches: 'Feature Switches', staging: 'Staging',
-  automation: 'Automation & Config', accounting: 'Accounting',
+  automation: 'Automation & Config', accounting: 'Accounting', leaderboards: 'Leaderboards',
 }
 
 export default function AdminNavBar({ session, activeTab, onSelect }) {
@@ -316,14 +316,20 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
     // every option inline.
     ...(canSeeTab('accounting') ? [{
       key: 'more_acct', submenuLabel: 'Accounting',
+      // Order (Jake, 2026-12-07): Payments, Members, VFO Services, Specialists, Statements,
+      // Manual Stripe Connect Transfer, VFOS IAG Inter-Company Transfers, SDP ATSG.
       submenu: [
         { key: 'acct:payments', label: 'Payments' },
-        { key: 'acct:manual_connect_payment', label: 'Manually sent Stripe Connect Payment' },
         ...accountingSubmenus.map(item => ({ key: 'more_' + item.key, label: item.submenuLabel, submenu: item.submenu.map(o => ({ ...o, key: 'acct:' + o.key })) })),
+        { key: 'acct:statements', label: 'Statements' },
+        { key: 'acct:manual_connect_payment', label: 'Manual Stripe Connect Transfer' },
         { key: 'acct:iag_intercompany_revenue', label: 'VFOS IAG Inter-Company Transfers' },
         { key: 'acct:sdp_atsg_revenue', label: 'SDP ATSG' },
       ],
     }] : []),
+    // The member ranking boards (Portal 2027, 2026-12-07): they read the Accounting
+    // revenue loads, so they take the Accounting grant.
+    ...(canSeeTab('accounting') ? [{ key: 'more_lb', options: [{ key: '__leaderboards', label: 'Leaderboards' }] }] : []),
     { key: 'more_gc', options: [{ key: '__growth_credits', label: 'Growth Credits' }] },
     { key: 'more_events', options: [{ key: '__events', label: 'Events' }] },
     { key: 'more_diag', options: [{ key: '__tax_diagnostics', label: 'Tax Diagnostics' }] },

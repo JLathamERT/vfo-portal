@@ -203,20 +203,20 @@ export default function TaxRevenuePanel({ embedded = false }) {
               {isMoneyMapping(p) ? (
                 <>
                   <span style={dashCell}>—</span>
-                  <ShareCell value={p.member} state={creditedNote(p.memberState)} money={money} color={p.member > 0 ? 'var(--vfo-ink)' : '#c7d0de'} fontWeight={p.member > 0 ? 600 : 400} dash="—" noteOnZero={p.sharesDeferred} />
+                  <ShareCell value={p.member} state={creditedNote(p.memberState)} money={money} color={p.member !== 0 ? 'var(--vfo-ink)' : '#c7d0de'} fontWeight={p.member !== 0 ? 600 : 400} dash="—" noteOnZero={p.sharesDeferred} />
                 </>
               ) : (
                 <>
-                  <ShareCell value={p.member} state={p.memberState} money={money} color={p.member > 0 ? '#16a34a' : '#c7d0de'} fontWeight={p.member > 0 ? 600 : 400} dash="—" noteOnZero={p.sharesDeferred} />
+                  <ShareCell value={p.member} state={p.memberState} money={money} color={p.member !== 0 ? '#16a34a' : '#c7d0de'} fontWeight={p.member !== 0 ? 600 : 400} dash="—" noteOnZero={p.sharesDeferred} />
                   <span style={dashCell}>—</span>
                 </>
               )}
-              <ShareCell value={p.planner} state={p.plannerState} money={money} color={p.planner > 0 ? 'var(--vfo-ink)' : '#c7d0de'} fontWeight={p.planner > 0 ? 600 : 400} dash="—" noteOnZero={p.sharesDeferred} />
+              <ShareCell value={p.planner} state={p.plannerState} money={money} color={p.planner !== 0 ? 'var(--vfo-ink)' : '#c7d0de'} fontWeight={p.planner !== 0 ? 600 : 400} dash="—" noteOnZero={p.sharesDeferred} />
               {/* Elite VFO Income normally prints $0.00 rather than a dash; a deferred
                   row has no income to book YET, so it reads as a dash like its siblings.
                   Every other row keeps the $0.00. */}
               <ShareCell value={p.vfos} state={p.vfosState} money={money} noteOnZero={p.sharesDeferred} dash={p.sharesDeferred ? '—' : undefined} />
-              <ShareCell value={p.strategic} state={p.strategicState} money={money} color={p.strategic > 0 ? '#8b5cf6' : '#c7d0de'} dash="—" noteOnZero={p.sharesDeferred} />
+              <ShareCell value={p.strategic} state={p.strategicState} money={money} color={p.strategic !== 0 ? '#8b5cf6' : '#c7d0de'} dash="—" noteOnZero={p.sharesDeferred} />
             </div>
           ))}
         </div>

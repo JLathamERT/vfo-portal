@@ -6,6 +6,7 @@ import MemberCIQ from '../shared/MemberCIQ'
 import MemberShowroom from '../member/MemberShowroom'
 import MemberPaymentsTab from '../payments/MemberPaymentsTab'
 import MemberActivityTab from './MemberActivityTab'
+import MemberIntroductionsTab from './MemberIntroductionsTab'
 import MSMTracking from './MSMTracking'
 import AdvisorOnboarding from './AdvisorOnboarding'
 import AccountantOnboarding from './AccountantOnboarding'
@@ -576,7 +577,7 @@ function MemberDirectoryView({
             const showroomOpts = ['showroom', 'specialists', 'website'].filter(k => labelOf[k]).map(key => ({ key, label: labelOf[key] }))
             return (
               <>
-                <FeatureTabDropdown label="Profile" isActive={['profile_details','profile_edit','profile_history','profile_payments','profile_activity','settings'].includes(memberFeatureTab)} options={[{key:'profile_details',label:'Profile'},{key:'profile_edit',label:'Edit Profile'},{key:'profile_history',label:'Type History'},{key:'profile_payments',label:'Payments'},{key:'profile_activity',label:'Activity'},{key:'settings',label:'Settings'}]} onSelect={go} onLabelClick={() => go('profile_details')} />
+                <FeatureTabDropdown label="Profile" isActive={['profile_details','profile_edit','profile_introductions','profile_history','profile_payments','profile_activity','settings'].includes(memberFeatureTab)} options={[{key:'profile_details',label:'Profile'},{key:'profile_edit',label:'Edit Profile'},{key:'profile_introductions',label:'Introductions'},{key:'profile_history',label:'Type History'},{key:'profile_payments',label:'Payments'},{key:'profile_activity',label:'Activity'},{key:'settings',label:'Settings'}]} onSelect={go} onLabelClick={() => go('profile_details')} />
                 <button style={pill(memberFeatureTab === 'vault')} onClick={() => go('vault')}>Vault</button>
                 <FeatureTabDropdown label="Programs" isActive={msmOptions.map(o => o.key).includes(memberFeatureTab)} options={msmOptions} onSelect={go} onLabelClick={() => go('msm_meetings')} />
                 {showroomOpts.length > 1
@@ -591,6 +592,7 @@ function MemberDirectoryView({
           {['profile_details','profile_edit','profile_history'].includes(memberFeatureTab) && <MemberProfile member={selectedMember} allMembers={allMembers} onDataChange={onDataChange} activeSection={memberFeatureTab} hiddenFields={hiddenFields} typeOptionsOverride={showModel ? null : typeOptions} onOpenMember={onOpenMember} memberConnections={memberConnections} onSaved={() => { setMemberFeatureTab('profile_details'); sessionStorage.setItem(featureTabKey, 'profile_details'); window.scrollTo(0, 0) }} />}
           {memberFeatureTab === 'profile_payments' && <MemberPaymentsTab member={selectedMember} />}
           {memberFeatureTab === 'profile_activity' && <MemberActivityTab member={selectedMember} />}
+          {memberFeatureTab === 'profile_introductions' && <MemberIntroductionsTab member={selectedMember} />}
           {['msm_meetings','msm_clients','msm_program_holistic','msm_program_partnership','msm_program_tailored','msm_program_tax','msm_program_coaching','msm_program_standard'].includes(memberFeatureTab) && <MSMTracking member={selectedMember} activeSection={memberFeatureTab} onDataChange={onDataChange} bypassEnableGate={msmBypassEnableGate} allowedProgramKeys={msmAllowedPrograms} />}          {memberFeatureTab === 'specialists' && <MemberSpecialists member={selectedMember} allExperts={allExperts} allExclusionMap={allExclusionMap} ecoMap={ecoMap} onDataChange={onDataChange} />}
           {memberFeatureTab === 'showroom' && <MemberShowroom experts={allExperts} exclusions={allExclusionMap[selectedMember.plugin_member_number] || []} ecoMap={ecoMap} showMemberServices showRevenueShare showVault showAccredited />}
           {memberFeatureTab === 'website' && <MemberWebsitePlugin member={selectedMember} onDataChange={onDataChange} readOnly={false} isAdmin={true} />}
@@ -1119,6 +1121,8 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   const rowStyle = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--vfo-tint)' }
   const subTabStyle = (active) => ({ padding: '7px 16px', background: active ? '#125ecc' : 'transparent', border: 'none', borderRadius: '999px', boxShadow: active ? '0 2px 8px rgba(18,94,204,0.28)' : 'none', color: active ? '#ffffff' : 'var(--vfo-muted)', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap', marginRight: '4px' })
   const CONNECTION_TYPES = ['5% - Regular Advisor', '10% - Accredited Introducer', '10% - Accredited Mentor', '20% - Accredited Introducer + Mentor']
+  // The introduction sheet's "Type of Introduction" list (2026-12-07, #79).
+  const INTRODUCTION_TYPES = ['Advisor - Standard - Single Introduction', 'Advisor - Standard - Partnership Introduction', 'Advisor - Old Style - 25%', 'Advisor - Tailored', 'Accountant - Standard - 10% of VFO Elite Net', 'Accountant - Tailored']
   // Accountants pick from their own product-tier list.
   const isAccountant = member.member_category === 'accountant'
   const isAdvisor = member.member_category === 'advisor'
@@ -1349,6 +1353,11 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
               <label style={labelStyle}>Eligible for Credit Note</label>
               <ChoiceButtons options={[[true, 'On'], [false, 'Off']]} value={profile.credit_note_eligible !== false} onChange={v => update('credit_note_eligible', v)} />
             </div>
+            {/* Which accreditation rebate tiers this member's statement uses (#79). */}
+            <div style={{ marginTop: '16px' }}>
+              <label style={labelStyle}>Double Accreditation</label>
+              <ChoiceButtons options={[[true, 'Yes'], [false, 'No']]} value={!!profile.double_accreditation} onChange={v => update('double_accreditation', v)} />
+            </div>
           </ProfileCard>
           {/* Branding saves on its own (member_branding_save), not through the
               Save Changes button below — member_profile_save ignores it. */}
@@ -1389,8 +1398,15 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                 {CONNECTION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
+            <div style={{ marginTop: '16px' }}>
+              <label style={labelStyle}>Introduction Type</label>
+              <select value={profile.introduction_type || ''} onChange={e => update('introduction_type', e.target.value || null)} style={{ ...inputStyle, background: 'var(--vfo-card)', marginTop: '6px' }}>
+                <option value="">-- Select --</option>
+                {INTRODUCTION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
             {profile.introduced_by_member_number && (
-              <button onClick={() => { update('introduced_by_member_number', null); update('connection_type', ''); setIntroducedSearch('') }} style={{ ...btnDanger, marginTop: '12px' }}>Remove Introduction</button>
+              <button onClick={() => { update('introduced_by_member_number', null); update('connection_type', ''); update('introduction_type', null); setIntroducedSearch('') }} style={{ ...btnDanger, marginTop: '12px' }}>Remove Introduction</button>
             )}
           </ProfileCard>
           {/* Connections are mutual pairs with no tier and no limit. Every row here

@@ -272,6 +272,7 @@ A square checkbox for a step, a step without `vfo-stepname`, a date in a differe
 - **Automation & Config:** `PanelHero` (white card, gradient strip, stats) and `TableCard`.
 - **Sign-in code step** (admin and tax planner sign-in, 2026-12-02): `shared/LoginCodeStep.jsx` inside the sign-in page's `AuthShell`: the big 6-digit box of `DecisionCodeCard`, a `SettingRow` + `Switch` for "Trust this device for 30 days", one `btnPrimary`, and "Send a new code" as a text link. A future code step (members) reuses it.
 - **Emailed link and pay pages:** `TokenShell`; the lock emoji in the header of every `/…-pay` page (TEAM_RULES §2). Phone layout rules apply (TEAM_RULES §9).
+- **Emailed statements** (Jake, 2026-12-07; model: `admin/statementHtml.js`, the member revenue statement): a whole-page HTML email in the portal's look, inline styles only. A navy-to-blue strip with the title and who it is for; one white card on the page blue; each part opens with a coloured bar (blue for the month, green for the year); every table is a list card (header row shaded, faint row lines, no grid lines, the who-column left, figures centred on equal columns so a long heading wraps instead of widening its column), Member Share first and bold; a section with one figure is one shaded line ("Total this year"), not a one-column table. No tiles and no highlighted box. The standard sign-off goes inside the card.
 
 ---
 
