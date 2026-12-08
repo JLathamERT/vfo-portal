@@ -271,7 +271,7 @@ export function DiagnosticCard({ d, members, open, onToggle, onChanged, card, me
       ? isHolisticForm(d)
         ? [`Submitted ${formatDateTime(d.created_at)}`, 'Existing client (no deposit)', d.completed_by === 'member' ? 'Completed by the member' : 'Completed by the client']
         : [`Submitted ${formatDateTime(d.created_at)}`, 'Via the member portal', d.completed_by === 'member' ? 'Completed by the member' : "Completed by the client (member's link)"]
-      : [`Submitted ${formatDateTime(d.created_at)}`, d.completed_by === 'member' ? 'Completed by a VFO member' : 'Completed by the client', `Referred by: ${referrerText(d)}`]
+      : [`Submitted ${formatDateTime(d.created_at)}`, d.completed_by === 'member' ? 'Completed by a VFO member' : 'Completed by the client', `Introduced by: ${referrerText(d)}`]
   const nameNode = clientProfileUrl
     ? <a href={clientProfileUrl} onClick={e => { e.preventDefault(); e.stopPropagation(); navigate(clientProfileUrl) }}
         title="Open client profile" style={{ color: 'var(--vfo-link)', textDecoration: 'underline' }}>{clientName}</a>

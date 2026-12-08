@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-12-08 — Tax forms say "introduced by", not "referred by" — by Jake
+
+**Why.** Anton asked (2026-12-08) for the portal to say *introduced by* wherever it said *referred by*, to match the wording he uses in member training.
+
+**What changed.**
+- **Public Tax Diagnostic form** (`/tax-diagnostic`, `TaxDiagnosticPage.jsx`): question 2 is now *Were you introduced by a VFO member?*, question 3 *Which VFO member introduced you?*, and the missing-answer message follows.
+- **Tax Diagnostics queue** (`TaxDiagnosticsPanel.jsx`): each card's summary line reads *Introduced by: ...*.
+- **Team email `TAX_diagnostic_submitted` (template 286):** the body line is now *Introduced by: [Referrer]*. A template-only change (the code fills only the name), applied on 2026-12-08 to the test site AND live with Jake's OK, before this PR merged; subject and recipients unchanged.
+- Nothing else in either repo or any other email template said *referred*. Database names (`referrer_name`, `referrer_none`), the `[Referrer]` placeholder, the PFT question about *referral professionals* and the dated decision log keep their words.
+- Docs: [flows/tax-diagnostic.md](flows/tax-diagnostic.md), [architecture/02-frontend-shell.md](architecture/02-frontend-shell.md), [glossary.md](glossary.md).
+
+**Hub.** No hub fact changed. To bring the hub back under its 51,200-byte cap (it was 51,431 on main), the curated list drops **#573** (phase notes scoped per track) and **#576** (Tax 6 step 3 ownership): both narrow to one flow, both still in [GOTCHAS.md](GOTCHAS.md).
+
+**Tested.** Jake on the dev server (test site): the form's questions 2 and 3, the missing-answer message, and a Tax Diagnostics card. The form checked at 360 wide. Not tested: a real team email with the new line (the template row was checked after the change on both projects).
+
 ## 2026-12-07 — Portal 2027: No Rebate per deal, partner commission, the Introductions tab, Leaderboards and member Statements; refunds show and Received adds up — by Jake
 
 **Why.** From 1 January 2027 the portal replaces the revenue sheets (plan → [plans/portal-2027/README.md](plans/portal-2027/README.md), Portal Backlog #79). The sheets tracked three things the portal did not (No Rebate deals, the partner commission on each member share, the monthly introduction payments), and the member leaderboards and monthly statements were built from them by Apps Script and n8n. One branch, four chats: piece 1 (record everything), piece 3 (Leaderboards), piece 4 (Statements). Piece 2, importing 2026 from the sheets, was built, tested and cancelled by Jake the same day: it never touched live and was taken out of both repos. While testing, Jake also found Tax Planning Revenue never showed a refund, and set two rules for the revenue pages: refunds always show, and Received always equals the sum of the other money columns.
