@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { callApi, loadCachedAction, getLastSeen, setLastSeen } from '../../../lib/api'
 import { PhaseNotesButton, PhaseNotesPanel, useOpenLinkedNote } from '../../shared/PhaseNotes'
@@ -11,6 +11,8 @@ import { readable } from '../../shared/readableColor'
 import { useIsPhone } from '../../../lib/useMediaQuery'
 import PostMeetingDecision, { AWAITING, DECISION_STEP_NAME } from './PostMeetingDecision'
 import { formatDate } from '../../../lib/dates'
+import { checkMessage, fixMessage } from '../../shared/messageCheck'
+import MessageCheckModal from '../../shared/MessageCheckModal'
 
 // Read-only per-step email previews (see StepEmailsChip). Meeting 1 uses the
 // member-declined variant; Meetings 2/3 use the ERT/VFOS-declined variant.
@@ -196,6 +198,8 @@ function MeetingStep({ task, meeting, p, readOnly, client, onSend, onCompleteNoE
   const [pending, setPending] = useState(null)
   const [declineOpen, setDeclineOpen] = useState(false)
   const [reason, setReason] = useState('')
+  const [checkIssues, setCheckIssues] = useState(null)
+  const reasonRef = useRef(null)
   // Reschedule = the same confirmation email re-sent with a new slot, after the
   // step is already done. It reuses the date form below; the flag rides to the
   // backend so the discovery reminder ladder is not re-armed.
@@ -213,6 +217,21 @@ function MeetingStep({ task, meeting, p, readOnly, client, onSend, onCompleteNoE
     try { await onSend(decision, d, t, z, r, resched); setShowDate(false); setResched(false); setDeclineOpen(false); setReason('') }
     catch (err) { console.error(err) }
     finally { setPending(null) }
+  }
+
+  // Send Decline Email first runs the leftover check (messageCheck.js); Send
+  // anyway in its pop-up skips it.
+  function trySendDecline() {
+    if (pending || !reason.trim()) return
+    const issues = checkMessage(reason, { firstName: client?.first_name || '', greetingWord: 'Dear', fixedText: [usDecline.intro, US_DECLINE_CLOSING] })
+    if (issues.length) { setCheckIssues(issues); return }
+    fire('us_declined', null, null, null, reason)
+  }
+
+  function backToReason(text) {
+    if (text != null) setReason(text)
+    setCheckIssues(null)
+    setTimeout(() => reasonRef.current?.focus(), 0)
   }
 
   function openReschedule() {
@@ -287,6 +306,7 @@ function MeetingStep({ task, meeting, p, readOnly, client, onSend, onCompleteNoE
             <p style={{ margin: '0 0 12px' }}>Dear {clientFirst},</p>
             <p style={{ margin: '0 0 12px' }}>{usDecline.intro}</p>
             <textarea
+              ref={reasonRef}
               value={reason}
               onChange={e => setReason(e.target.value)}
               placeholder="Type the decline reason here — written as if speaking directly to the client."
@@ -298,9 +318,13 @@ function MeetingStep({ task, meeting, p, readOnly, client, onSend, onCompleteNoE
           </div>
           <div style={{ marginTop: '14px', display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
             <button disabled={!!pending} onClick={() => { setDeclineOpen(false); setReason('') }} style={btnState(btnStep, !!pending)}>Cancel</button>
-            <button disabled={!!pending || !reason.trim()} onClick={() => fire('us_declined', null, null, null, reason)} style={btnState(stepSend, !!pending || !reason.trim())}>{pending === 'us_declined' ? 'Sending…' : 'Send Decline Email'}</button>
+            <button disabled={!!pending || !reason.trim()} onClick={trySendDecline} style={btnState(stepSend, !!pending || !reason.trim())}>{pending === 'us_declined' ? 'Sending…' : 'Send Decline Email'}</button>
           </div>
         </div>
+      )}
+      {checkIssues && (
+        <MessageCheckModal issues={checkIssues} onEdit={() => backToReason()} onFix={() => backToReason(fixMessage(reason, checkIssues))}
+          onSend={() => { setCheckIssues(null); fire('us_declined', null, null, null, reason) }} />
       )}
     </div>
   )
