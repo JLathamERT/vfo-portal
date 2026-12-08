@@ -25,3 +25,17 @@ export default function BigNewsBadge({ request: r, size = 'sm' }) {
 export function ReleaseImportancePill({ request: r }) {
   return <BigNewsBadge request={r} />
 }
+
+// The Tasks board's list rows (Jake 2026-12-08: the pill squeezed in beside the
+// title looked messy there): BIG NEWS in gold small capitals on the line above
+// the title, written like DEV TASK, not a tag.
+export function BigNewsLabel({ request: r }) {
+  if (r?.release_importance !== 'big') return null
+  return (
+    <span title="Release importance: Big news" style={{
+      fontSize: '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', whiteSpace: 'nowrap', color: 'var(--vfo-gold-text)',
+    }}>
+      Big news
+    </span>
+  )
+}

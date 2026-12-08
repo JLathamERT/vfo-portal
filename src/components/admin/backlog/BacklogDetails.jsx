@@ -304,7 +304,7 @@ const EVENT_LABEL = {
   release_importance: 'Set the release importance',
 }
 
-const FIELD_NAMES = { title: 'title', request_text: 'description', departments: 'departments', urgency: 'urgency', importance: 'importance', requested_assignee_admin_id: 'assign to', due_on: 'due date', notify_admin_ids: 'also tell' }
+const FIELD_NAMES = { title: 'title', request_text: 'description', departments: 'departments', urgency: 'urgency', importance: 'importance', requested_assignee_admin_id: 'assign to', due_on: 'due date', notify_admin_ids: 'also tell', requested_on: 'date requested' }
 
 // Written by scripts/portal-backlog-title-fix.sql (edge repo), with no actor.
 const TITLE_FIX_NOTE = 'Title replaced (imported title was cut off)'

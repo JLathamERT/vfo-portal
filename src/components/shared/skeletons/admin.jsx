@@ -39,34 +39,26 @@ export function KpiHeroSkeleton({ title, subtitle, chips = 6 }) {
   )
 }
 
-// Mirrors BacklogCard (admin/backlog): the title, then its labelled text lines
-// (Requested by, Date requested, Department, Urgency · Importance; 2026-12-03).
-export function BacklogCardSkeleton({ titleWidth = '85%' }) {
-  return (
-    <div style={{ background: 'var(--vfo-card)', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', boxShadow: '0 2px 8px rgba(20,45,95,0.06)', padding: '14px 15px', minWidth: 0 }}>
-      <Skeleton width={titleWidth} height={16} style={{ display: 'block' }} />
-      {['70%', '60%', '55%', '75%'].map((w, i) => (
-        <Skeleton key={i} width={w} height={11} style={{ display: 'block', marginTop: i ? '6px' : '10px' }} />
-      ))}
-    </div>
-  )
-}
-
-// `asList`: Approved but unassigned's list (Jake 2026-12-03), a ListTable card.
-function BacklogListSkeleton({ rows }) {
+// Every board column is a ListTable card (Approved but unassigned since Jake
+// 2026-12-03, the rest since 2026-12-08). `narrow`: the lanes, Ready to announce
+// and Live, one column with no header and the details as lines under the title.
+function BacklogListSkeleton({ rows, narrow = false }) {
   return (
     <div style={{ border: '1px solid var(--vfo-border-soft)', borderRadius: '14px', background: 'var(--vfo-card)', boxShadow: 'var(--vfo-shadow-card)', overflow: 'hidden' }}>
-      <div style={{ padding: '12px 18px', background: 'var(--vfo-input)', borderBottom: '1px solid var(--vfo-border-soft)' }}>
-        <Skeleton width={70} height={10} />
-      </div>
+      {!narrow && (
+        <div style={{ padding: '12px 18px', background: 'var(--vfo-input)', borderBottom: '1px solid var(--vfo-border-soft)' }}>
+          <Skeleton width={70} height={10} />
+        </div>
+      )}
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 18px', borderBottom: '1px solid var(--vfo-border-soft)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <Skeleton width={i % 2 ? '60%' : '80%'} height={13} style={{ display: 'block' }} />
             <Skeleton width="40%" height={10} style={{ display: 'block', marginTop: '6px' }} />
+            {narrow && ['70%', '55%'].map((w) => <Skeleton key={w} width={w} height={10} style={{ display: 'block', marginTop: '6px' }} />)}
           </div>
-          <Skeleton width={26} height={20} style={{ borderRadius: '999px' }} />
-          <Skeleton width={26} height={20} style={{ borderRadius: '999px' }} />
+          {!narrow && <Skeleton width={26} height={20} style={{ borderRadius: '999px' }} />}
+          {!narrow && <Skeleton width={26} height={20} style={{ borderRadius: '999px' }} />}
         </div>
       ))}
     </div>
@@ -74,9 +66,7 @@ function BacklogListSkeleton({ rows }) {
 }
 
 function BacklogColumnSkeleton({ cards, inLane, tall, label = 110, asList = false }) {
-  const list = asList
-    ? <BacklogListSkeleton rows={cards} />
-    : Array.from({ length: cards }).map((_, i) => <BacklogCardSkeleton key={i} titleWidth={i % 2 ? '70%' : '88%'} />)
+  const list = <BacklogListSkeleton rows={cards} narrow={!asList} />
   return (
     <div style={{ background: inLane ? 'var(--vfo-card)' : 'var(--vfo-tint)', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0, minHeight: tall ? '100%' : '90px', boxSizing: 'border-box' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>

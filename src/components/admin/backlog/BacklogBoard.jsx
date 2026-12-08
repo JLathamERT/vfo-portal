@@ -1,17 +1,18 @@
 import { useMemo, useRef, useState } from 'react'
 import { useMediaQuery } from '../../../lib/useMediaQuery'
-import { btnSecondary } from '../../shared/buttonStyles'
-import BacklogCard from './BacklogCard'
+import { btnOutline, BTN_SMALL } from '../../shared/buttonStyles'
 import ListTable from '../../shared/ListTable'
 import { miniTabStyle } from '../../shared/SubTabs'
 import ScorePill from './ScorePill'
-import BigNewsBadge from './BigNewsBadge'
+import { BigNewsLabel } from './BigNewsBadge'
+import { DueChip, KindLabel } from './TaskBits'
 import { departmentsText } from './portalDepartments'
 import { formatDate } from '../../../lib/dates'
-import { LANE_COLUMNS, LIVE_BOARD_DAYS, PROGRESS_LABELS, bySortKey, isPool, liveWithin } from './backlogModel'
+import { LANE_COLUMNS, LIVE_BOARD_DAYS, PROGRESS_LABELS, bySortKey, isPool, isTask, liveWithin } from './backlogModel'
 
 // The Tasks tab, per Paxton's sketch: Approved but unassigned on the left (a
-// house-style list since Jake 2026-12-03; the lanes and pools stay cards), the
+// house-style list since Jake 2026-12-03; every other column the same list rows
+// since Jake 2026-12-08, the big cards piled up), the
 // superadmin lanes (To do / Working on / Review) stacked in the middle, then the
 // shared Ready to announce and Live pools (Live: Backlog 5a) on the right. Below
 // 1280px the tall columns sit above and below the lanes, Live under Ready to
@@ -88,7 +89,7 @@ export default function BacklogBoard({ requests, assignees, people, canManage, o
   // 2026-11-23). It is a list (Jake 2026-12-03); in that narrow column the
   // departments sit under the title and the score headers shorten.
   const unassigned = <Column {...columnProps('todo', null, 'Approved but unassigned')} tall={wide} asList compact={wide} />
-  const footerBtn = { ...btnSecondary, padding: '5px 12px', fontSize: '12px' }
+  const footerBtn = { ...btnOutline, ...BTN_SMALL }
   const ready = (
     <Column {...columnProps('ready_to_announce', null, 'Ready to announce')} tall={wide} showDoneBy
       cardFooter={canManage ? (r) => (
@@ -157,10 +158,12 @@ export default function BacklogBoard({ requests, assignees, people, canManage, o
 
 const sortLink = { background: 'transparent', border: 'none', padding: 0, fontSize: '12px', fontWeight: 700, color: 'var(--vfo-link)', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }
 
-// `asList`: the cards are rows of a ListTable (Approved but unassigned, Jake
-// 2026-12-03). A drop lands before the row under the pointer, and the column's
-// border lights up instead of the between-cards line. `compact`: the narrow
-// version. `after`: a line under the cards (Live's "older on What's new").
+// Every column is a ListTable (Approved but unassigned since Jake 2026-12-03,
+// the rest since 2026-12-08). A drop lands before the row under the pointer, and
+// the column's border lights up. `asList`: Approved but unassigned's columns
+// (`compact`: its narrow version); every other column is one Request column
+// with the scores on the row (`narrowColumns`), as they are ~130px wide at 1280.
+// `after`: a line under the rows (Live's "older on What's new").
 function Column({ colId, title, cards, people, canManage, onOpen, draggingId, setDraggingId, indicator, setIndicator, onDropAt, onResort, tall, inLane, showDoneBy, cardFooter, onAdd, asList, compact, after }) {
   const listRef = useRef(null)
   const over = indicator?.key === colId
@@ -195,9 +198,6 @@ function Column({ colId, title, cards, people, canManage, onOpen, draggingId, se
   const startDrag = (e, req) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(req.id)); setTimeout(() => setDraggingId(req.id), 0) }
   const endDrag = () => { setDraggingId(null); setIndicator(null) }
 
-  const visible = cards.filter((c) => c.id !== draggingId)
-  const line = <div style={{ height: '3px', borderRadius: '2px', background: 'var(--vfo-primary)', margin: '-3px 0' }} />
-
   return (
     <div {...dropProps}
       style={{
@@ -222,42 +222,21 @@ function Column({ colId, title, cards, people, canManage, onOpen, draggingId, se
           </button>
         )}
       </div>
-      {asList ? (
-        // The dragged row stays on the page, dimmed, so its dragend still fires.
-        <div ref={listRef} style={{ minWidth: 0 }}>
-          <ListTable columns={listColumns(compact)} rows={cards} rowKey={(r) => r.id} empty="Nothing here"
-            onRowClick={(r) => onOpen(r)}
-            rowProps={(r) => ({
-              'data-request-id': r.id,
-              ...(canManage ? {
-                draggable: true,
-                onDragStart: (e) => startDrag(e, r),
-                onDragEnd: endDrag,
-                style: { cursor: 'grab', opacity: r.id === draggingId ? 0.4 : 1 },
-              } : null),
-            })} />
-        </div>
-      ) : (
-        <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0 }}>
-          {visible.length === 0 && !over && <div style={{ fontSize: '13px', color: 'var(--vfo-faint)', padding: '8px 2px' }}>Nothing here</div>}
-          {/* The dragged card stays on the page, only hidden: a drop outside every
-              column still ends the drag on it (dragend), so it snaps back. Taking it
-              off the page lost that event and the card vanished until a reload. */}
-          {cards.map((r) => {
-            const hidden = r.id === draggingId
-            const i = hidden ? -1 : visible.indexOf(r)
-            return (
-              <div key={r.id} style={{ display: hidden ? 'none' : 'flex', flexDirection: 'column', gap: '10px' }}>
-                {!hidden && over && indicator.index === i && line}
-                <BacklogCard request={r} people={people} onOpen={onOpen} showDoneBy={showDoneBy}
-                  draggable={canManage} onDragStart={startDrag} onDragEnd={endDrag}
-                  footer={cardFooter ? cardFooter(r) : null} />
-              </div>
-            )
-          })}
-          {over && indicator.index >= visible.length && line}
-        </div>
-      )}
+      {/* The dragged row stays on the page, dimmed, so its dragend still fires. */}
+      <div ref={listRef} style={{ minWidth: 0 }}>
+        <ListTable columns={asList ? listColumns(compact) : narrowColumns(people, showDoneBy, cardFooter)} rows={cards} rowKey={(r) => r.id} empty="Nothing here"
+          hideHeader={!asList}
+          onRowClick={(r) => onOpen(r)}
+          rowProps={(r) => ({
+            'data-request-id': r.id,
+            ...(canManage ? {
+              draggable: true,
+              onDragStart: (e) => startDrag(e, r),
+              onDragEnd: endDrag,
+              style: { cursor: 'grab', opacity: r.id === draggingId ? 0.4 : 1 },
+            } : null),
+          })} />
+      </div>
       {after}
     </div>
   )
@@ -280,9 +259,8 @@ function listColumns(compact) {
         <span style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
           {/* Dark text, not link blue: it isn't a link (Jake 2026-12-03). */}
           <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-            <span style={{ fontWeight: 600, color: 'var(--vfo-ink)', overflowWrap: 'anywhere' }}>
-              {r.release_importance === 'big' && <><BigNewsBadge request={r} />{' '}</>}{r.title}
-            </span>
+            <RowLabels request={r} />
+            <span style={{ fontWeight: 600, color: 'var(--vfo-ink)', overflowWrap: 'anywhere' }}>{r.title}</span>
             <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{r.requester_name} · {formatDate(r.requested_on, '–')}</span>
           </span>
           {compact && (r.departments || []).length > 0 && (
@@ -295,4 +273,69 @@ function listColumns(compact) {
     { key: 'urgency', label: compact ? <span title="Urgency">Urg.</span> : 'Urgency', width: compact ? '40px' : '80px', align: 'center', render: (r) => score('Urgency', r.urgency) },
     { key: 'importance', label: compact ? <span title="Importance">Imp.</span> : 'Importance', width: compact ? '40px' : '90px', align: 'center', render: (r) => score('Importance', r.importance) },
   ]
+}
+
+// The lanes, Ready to announce and Live (Jake 2026-12-08): the same row as
+// Approved but unassigned, in one column. Under the title and "requester · date"
+// sit the department, then Urg. / Imp. (a task: its due date), then whatever this
+// column needs: From (a task someone else gave you), Done by and Live (the
+// pools), the amber "Needs its write-up", and the row's button.
+const small = { fontSize: '11px', color: 'var(--vfo-muted)', overflowWrap: 'anywhere' }
+const strong = { color: 'var(--vfo-ink)', fontWeight: 600 }
+function narrowColumns(people, showDoneBy, cardFooter) {
+  return [{
+    key: 'title', label: 'Request', width: 'minmax(0, 1fr)',
+    render: (r) => {
+      const task = isTask(r)
+      const from = task && r.requester_admin_id !== r.assignee_admin_id ? (people[r.requester_admin_id] || 'a former admin') : null
+      const doneBy = showDoneBy && r.assignee_admin_id != null ? people[r.assignee_admin_id] : null
+      const liveOn = r.progress === 'live' && r.live_at ? formatDate(String(r.live_at).slice(0, 10), '–') : null
+      // Requests and tasks alike (Jake 2026-12-04): in Review on its way to Ready
+      // to announce, in Ready to announce, or Big news anywhere.
+      const needsWriteup = !String(r.announcement || '').trim()
+        && (r.progress === 'done' || r.progress === 'ready_to_announce' || r.release_importance === 'big')
+      const footer = cardFooter ? cardFooter(r) : null
+      return (
+        <span style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+          <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+            <RowLabels request={r} />
+            <span style={{ fontWeight: 600, color: 'var(--vfo-ink)', overflowWrap: 'anywhere' }}>{r.title}</span>
+            <span style={small}>{r.requester_name || 'A former admin'} · {formatDate(r.requested_on, '–')}</span>
+          </span>
+          {(r.departments || []).length > 0 && (
+            <span style={small}>Department: <span style={strong}>{departmentsText(r.departments)}</span></span>
+          )}
+          {task
+            ? (r.due_on && <span style={small}>Due: <DueChip request={r} /></span>)
+            : (
+              <span style={small}>
+                Urg. <ScorePill label="Urgency" value={r.urgency} numberOnly />
+                <span style={{ color: 'var(--vfo-faint)' }}>{'  ·  '}</span>
+                Imp. <ScorePill label="Importance" value={r.importance} numberOnly />
+              </span>
+            )}
+          {from && <span style={small}>From: <span style={strong}>{from}</span></span>}
+          {doneBy && <span style={small}>Done by: <span style={strong}>{doneBy}</span></span>}
+          {liveOn && <span style={small}>Live: <span style={strong}>{liveOn}</span></span>}
+          {needsWriteup && <span style={{ fontSize: '11px', color: '#c98a14', fontWeight: 700 }}>Needs its write-up</span>}
+          {footer && <span onClick={(e) => e.stopPropagation()} draggable onDragStart={(e) => { e.preventDefault(); e.stopPropagation() }} style={{ marginTop: '2px', cursor: 'default' }}>{footer}</span>}
+        </span>
+      )
+    },
+  }]
+}
+
+// The line above a row's title: DEV TASK (tasks only) and BIG NEWS, both small
+// capitals, nothing at all for a plain request.
+function RowLabels({ request: r }) {
+  const task = isTask(r)
+  const big = r.release_importance === 'big'
+  if (!task && !big) return null
+  return (
+    <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 6px', lineHeight: 1.3 }}>
+      {task && <KindLabel request={r} />}
+      {task && big && <span style={{ fontSize: '11px', color: 'var(--vfo-faint)' }}>·</span>}
+      <BigNewsLabel request={r} />
+    </span>
+  )
 }

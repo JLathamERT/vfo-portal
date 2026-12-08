@@ -660,7 +660,7 @@ export default function AdminPortal() {
             <LeaderboardsPanel allMembers={allMembers} />
           )}
           {activeTab === 'portal_backlog' && (
-            <PortalBacklogPanel link={backlogLink} />
+            <PortalBacklogPanel link={backlogLink} onLinkUsed={() => setBacklogLink(null)} />
           )}
 
           {activeTab === 'feature_switches' && canSeeTab('feature_switches') && (
