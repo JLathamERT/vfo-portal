@@ -8,6 +8,34 @@
 
 ---
 
+## 2026-12-08 — Growth Credits Recurring tab; VFO Specialist Recurring restyled; redemptions completed by default — by Jake
+
+**Why.** A request to track recurring Growth Credit services: what has been taken and what is due, and when. Jake asked for it in the member's profile and portal and on the Growth Credits page, like Accounting's VFO Specialist Recurring. Portal Backlog #81. Nearest existing items: #7 (the recurring charging itself, Live) and #46 (using credits up over time, a different request). While testing, Jake also asked for the redemptions queue to stop asking anyone to tick it: 46 of 47 live redemptions had sat at Pending since August.
+
+**What changed.**
+- **The charge link** (migration `20261208120000_gc_transactions_subscription_id.sql`): `gc_transactions.subscription_id`, nullable, fk → `gc_subscriptions` ON DELETE SET NULL. Written by `gc_redeem` (the first charge), `automation_GC_recurring_sweep` (each renewal) and `gc_update_redemption`'s refund when it cancels a subscription. The backfill links older rows by member + service name + the subscription's open window; a dry run on live matched exactly the 3 existing charges.
+- **Loaders:** one reader, `utils/gc-subscriptions.ts`. `gc_load_subscriptions` (MEMBER_SCOPED) now returns each subscription's `charges`, fenced to the same member. The new `gc_recurring_load` (ADMIN_ONLY) returns everyone's, with the member's name and balance. Action count 758 → 759. `specialist_revenue_recurring_load` now also returns each plan's `payments` (its `specialist_revenue_requests` rows).
+- **Recurring tab** (`shared/GCRecurringView.jsx`): Growth Credit Marketplace → Dashboard · Services · **Recurring** · History in the member portal and the admin profile, and More ▾ → Growth Credits → Redemptions · Purchases · **Recurring** · Menu. Jake asked for it to copy Advisor Membership Fees exactly: a card per service that opens to every charge, then only the next one (Jake: up to the next renewal, not a year of projected dates). **Not enough credits** shows on an active service whenever the balance will not cover the next charge, however far off it is (Jake: keep it), but not on an On hold one. The columns spread evenly (Jake: the middle ones bunched up). View only.
+- **VFO Specialist Recurring** (`SpecialistRecurringPanel.jsx`) is restyled the same way (Jake): search + status filter, then a card per plan opening to its payments, a Card fee column, and the next charge as Scheduled, above the recipient split. Cancel is now the house `btnDanger`.
+- **Redemptions completed by default:** `gc_redeem` saves `fulfilled`. Reject works from `pending` or `fulfilled` with no time limit, and refunds once: the flip to `rejected` is claimed first. It cancels a recurring service only when the rejected row is the member's newest redemption of it (#826). Growth Credits → Redemptions is one list with Reject and no Mark completed. Migration `20261208130000` turns every `pending` row `fulfilled` (46 on live).
+- House style: a recurring view is Membership Fees' Members card (HOUSE_STYLE §5).
+
+**Hub.** UPDATE: action count 758 → 759. UPDATE: the Growth Credits DOC MAP row names the Recurring tab and the completed-by-default redemptions.
+
+**Test builds.** `vfo-admin-api-jake` on the test site, deployed from this branch three times, v191 to v193 (v193 carries everything).
+
+**Tested.** Jake on the dev server (test site), every step passed:
+- the three Recurring screens, the search and filter;
+- a first charge linked, then a renewal run on his copy (linked, stamped System) and an on-hold;
+- a reject → refund linked and its subscription canceled;
+- the member portal and the phone check at 390 / 360;
+- the Specialist card, on a demo plan deleted afterwards;
+- the one-list Redemptions: a new redemption completed at once, Reject + refund, and a recurring one canceled.
+
+**Not exercised:** two Reject clicks at once (the claim is checked by reading the code only); rejecting an older redemption while a newer subscription to the same service is live; a Paused service (turned off) in the Recurring tab; a Specialist plan with a Clearing payment.
+
+**Release order** (live): `20261208120000` before the backend, because the sweep writes the column on every renewal insert, then `20261208130000`, then the backend, then the website. Issue JLathamERT/vfo-edge-functions#732.
+
 ## 2026-12-08 — Decision and decline emails check the typed message before sending; PFT and Tailored Route emails send, not draft — by Jake
 
 **Why.** On 2026-12-02 a Tailored Route decision email went out on live starting "Your message": the label shown on the track after a send had been copied along with the earlier message and pasted into the next one. Jake asked for the step to be "dummy proofed". The same day he asked for every Partnership Fast Track and Tailored Route email to send instead of waiting in Gmail Drafts.
