@@ -33,7 +33,7 @@ async function call(action, payload) {
   return d
 }
 
-export default function PortalBacklogPanel({ link }) {
+export default function PortalBacklogPanel({ link, onLinkUsed }) {
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [notice, setNotice] = useState('')
@@ -61,14 +61,13 @@ export default function PortalBacklogPanel({ link }) {
   const [openIds, setOpenIds] = useState(() => new Set())
   const [scrollToId, setScrollToId] = useState(null)
   const deepLink = useRef(null)
+  const loaded = useRef(false)
   const [linkTick, setLinkTick] = useState(0)
-  useEffect(() => {
-    if (link?.id) { deepLink.current = link.id; setLinkTick((t) => t + 1) }
-  }, [link])
 
   const load = useCallback(async () => {
     try {
       const d = await call('portal_backlog_load', {})
+      loaded.current = true
       setData(d)
       setLoadError('')
       return d
@@ -77,6 +76,18 @@ export default function PortalBacklogPanel({ link }) {
       return null
     }
   }, [])
+
+  // A bell's link is used once: the page forgets it straight away (`onLinkUsed`),
+  // so opening Portal Backlog later never jumps back to that request. On a board
+  // already on screen it reloads first, or a request filed since then is missing
+  // and the link falls through to the Archive.
+  useEffect(() => {
+    if (!link?.id) return
+    const id = link.id
+    onLinkUsed?.()
+    if (!loaded.current) { deepLink.current = id; setLinkTick((t) => t + 1); return }
+    load().then(() => { deepLink.current = id; setLinkTick((t) => t + 1) })
+  }, [link]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load() }, [load])
 

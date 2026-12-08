@@ -22,7 +22,9 @@ import { statusPillStyle } from './statusColors'
 // `dense` is the smaller table used inside an opened row.
 // `rowProps(row)` adds attributes to a row (Portal Backlog's draggable rows:
 // draggable, drag handlers, data-*); its `style` is laid over the row's own.
-export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, rowProps, dense = false, style }) {
+// `hideHeader`: no header row, for a one-column list inside a titled column
+// (Portal Backlog's lanes, Ready to announce and Live).
+export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, rowProps, dense = false, hideHeader = false, style }) {
   const own = useHeaderSort()
   const { sort, onSort, reset } = headerSort || own
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -37,11 +39,11 @@ export default function ListTable({ columns, rows, rowKey, onRowClick, empty = '
   return (
     <div style={{ overflowX: 'auto', border: '1px solid var(--vfo-border-soft)', borderRadius: dense ? '10px' : '14px', background: 'var(--vfo-card)', boxShadow: dense ? 'none' : 'var(--vfo-shadow-card)', ...style }}>
       <div style={{ minWidth }}>
-        <div style={{ display: 'grid', gridTemplateColumns: grid, gap: '10px', padding: dense ? `8px ${pad}` : `12px ${pad}`, background: 'var(--vfo-input)', borderBottom: '1px solid var(--vfo-border-soft)', fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--vfo-muted)' }}>
+        {!hideHeader && <div style={{ display: 'grid', gridTemplateColumns: grid, gap: '10px', padding: dense ? `8px ${pad}` : `12px ${pad}`, background: 'var(--vfo-input)', borderBottom: '1px solid var(--vfo-border-soft)', fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--vfo-muted)' }}>
           {columns.map(c => c.get
             ? <SortHeader key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} style={cellAlign(c) || undefined} />
             : <span key={c.key} style={cellAlign(c) || undefined}>{c.label}</span>)}
-        </div>
+        </div>}
         {shown.length === 0 && (
           <div style={{ padding: dense ? `16px ${pad}` : `28px ${pad}`, textAlign: 'center', color: 'var(--vfo-faint)', fontSize: dense ? '12px' : '13px' }}>{empty}</div>
         )}
