@@ -8,6 +8,26 @@
 
 ---
 
+## 2026-12-08 — Portal Backlog: bells open the right request once; the Tasks board as list rows; Tracy Miller's request dated — by Jake
+
+**Why.** Jake clicked a bell for Sarah Freitas's new request and was not taken to it; opening Portal Backlog by hand later jumped straight to it, already open. He also asked why Tracy Miller's migrated request sat last on the Requests tab with no Requested on date, and for the Tasks board's lanes and pools to look like the Approved but unassigned list, because the big cards piled up when a column held several.
+
+**What changed (website only).**
+- **The bell** (`PortalBacklogPanel.jsx`, `AdminPortal.jsx`): the link was kept in `AdminPortal`'s state forever, so every later visit replayed it; and a bell clicked with the board already on screen looked the request up in the stale board and fell through to the Archive. The panel now tells the page it has the link (`onLinkUsed`, which clears it) and, when the board is already loaded, reloads it before opening the request. Gotcha #827.
+- **The Tasks board** (`BacklogBoard.jsx`): every lane column, Ready to announce and Live is now a `ListTable` like Approved but unassigned: one column, no header row (the new `ListTable` `hideHeader`), the title in dark text with "requester · date", then Department, Urg. / Imp. (a task: its due date, red when overdue), From, Done by, Live and the amber "Needs its write-up" as they apply. Mark as announced and Archive are small `btnOutline` buttons on the row. Drag works as on Approved but unassigned. `BacklogCard.jsx` is gone and the board skeleton draws list rows.
+- **Big news on the board** (`BigNewsLabel`): not the pill beside the title, which looked squeezed in the narrow rows, but BIG NEWS in gold small capitals on a line above the title, beside DEV TASK on a task ("DEV TASK · BIG NEWS"). Approved but unassigned does the same. What's new, the Requests rows and the Archive keep the pill. Requests on the board no longer carry TEAM REQUEST.
+- **History:** an edited request date reads "Edited date requested" (`FIELD_NAMES`).
+
+**Data (live only).** The old sheet's row 24 (Tracy Miller, "Option to resend clients emails", request #20) had no date, and the Requests tab puts undated imports last. Jake dated it 11 Aug 2026, the date of the sheet rows either side; one History row by Jake (`edited`, `requested_on`). The test site has no sheet rows.
+
+**Test data.** 28 fake items on the test site's Portal Backlog (ids 203-230) across every column, kept for later tests.
+
+**Tested.** Jake on the dev server (test site), every step passed: the board's rows in every column, a dev task's label and due date, drag within and across lanes, a row opening the drawer, Mark as announced from a row, a bell for a request filed after the board was opened (opens Requests with the row dropped open), and a later visit opening the board normally. Not exercised: dark mode, a regular admin's view of the new rows (no change to what they may do), a bell for a Ready to announce / Live item.
+
+**Hub.** UPDATE: the Portal Backlog DOC MAP row's stamp. No other hub fact changed (no backend change; action count 759).
+
+---
+
 ## 2026-12-08 — Growth Credits Recurring tab; VFO Specialist Recurring restyled; redemptions completed by default — by Jake
 
 **Why.** A request to track recurring Growth Credit services: what has been taken and what is due, and when. Jake asked for it in the member's profile and portal and on the Growth Credits page, like Accounting's VFO Specialist Recurring. Portal Backlog #81. Nearest existing items: #7 (the recurring charging itself, Live) and #46 (using credits up over time, a different request). While testing, Jake also asked for the redemptions queue to stop asking anyone to tick it: 46 of 47 live redemptions had sat at Pending since August.
