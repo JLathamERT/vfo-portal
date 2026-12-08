@@ -29,6 +29,7 @@ import { MemberNameLink } from '../shared/personLinks'
 import { CORPORATE_TYPES, isCorporateMember, leadMemberNumberOf, findLeadMember } from '../shared/corporateMember'
 import { MEMBER_TYPES, ACCOUNTANT_TYPES } from '../shared/memberTypes'
 import { GCServicesView, GCTransactionHistory } from '../shared/GCMarketplaceViews'
+import GCRecurringView from '../shared/GCRecurringView'
 import { HEADSHOTS_URL } from '../../lib/environment'
 // The engagement rating is set on the Member Overview tab; the profile hero
 // only DISPLAYS it. Admin surface throughout — the member portal never renders
@@ -1579,7 +1580,7 @@ function MemberGC({ member }) {
   return (
     <div>
       <div style={{ display: 'flex', borderBottom: '1px solid var(--vfo-border)', marginBottom: '24px' }}>
-        {[['dashboard', 'Dashboard'], ['services', 'Services'], ['history', 'History']].map(([key, label]) => (
+        {[['dashboard', 'Dashboard'], ['services', 'Services'], ['recurring', 'Recurring'], ['history', 'History']].map(([key, label]) => (
           <button key={key} style={subTabStyle(gcTab === key)} onClick={() => setGcTab(key)}>{label}</button>
         ))}
       </div>
@@ -1635,6 +1636,7 @@ function MemberGC({ member }) {
         onBalanceChange={setBalance}
         onRedeemed={loadGC}
       />
+      {gcTab === 'recurring' && <GCRecurringView memberNumber={member.plugin_member_number} balance={balance} />}
       {gcTab === 'history' && <GCTransactionHistory transactions={transactions} />}
     </div>
   )

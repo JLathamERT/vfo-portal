@@ -3,14 +3,18 @@ import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
 import { TableSkeleton } from '../shared/Skeleton'
 import { MemberNameLink } from '../shared/personLinks'
 import GCPurchasesTable from './GCPurchasesTable'
+import GCRecurringView from '../shared/GCRecurringView'
 import SubTabs from '../shared/SubTabs'
 import { cardBox, PageHeading, ProfileCard } from '../shared/ProfileKit'
 import { formatDate } from '../../lib/dates'
 import Modal from '../shared/Modal'
-import { btnDanger, btnSecondary, btnState } from '../shared/buttonStyles'
+import { btnDanger, btnSecondary, btnState, BTN_SMALL } from '../shared/buttonStyles'
+import Tag from '../shared/Tag'
 
 // Growth Credits page (top-level admin tab, open to every admin since 2026-11-25).
-// Sub-tabs: Redemptions (the fulfillment queue), Purchases and Menu (read-only view
+// Sub-tabs: Redemptions (every redemption, completed unless rejected since
+// 2026-12-08), Purchases, Recurring (2026-12-08)
+// and Menu (read-only view
 // of the marketplace).
 // Packages/services/sandbox editing lives in Automation & Config, and the money
 // view lives in Accounting > Members > Growth Credits.
@@ -26,6 +30,8 @@ const SUBTABS = [
   { key: 'redemptions', label: 'Redemptions' },
   // Every Growth Credits sale + allocating public Black Friday orders (2026-11-20).
   { key: 'purchases', label: 'Purchases' },
+  // Every member's monthly / yearly services, their charges and next charge (2026-12-08).
+  { key: 'recurring', label: 'Recurring' },
   { key: 'menu', label: 'Menu' },
 ]
 
@@ -74,7 +80,7 @@ export default function GrowthCreditsRedemptionsPage() {
     setBusy(true)
     try {
       await callApi('gc_update_redemption', { redemption_id, status: newStatus })
-      flash(newStatus === 'fulfilled' ? 'Marked completed.' : 'Rejected — credits refunded to the member.')
+      flash(newStatus === 'fulfilled' ? 'Marked completed.' : 'Rejected - credits refunded to the member.')
       await load()
     } catch (e) {
       flash('Error: ' + e.message)
@@ -89,11 +95,12 @@ export default function GrowthCreditsRedemptionsPage() {
 
   const newestFirst = (rows) => [...rows].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
 
-  const pending = newestFirst((redemptions || []).filter(r => r.status === 'pending'))
-  const done = newestFirst((redemptions || []).filter(r => r.status !== 'pending'))
+  // Saved completed since 2026-12-08 (rows from before read 'pending', the same
+  // thing): one list, newest first, Reject on every row not yet rejected.
+  const rows = newestFirst(redemptions || [])
 
   const card = { ...cardBox, marginBottom: '20px' }
-  const rowGrid = { display: 'grid', gridTemplateColumns: '1.5fr 1.7fr 100px 120px 210px', gap: '10px', alignItems: 'center', padding: '12px 4px', borderBottom: '1px solid var(--vfo-border-soft)', fontSize: '13px', color: 'var(--vfo-ink)' }
+  const rowGrid = { display: 'grid', gridTemplateColumns: '1.5fr 1.7fr 100px 120px 120px 100px', gap: '10px', alignItems: 'center', padding: '12px 4px', borderBottom: '1px solid var(--vfo-border-soft)', fontSize: '13px', color: 'var(--vfo-ink)' }
   // The whole menu is ONE grid: header cells, full-width category dividers and
   // every data cell are siblings in the same flow, so all four columns line up
   // from the top of the card to the bottom. Row rules are drawn per cell, which
@@ -124,52 +131,39 @@ export default function GrowthCreditsRedemptionsPage() {
 
       {section === 'purchases' && <GCPurchasesTable />}
 
-      {section === 'redemptions' && (<>
-      <ProfileCard icon="clipboard" title={`Pending (${redemptions === null ? '…' : pending.length})`}>
-        <p style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', margin: '0 0 14px' }}>Services members have redeemed credits for that have not been delivered yet. Check one off once the work is complete; rejecting refunds the credits.</p>
+      {section === 'recurring' && <GCRecurringView all />}
+
+      {section === 'redemptions' && (
+      <ProfileCard icon="clipboard" title={`Redemptions (${redemptions === null ? '…' : rows.length})`}>
+        <p style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', margin: '0 0 14px' }}>Every redemption counts as completed. Reject one the team will not deliver; rejecting refunds its credits and stops a recurring service.</p>
         {redemptions === null && !error && <TableSkeleton card={false} header={false} cols={rowGrid.gridTemplateColumns} rows={3} pad="14px 4px" />}
         {redemptions !== null && !error && (
           <div>
             <div style={{ ...rowGrid, padding: '6px 4px', fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '1px', color: 'var(--vfo-muted)' }}>
-              <span>Member</span><span>Service</span><span>Credits</span><span>Redeemed</span><span />
+              <span>Member</span><span>Service</span><span>Credits</span><span>Redeemed</span><span>Status</span><span />
             </div>
-            {pending.length === 0 && <div style={{ textAlign: 'center', padding: '28px', color: 'var(--vfo-faint)', fontSize: '13px' }}>No pending redemptions.</div>}
-            {pending.map(r => (
-              <div key={r.id} style={rowGrid}>
-                <span><MemberNameLink memberNumber={r.member_number} style={{ fontWeight: 600 }}>{memberOf(r)}</MemberNameLink></span>
-                <span>{serviceOf(r)}</span>
-                <span style={{ color: 'var(--vfo-muted)' }}>{r.credits}</span>
-                <span style={{ color: 'var(--vfo-muted)' }}>{formatDate(r.created_at)}</span>
-                <span style={{ display: 'flex', gap: '8px', justifySelf: 'end' }}>
-                  <button onClick={() => update(r.id, 'fulfilled')} disabled={busy}
-                    style={{ padding: '6px 14px', borderRadius: '8px', border: 'none', background: 'rgba(22,163,74,0.14)', color: 'var(--vfo-success-text-2)', fontSize: '12.5px', fontWeight: 700, cursor: busy ? 'default' : 'pointer' }}>Mark completed</button>
-                  <button onClick={() => setConfirmReject(r)} disabled={busy}
-                    style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid var(--vfo-border-mid)', background: 'transparent', color: '#d93025', fontSize: '12.5px', cursor: busy ? 'default' : 'pointer' }}>Reject</button>
-                </span>
-              </div>
-            ))}
+            {rows.length === 0 && <div style={{ textAlign: 'center', padding: '28px', color: 'var(--vfo-faint)', fontSize: '13px' }}>No redemptions yet.</div>}
+            {rows.map(r => {
+              const rejected = r.status === 'rejected'
+              return (
+                <div key={r.id} style={{ ...rowGrid, opacity: rejected ? 0.65 : 1 }}>
+                  <span><MemberNameLink memberNumber={r.member_number} style={{ fontWeight: 600 }}>{memberOf(r)}</MemberNameLink></span>
+                  <span>{serviceOf(r)}</span>
+                  <span style={{ color: 'var(--vfo-muted)' }}>{r.credits}</span>
+                  <span style={{ color: 'var(--vfo-muted)' }}>{formatDate(r.created_at)}</span>
+                  <span>{rejected ? <Tag color="#d93025">Rejected</Tag> : <span style={{ color: 'var(--vfo-muted)' }}>Completed</span>}</span>
+                  <span style={{ justifySelf: 'end' }}>
+                    {!rejected && (
+                      <button type="button" onClick={() => setConfirmReject(r)} disabled={busy} style={btnState({ ...btnDanger, ...BTN_SMALL }, busy)}>Reject</button>
+                    )}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         )}
       </ProfileCard>
-
-      <ProfileCard icon="history" title="History">
-        {redemptions === null && !error && <TableSkeleton card={false} header={false} cols={rowGrid.gridTemplateColumns} rows={3} pad="14px 4px" />}
-        {redemptions !== null && !error && (
-          <div>
-            {done.length === 0 && <div style={{ textAlign: 'center', padding: '28px', color: 'var(--vfo-faint)', fontSize: '13px' }}>No completed or rejected redemptions yet.</div>}
-            {done.map(r => (
-              <div key={r.id} style={{ ...rowGrid, opacity: 0.65 }}>
-                <span><MemberNameLink memberNumber={r.member_number}>{memberOf(r)}</MemberNameLink></span>
-                <span>{serviceOf(r)}</span>
-                <span style={{ color: 'var(--vfo-muted)' }}>{r.credits}</span>
-                <span style={{ color: 'var(--vfo-muted)' }}>{formatDate(r.created_at)}</span>
-                <span style={{ justifySelf: 'end', padding: '3px 12px', borderRadius: '20px', fontSize: '11.5px', fontWeight: 700, background: r.status === 'fulfilled' ? 'rgba(22,163,74,0.12)' : 'rgba(217,48,37,0.12)', color: r.status === 'fulfilled' ? 'var(--vfo-success-text-2)' : '#d93025' }}>{r.status === 'fulfilled' ? 'Completed' : 'Rejected'}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </ProfileCard>
-      </>)}
+      )}
 
       {section === 'menu' && (
       <ProfileCard icon="layers" title="Marketplace menu">

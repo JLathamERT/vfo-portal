@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
 import { Skeleton } from '../shared/Skeleton'
 import { GCServicesView, GCTransactionHistory } from '../shared/GCMarketplaceViews'
+import GCRecurringView from '../shared/GCRecurringView'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { useGcPromo } from '../../lib/gcPromo'
 import { GC_PACKAGES, creditWord, gcMoney } from '../../lib/gcPackages'
@@ -131,7 +132,7 @@ export default function MemberGCMarketplace({ memberNumber, openBuyKey = 0 }) {
   return (
     <div>
       <div style={{ display: 'flex', borderBottom: '1px solid var(--vfo-border)', marginBottom: '24px' }}>
-        {[['dashboard', 'Dashboard'], ['services', 'Services'], ['history', 'History']].map(([key, label]) => (
+        {[['dashboard', 'Dashboard'], ['services', 'Services'], ['recurring', 'Recurring'], ['history', 'History']].map(([key, label]) => (
           <button key={key} style={subTabStyle(gcTab === key)} onClick={() => setGcTab(key)}>{label}</button>
         ))}
       </div>
@@ -186,6 +187,9 @@ export default function MemberGCMarketplace({ memberNumber, openBuyKey = 0 }) {
         onRedeemed={loadDashboard}
         onBuyCredits={showPackages}
       />
+
+      {/* Recurring (2026-12-08) - shared with the admin profile and the Growth Credits page. */}
+      {gcTab === 'recurring' && <GCRecurringView memberNumber={memberNumber} balance={balance} />}
 
       {/* History */}
       {gcTab === 'history' && <GCTransactionHistory transactions={transactions} />}
