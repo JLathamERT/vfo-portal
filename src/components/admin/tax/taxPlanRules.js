@@ -34,6 +34,30 @@ export const implRevShareDone = (pl) =>
   pl?.implementation_rev_email_sent === true || pl?.implementation_rev_paid === IMPL_REV_NO_SHARE
 
 // Stepper badge + label. Set Up gets a letter: a pre-step outside Tax 1-6.
+// The plan as Tax 3's payment steps read it (2026-12-08). Unchanged unless the plan
+// was re-engaged after a refund; then its FIRST payment, the one refunded, from the
+// `reengage_tax3` dates tax_load_plans attaches, else simply done. The new payment
+// runs under Client decision 1. Mirror of tax3PaymentPlan in the backend's
+// utils/tax-reengage-history.ts (#339).
+export function tax3PaymentPlan(pl) {
+  if (!pl?.reengaged_at) return pl
+  const h = pl.reengage_tax3 || null
+  return {
+    ...pl,
+    payment_email_sent_at: h?.payment_email_sent_at ?? null,
+    retainer_status: h?.retainer_status || 'succeeded',
+    retainer_date: h?.retainer_date ?? null,
+    payment_method_type: h?.payment_method_type ?? pl.payment_method_type,
+    retainer_bank_verification_pending_at: null,
+    retainer_confirmation_status: h ? h.confirmation_status : 'Sent',
+    retainer_confirmation_email_sent_at: h?.confirmation_email_sent_at ?? null,
+    retainer_invoice_email_sent: true,
+    retainer_invoice_email_sent_at: h?.invoice_email_sent_at ?? null,
+    retainer_invoice_number: h?.invoice_number || pl.retainer_invoice_number || 'earlier',
+    retainer_receipt_number: h?.receipt_number || pl.retainer_receipt_number || 'earlier',
+  }
+}
+
 export const phaseBadgeToken = (name) => {
   if (name === 'Set Up') return 'S'
   const m = /^Tax (\d+)/.exec(name || '')
@@ -299,7 +323,7 @@ export function makeTaxPlanRules({ plan, livePlan, phases, localProgress, taxSpe
     // as Active until then.
     if (phase.name === 'Tax 3 - ROI Meeting') {
       const decline = livePlan?.tax_decision === 'No' || livePlan?.tax_final_decision === 'No'
-      const fullyDone = livePlan?.retainer_invoice_email_sent === true
+      const fullyDone = tax3PaymentPlan(livePlan)?.retainer_invoice_email_sent === true
       // Done needs the cascade endpoint (or a decline) AND every visible task
       // statused — the cascade alone shouldn't green-check unset dropdowns.
       if ((decline || fullyDone) && tasks.every(t => isTaskStatused(t))) return 'done'
