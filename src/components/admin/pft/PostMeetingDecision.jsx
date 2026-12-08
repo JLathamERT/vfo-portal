@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { callApi } from '../../../lib/api'
 import { AutoSteps, StepAnswer, StepRow, SubStepRow } from '../../shared/TrackKit'
 import { btnState, btnStep, stepChoice, stepSend } from '../../shared/buttonStyles'
@@ -8,6 +8,8 @@ import { readable } from '../../shared/readableColor'
 import OnboardingPhaseChip from './OnboardingPhaseChip'
 import DecisionQuestionRow from './DecisionQuestionRow'
 import { formatDate } from '../../../lib/dates'
+import { checkMessage, fixMessage } from '../../shared/messageCheck'
+import MessageCheckModal from '../../shared/MessageCheckModal'
 
 // The Post Meeting Decision Email step - Tailored Route for Accountants since
 // 2026-11-12, and Partnership Fast Track's decision step too since 2026-12-01
@@ -38,6 +40,17 @@ const STATUS_CHOICE = { 'VFO FT confirmed': 'vfo_ft', 'VFO Associate confirmed':
 // The sample agreements the decision email attaches (the edge repo's
 // actions/pft/_shared.ts TRA_AGREEMENTS names the same files).
 const AGREEMENT_NAMES = { ft: 'Accountant-Implementation-Agreement.pdf', associate: 'VFO-Associate-Agreement.pdf' }
+// The decision email's own words around the typed message, and the card's labels:
+// a copy of any of them in the message is a leftover (messageCheck.js).
+const DECISION_FIXED_TEXT = [
+  "Please let us know how you'd like to move forward by clicking one of the buttons below.",
+  'Once clicked, please allow a moment for the page to load',
+  'this confirms your choice has been received',
+  'VFO Services - Proactive Coordinator Team',
+  'Which options should the accountant see?',
+  '"I have questions" and "No" are always on the email.',
+  'Tick at least one option to see the buttons',
+]
 
 export const decisionStatusColors = { [AWAITING]: '#e06717', 'VFO FT confirmed': '#1b9254', 'VFO Associate confirmed': '#1b9254', 'No confirmed': '#e74c3c', 'Undecided - awaiting client': '#e06717' }
 const statusColors = decisionStatusColors
@@ -108,6 +121,8 @@ function DecisionStep({ task, displayName, p, readOnly, client, onSend }) {
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [checkIssues, setCheckIssues] = useState(null)
+  const messageRef = useRef(null)
   const isDone = !!p.status
   const statusColor = statusColors[p.status] || 'var(--vfo-muted)'
   const clientFirst = client?.first_name || '[Client First]'
@@ -115,8 +130,23 @@ function DecisionStep({ task, displayName, p, readOnly, client, onSend }) {
   const canSend = (ft || associate) && message.trim() && !pending
   const attachments = [ft && AGREEMENT_NAMES.ft, associate && AGREEMENT_NAMES.associate].filter(Boolean)
 
+  // Send first runs the leftover check; Send anyway in its pop-up skips it.
+  function trySend() {
+    if (!canSend) return
+    const issues = checkMessage(message, { firstName: client?.first_name || '', fixedText: DECISION_FIXED_TEXT })
+    if (issues.length) { setCheckIssues(issues); return }
+    send()
+  }
+
+  function backToMessage(text) {
+    if (text != null) setMessage(text)
+    setCheckIssues(null)
+    setTimeout(() => messageRef.current?.focus(), 0)
+  }
+
   async function send() {
     if (!canSend) return
+    setCheckIssues(null)
     setPending(true); setError('')
     try {
       await onSend(ft && associate ? 'ft_associate_no' : ft ? 'ft_no' : 'associate_no', message.trim())
@@ -163,6 +193,7 @@ function DecisionStep({ task, displayName, p, readOnly, client, onSend }) {
           <div style={{ fontSize: '13px', color: '#44557a', lineHeight: '1.6' }}>
             <p style={{ margin: '0 0 12px' }}>Hi {clientFirst},</p>
             <textarea
+              ref={messageRef}
               value={message}
               onChange={e => setMessage(e.target.value)}
               placeholder="Type the middle of the email here - written as if speaking directly to the accountant."
@@ -184,9 +215,12 @@ function DecisionStep({ task, displayName, p, readOnly, client, onSend }) {
           {error && <div style={{ color: '#d93025', fontSize: '12px', marginTop: '10px' }}>{error}</div>}
           <div style={{ marginTop: '14px', display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
             <button disabled={pending} onClick={() => { setOpen(false); setError('') }} style={btnState(btnStep, pending)}>Cancel</button>
-            <button disabled={!canSend} onClick={send} style={btnState(stepSend, !canSend)}>{pending ? 'Sending...' : 'Send Decision Email'}</button>
+            <button disabled={!canSend} onClick={trySend} style={btnState(stepSend, !canSend)}>{pending ? 'Sending...' : 'Send Decision Email'}</button>
           </div>
         </div>
+      )}
+      {checkIssues && (
+        <MessageCheckModal issues={checkIssues} onEdit={() => backToMessage()} onFix={() => backToMessage(fixMessage(message, checkIssues))} onSend={send} />
       )}
     </div>
   )

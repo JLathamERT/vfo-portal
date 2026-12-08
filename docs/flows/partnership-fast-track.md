@@ -29,8 +29,10 @@ the "Partnership Fast Track" program (program_id=2) under a Testing/real member,
 - **Emails**: `email_templates` pipeline `PARTNERSHIP_FAST_TRACK` (incl. `PFT_decision_undecided`; derive the set with
   `select id, template_name, to_list, cc_list from email_templates where pipeline='PARTNERSHIP_FAST_TRACK' order by id`
   — never trust a count written here, #402). **Sandbox**:
-  `pipeline_sandbox_config` row `PARTNERSHIP_FAST_TRACK` (`sandbox_mode=true`, `sandbox_email=jlatham@elitert.com`) —
-  all PFT emails are **Gmail drafts**. Flip to live before real accountants.
+  `pipeline_sandbox_config` row `PARTNERSHIP_FAST_TRACK` (`sandbox_mode=false` on live, derive it). **Every
+  `PARTNERSHIP_FAST_TRACK` template is `send_mode=true` since 2026-12-08 (Jake), on live and the test site: PFT and
+  Tailored Route emails SEND, none wait in Gmail Drafts** (derive: `select template_name, send_mode, active from
+  email_templates where pipeline='PARTNERSHIP_FAST_TRACK'`).
 
 ## Phases
 1. **Initial Contact** — **Who is completing the tracking for this accountant?** (`VFOS` / `Member`, first step) · Call arranged · Call outcome · **Meeting 1 confirmation email** (send-with-date + two declines). The tracking-owner step gates the other three: they render greyed + non-clickable until it is set, `VFOS` keeps them inert (phase = 1 step) and `Member` re-enables them (phase = 4 steps). Mirrored in the Client Overview engine (`overview-pft.ts`, `applicable:false`) — gotcha #218. _(The old **Preliminary Setup / Relationship type** phase was removed 2026-07-13.)_
@@ -82,7 +84,8 @@ One warm template `PFT_meeting_confirm` for all three, parameterised by `automat
   requires a typed `decline_reason` (injected as `[DECLINE_REASON]`), opens an inline reason+preview card cloned
   from the Tax 3 decline card; Meeting 1 uses `PFT_meeting1_member_declined` (button "Send Email - Member
   Declined", "chat with us…"), Meetings 2/3 use `PFT_meeting_ert_declined` (button "Send Email - ERT/VFOS
-  Declined", "meet with us…"). **As of 2026-09-14 the step shows TWO rows: one green **"Send email (with date)"** (date required, matching the
+  Declined", "meet with us…"). Send Decline Email runs the leftover-text check first (see *Leftover-text check* under
+  the decision step below). **As of 2026-09-14 the step shows TWO rows: one green **"Send email (with date)"** (date required, matching the
   Tax high-level meeting step) and the red client/we-decline pair.** *Send Email - Date Not Confirmed* (`confirm_no_date`) and
   the Complete-NO-EMAIL row are hidden behind `SHOW_CONFIRM_NO_DATE` / `SHOW_NO_EMAIL_BACKFILL` (`false`) in
   `PFTEngagementTrack.jsx` — code kept, backend unchanged, existing *Email sent - date not yet arranged* rows still
@@ -120,6 +123,15 @@ The admin's four buttons below, the Undecided email and `PFT_decision_undecided`
 (templates inactive; `automation_PFT_undecided` is still registered but nothing calls it). An older PFT row decided by
 those buttons shows only its handoff rows under the step. No live PFT accountant was waiting on a decision email when
 this shipped.
+
+**Leftover-text check (2026-12-08, Jake).** A decision email went out on live starting "Your message", the label
+copied along with an earlier message. Now Send Decision Email and Send Decline Email first run
+`components/shared/messageCheck.js` on the typed text. It is website-only and shape-based: a heading line at the top or
+a label in front of the text, a second greeting (and one naming someone else), a sign-off, a sentence the email
+already carries (each caller passes its own), a `Subject:` / `Attached:` line, a placeholder (`[..]`, `{..}`, `<..>`,
+XXX, TBD, "insert .. here"), or under 20 characters. Anything found opens `shared/MessageCheckModal.jsx`
+(*Are you sure?*): **Edit message**, **Remove it for me** (only for the heading, greeting and sign-off; it puts the
+text back in the box unsent), **Send anyway**. It cannot judge meaning, so Send anyway always gets past it.
 
 **The meeting buttons (both programs).** Each offered path is two buttons, *<path> - No Meeting Needed* /
 *<path> - Meeting Requested* (`&meeting=no|yes`). `automation_PFT_undecided_response` validates `meeting` and, after
@@ -259,7 +271,7 @@ swaps in the `TRA_` template, `trackTab(eng)` the `tailored` tab.
   ADMIN_ONLY) → `TRA_question_reply` with the same buttons, and restarts the reminder ladder
   (`decision_ladder_from_at`). Reminders pause while a question is open. Picking an option closes any open question.
 - **Reminders** are PFT's: the sweep's undecided tiers send `TRA_decision_reminder` (no attachments) then the PF stall bell.
-- **Emails** (`20261112140000`): eight Draft `TRA_` templates in the `PARTNERSHIP_FAST_TRACK` pipeline with PFT's
+- **Emails** (`20261112140000`): eight `TRA_` templates (Draft until 2026-12-08, Send since) in the `PARTNERSHIP_FAST_TRACK` pipeline with PFT's
   recipients; the four follow-up ones are inactive since 2026-12-01. Subjects say "VFO Services" / "VFO FT Accountant" / "VFO Associate", never "Tailored Route" (the
   accountant does not know the name).
 - **Client Overview** has a *Tailored Route for Accountants* pill (`overview-tailored.ts`): meeting → decision email →
