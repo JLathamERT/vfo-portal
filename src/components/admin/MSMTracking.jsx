@@ -12,7 +12,7 @@ import { TrackHero, PhaseCard, StepRow, StepAnswer, StepChevron, TrackEmpty } fr
 import { PhaseNotesButton, RecordPhaseNotesPanel } from '../shared/PhaseNotes'
 import { useProgramPhaseNotes } from '../shared/ProgramPhaseNotes'
 import { stepChoice, btnStep } from '../shared/buttonStyles'
-import { countedTasks, countedDone, phaseState, isPositiveStatus, planStatusLabel } from '../shared/trainingStatus'
+import { countedTasks, countedDone, phaseState, isPositiveStatus, planStatusLabel, adminStatusOptions } from '../shared/trainingStatus'
 import { isTrackerTask } from '../shared/trackerSteps'
 import RoleplayStep, { isRoleplayTask } from '../shared/RoleplayStep'
 import { VisibilityBadge, noteTint, SaveVisibilityButtons } from '../shared/NoteVisibility'
@@ -850,7 +850,7 @@ function TrainingTrack({ enrollment, program, memberNumber, onPlanStatusChange }
                     const statusSelect = (
                       <select value={p.status || ''} onChange={e => saveTask(task.id, e.target.value, p.completed_date, phase.id)} disabled={saving[task.id]} style={{ ...inputStyle, background: 'var(--vfo-card)', minWidth: '130px', borderColor: isTouched ? `${statusColor}66` : 'var(--vfo-border-strong)', color: isTouched ? readable(statusColor) : 'var(--vfo-ink)' }}>
                         <option value="">-- Status --</option>
-                        {(task.status_options || 'Completed|Outstanding|Stopped').split('|').map(s => <option key={s} value={s}>{s}</option>)}
+                        {adminStatusOptions(task).map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
                     )
                     const dateSpan = (

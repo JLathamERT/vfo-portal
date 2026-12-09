@@ -22,6 +22,14 @@ export const STATUS_NOT_APPLICABLE = 'N/A'
 // 4-step phase becomes 3 rather than sitting permanently incomplete.
 export const isExcludedStatus = (status) => status === STATUS_NOT_APPLICABLE
 
+// The admin's drop-down: the step's own options, plus N/A at the end on every step
+// (Portal Backlog #51, Rachael 2026-10-12), so no status_options row needs it. The member's
+// drop-down never offers N/A (MemberMSMTracking filters it; the backend refuses it).
+export const adminStatusOptions = (task) => {
+  const own = (task?.status_options || 'Completed|Outstanding|Stopped').split('|').filter(Boolean)
+  return own.includes(STATUS_NOT_APPLICABLE) ? own : [...own, STATUS_NOT_APPLICABLE]
+}
+
 // A step counts toward progress only on a positive selection. 'Outstanding' and 'Stopped'
 // are touched-but-not-done: they stay in the denominator and never green the step.
 export const isPositiveStatus = (status) =>
