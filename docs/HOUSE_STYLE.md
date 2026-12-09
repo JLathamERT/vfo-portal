@@ -49,6 +49,10 @@
 
 The member, client and specialist portals keep their own one width, 980px, with `var(--vfo-gutter)` padding.
 
+### The top bar
+
+- **Every portal's top bar is `PortalHeader`** (`shared/PortalHeader.jsx`): the wordmark on the left; on the right, the bell (where the portal has one) and one round button with the person's initials (Jake, 2026-12-09). The button opens the account menu: "Signed in as" with the full name, then Admin Editor (superadmins), Settings, and Sign Out under a divider. A new account action is an entry in its `actions`, never another button in the bar.
+
 ### Page header
 
 - **`PageHeading`** (`ProfileKit.jsx`): a small sky-blue uppercase eyebrow (where the page sits, such as "Accounting · Members") over a 24px heading, with an optional action on the right ("+ Add Client"). `AccountingCombinedPanel` draws the same header itself.

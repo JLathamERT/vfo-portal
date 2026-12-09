@@ -47,7 +47,7 @@ On every project that is not live, `notifyByRule` passes each bell through `stag
 
 ## Frontend display
 
-[NotificationBell.jsx](src/components/NotificationBell.jsx) is mounted in [AdminPortal.jsx:203](src/pages/AdminPortal.jsx), in [TaxPlannerPortal.jsx](src/pages/TaxPlannerPortal.jsx)'s header, and — **since 2026-09-21 (unit 2 phase 5e)** — in [MemberPortal.jsx](src/pages/MemberPortal.jsx)'s header. One component, three portals. The **View all** link is hidden for `tax_planner` and `member` sessions (`VIEW_ALL_HIDDEN_ROLES`): it opens `/admin?tab=notifications`, a page only the admin portal has. It is also mounted on the member's client-detail route (`/member/client/:id`): since 2026-09-21 `ClientDetail.jsx` renders the same bar as the portal home for a member — bell + Settings + Sign Out — so a Direct member working their own plan sees the asks addressed to them without going back to `/member`.
+[NotificationBell.jsx](src/components/NotificationBell.jsx) is mounted in [AdminPortal.jsx:203](src/pages/AdminPortal.jsx), in [TaxPlannerPortal.jsx](src/pages/TaxPlannerPortal.jsx)'s header, and — **since 2026-09-21 (unit 2 phase 5e)** — in [MemberPortal.jsx](src/pages/MemberPortal.jsx)'s header. One component, three portals. The **View all** link is hidden for `tax_planner` and `member` sessions (`VIEW_ALL_HIDDEN_ROLES`): it opens `/admin?tab=notifications`, a page only the admin portal has. It is also mounted on the member's client-detail route (`/member/client/:id`): since 2026-09-21 `ClientDetail.jsx` renders the same bar as the portal home for a member — bell + the account menu (Settings, Sign Out) — so a Direct member working their own plan sees the asks addressed to them without going back to `/member`.
 
 ```
 useEffect(() => {
