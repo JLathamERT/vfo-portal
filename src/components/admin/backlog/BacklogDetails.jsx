@@ -67,7 +67,7 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
     }
     const buttons = canReview && pending
     const line = pending ? (inline && buttons ? null : 'Waiting for review.')
-      : r.review_status === 'withdrawn' ? 'Withdrawn by the requester.'
+      : r.review_status === 'withdrawn' ? 'Deleted by the person who filed it.'
       : `${r.review_status === 'approved' ? 'Approved' : 'Denied'} by ${people[r.reviewed_by_admin_id] || (r.imported ? 'the sheet' : 'a former admin')}${r.reviewed_at ? `, ${formatDateTime(r.reviewed_at, '–')}` : ''}`
     const gap = inline ? '8px' : '12px'
     return (
@@ -125,7 +125,7 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
         {canEdit && (
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '14px' }}>
             <button style={btnSecondary} onClick={onEdit}>Edit</button>
-            {own && pending && <button style={btnState(btnDanger, busy)} disabled={busy} onClick={onWithdraw}>Withdraw</button>}
+            {own && pending && <button style={btnState(btnDanger, busy)} disabled={busy} onClick={onWithdraw}>Delete</button>}
           </div>
         )}
       </Card>
@@ -288,7 +288,7 @@ function Field({ label, value }) {
 const EVENT_LABEL = {
   created: 'Submitted the request',
   edited: 'Edited',
-  withdrawn: 'Withdrew the request',
+  withdrawn: 'Deleted the request',
   approved: 'Approved',
   denied: 'Denied',
   reopened: 'Reopened for review',

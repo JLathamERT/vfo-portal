@@ -193,7 +193,7 @@ export function placeLabel(r, people) {
   if (r.archived_at) return 'Archived'
   if (r.review_status === 'pending') return 'Pending review'
   if (r.review_status === 'denied') return 'Denied'
-  if (r.review_status === 'withdrawn') return 'Withdrawn'
+  if (r.review_status === 'withdrawn') return 'Deleted'
   return columnName(r.progress, r.assignee_admin_id, people)
 }
 
