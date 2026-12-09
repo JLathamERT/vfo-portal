@@ -312,6 +312,18 @@ two legs** (gotcha **#473**):
 days and the team member the *hasn't paid* bell after 4 (an accountant on live, 2026-11-20; an advisor in
 September).
 
+**A pending extra meeting pauses the signing and payment ladders (tiers b and c, 2026-12-09, Portal Backlog
+#11).** Someone who clicked *Request Additional Meeting* on the signing or payment email
+(`extra_meeting_requested_at` set, `extra_meeting_completed_at` NULL) gets neither the *please sign / please
+pay* reminder nor raises the team member's *hasn't signed / hasn't paid* bell: the team already holds the
+action-required *requested extra meeting* bell. Once the meeting is marked held in the tracker, each tier waits
+its own full delay again, counted from `extra_meeting_completed_at` instead of the old send date, so nobody is
+chased the morning after the meeting. One helper does it for all four tiers in both sweeps,
+`utils/onboarding-extra-meeting.ts` `extraMeetingHoldsLadder` (a check in code after the query, not a
+PostgREST filter, because tier c already carries an `.or()`). The decision stage needed nothing: its click
+parks `final_decision='ExtraMeeting'`, which tier a and the 14-day auto-decline already filter on. Tier d
+(deposit) comes before any extra-meeting button, so it is unchanged.
+
 `actions/{advisor,accountant}/sweep.ts` gained tier **(d)**: rules `<PREFIX>_stall_deposit_email`
 (2 business days, to the prospect) and `<PREFIX>_stall_deposit_bell` (4 business days, to the Team Member),
 template `<PREFIX>_deposit_reminder`, ack column **`deposit_pf_ack_at`** — whitelisted in
