@@ -258,7 +258,7 @@ Key differences from the C2 member guards: (1) they resolve the caller from **`b
 
 ## Logout
 
-- All five portal shells (`AdminPortal`, `MemberPortal`, `ClientPortal`, `SpecialistPortal`, `TaxPlannerPortal`): `signOut()` → `await endSession()` (`src/lib/api.js`) + navigate to the portal's login or RolePicker. `endSession` calls **`logout`** and clears the browser copy whatever the answer, waiting at most 3 seconds.
+- All five portal shells (`AdminPortal`, `MemberPortal`, `ClientPortal`, `SpecialistPortal`, `TaxPlannerPortal`): `signOut()` → `await endSession()` (`src/lib/api.js`) + navigate to the portal's login or RolePicker. `endSession` clears the browser copy and returns AT ONCE, then sends **`logout`** in the background as a plain `fetch` with `keepalive` (lands even if the tab closes; never `callApi`, whose 401 path would reload the site to `/` off the sign-in page). Until 2026-12-09 it waited for the answer, up to 3 seconds, which made Sign Out feel slow (Jake); proven 2026-12-09 on the test site: the page leaves in ~13 ms and the old token answers 401 straight after.
 - **`logout`** (2026-12-02, Issue #681, `actions/auth/logout.ts`): pre-auth in `index.ts`; deletes the `admin_sessions` row whose token is in the body and always answers `{ ok: true }`. The token is the whole credential and all it can do is end itself. It does NOT forget a trusted device.
 - [ClientDetail.jsx:106](src/pages/ClientDetail.jsx): `sessionStorage.clear()` + redirect to `/admin/login` or `/member/login` based on `isMember`. **Note:** uses `sessionStorage.clear()`, which wipes UI-state keys too. The portal pages use `clearSession()` which only removes `vfo_session`. Functional difference is small (UI state is regenerated on next login), but it's an inconsistency.
 
