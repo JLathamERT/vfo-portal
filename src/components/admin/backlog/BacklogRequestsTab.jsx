@@ -10,6 +10,7 @@ import BigNewsBadge from './BigNewsBadge'
 import BacklogDetails from './BacklogDetails'
 import LikeButton from './LikeButton'
 import { formatDate } from '../../../lib/dates'
+import { btnStep } from '../../shared/buttonStyles'
 
 // The Requests tab, laid out like Client Overview: search, Filter and Sort, then
 // one table of the requests waiting for review (Ready to announce moved to the
@@ -18,14 +19,18 @@ import { formatDate } from '../../../lib/dates'
 // dropdown changes. A row (or its chevron) drops its full details down under
 // it, with every drawer action; several rows can be open. The drawer is for the
 // Tasks board, What's new and the Archive.
+//
+// My requests (2026-12-09) narrows the table to the requests the signed-in
+// admin filed, and each of their own rows has a Delete button (the soft delete
+// portal_request_withdraw: it leaves the backlog, history kept).
 
 // The Likes column (Backlog 7c) sits right after Title.
-export const REQUESTS_GRID = '32px minmax(260px, 2.4fr) 80px minmax(180px, 1.6fr) 90px 100px 120px 150px'
-export const REQUESTS_MIN_WIDTH = 1070
+export const REQUESTS_GRID = '32px minmax(260px, 2.4fr) 80px minmax(180px, 1.6fr) 90px 100px 120px 150px 72px'
+export const REQUESTS_MIN_WIDTH = 1152
 
 export const requestRowId = (id) => `backlog-request-${id}`
 
-export default function BacklogRequestsTab({ requests, people, assignees, canManage, me, busyId, search, onSearch, openIds, onToggle, detailProps, filterGroups, filter, onFilterChange, filtering, sortValue = 'added_asc', onSortChange, likeFor, likesLeftText }) {
+export default function BacklogRequestsTab({ requests, people, assignees, canManage, me, busyId, search, onSearch, openIds, onToggle, detailProps, filterGroups, filter, onFilterChange, filtering, sortValue = 'added_asc', onSortChange, likeFor, likesLeftText, myOnly = false, onMyOnlyChange, onDelete, pulseDeletes = false }) {
   const isPhone = useIsPhone()
   const pendingSort = useHeaderSort()
 
@@ -33,7 +38,8 @@ export default function BacklogRequestsTab({ requests, people, assignees, canMan
   const matches = (r) => !q || [r.title, r.request_text, r.requester_name].some((v) => String(v || '').toLowerCase().includes(q))
 
   // Tasks are never pending (Backlog 4a).
-  const allPending = requests.filter((r) => r.review_status === 'pending' && !isTask(r))
+  const isMine = (r) => !!me && r.requester_admin_id === me.admin_id
+  const allPending = requests.filter((r) => r.review_status === 'pending' && !isTask(r) && (!myOnly || isMine(r)))
   const pending = sortRequests(allPending.filter(matches), sortValue)
 
   const nameOf = (id) => (id == null ? '' : (people[id] || 'A former admin'))
@@ -56,6 +62,7 @@ export default function BacklogRequestsTab({ requests, people, assignees, canMan
   // The filter is applied before this tab gets the rows, so with any tick on an
   // empty table says so; with only a search, the search does.
   const emptyFor = (all, none) => (filtering ? 'No requests match the current filters.' : q && all.length ? 'No requests match your search.' : none)
+  const myBtnStyle = { padding: '9px 16px', borderRadius: '8px', border: `1px solid ${myOnly ? 'rgba(18,94,204,0.45)' : 'var(--vfo-border-strong)'}`, background: myOnly ? 'rgba(18,94,204,0.1)' : 'var(--vfo-input)', color: myOnly ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
@@ -64,20 +71,41 @@ export default function BacklogRequestsTab({ requests, people, assignees, canMan
           placeholder="Search by title, description or requester..." value={search} onChange={(e) => onSearch(e.target.value)}
           style={{ flex: isPhone ? '1 1 100%' : 1, minWidth: 0, padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-input)', fontSize: '13px', fontFamily: 'Inter, sans-serif', color: 'var(--vfo-ink)' }} />
         <ListFilterButton groups={filterGroups} value={filter} onChange={onFilterChange} align={isPhone ? 'left' : 'right'} />
+        {me && (
+          <button type="button" data-tour="my-requests" aria-pressed={myOnly} style={myBtnStyle}
+            title={myOnly ? "Show everyone's requests" : 'Show only the requests you filed'}
+            onClick={() => onMyOnlyChange?.(!myOnly)}>
+            {myOnly ? '✓ My requests' : 'My requests'}
+          </button>
+        )}
         <SortSelect value={sortValue} options={REQUEST_SORT_OPTIONS}
           onChange={(v) => { onSortChange(v); pendingSort.reset() }} />
         {likesLeftText}
       </div>
 
       <RequestsTable rows={sortByColumn(pending, pendingSort.sort, columnsFor('requested_assignee_admin_id'))}
-        emptyText={emptyFor(allPending, 'No requests waiting for review.')}
+        emptyText={emptyFor(allPending, myOnly ? 'You have no requests waiting for review.' : 'No requests waiting for review.')}
         sort={pendingSort.sort} onSort={pendingSort.onSort} people={people} assignedField="requested_assignee_admin_id"
-        openIds={openIds} onToggle={onToggle} renderDetails={renderDetails} likeFor={likeFor} />
+        openIds={openIds} onToggle={onToggle} renderDetails={renderDetails} likeFor={likeFor}
+        canDelete={(r) => isMine(r) && !!onDelete} onDelete={onDelete} busyId={busyId} pulseDeletes={pulseDeletes} />
     </div>
   )
 }
 
-function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, openIds, onToggle, renderDetails, likeFor }) {
+function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, openIds, onToggle, renderDetails, likeFor, canDelete = () => false, onDelete, busyId, pulseDeletes }) {
+  // Delete on your own rows. It stops the click so the row doesn't open too.
+  const deleteButton = (r) => {
+    const busy = busyId === r.id
+    return (
+      <button type="button" data-tour="delete" className={pulseDeletes ? 'vfo-tour-pulse' : undefined}
+        disabled={busy} title="Delete this request"
+        onClick={(ev) => { ev.stopPropagation(); onDelete(r) }}
+        onKeyDown={(ev) => ev.stopPropagation()}
+        style={{ ...btnStep, color: '#e74c3c', borderColor: 'rgba(231,76,60,0.35)', opacity: busy ? 0.6 : 1, cursor: busy ? 'default' : 'pointer' }}>
+        Delete
+      </button>
+    )
+  }
   const isPhone = useIsPhone()
   // The table scrolls sideways below its min width, so an open dropdown is sized
   // to the table's VISIBLE width (and stuck to its left edge) to wrap on screen.
@@ -136,8 +164,9 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
                         ? <>Assigned to <span style={{ fontWeight: 600, color: 'var(--vfo-ink)' }}>{people[assigned] || 'A former admin'}</span></>
                         : <span style={{ color: 'var(--vfo-faint)' }}>Unassigned</span>}
                     </div>
+                    {canDelete(r) && <div style={{ marginTop: '10px' }}>{deleteButton(r)}</div>}
                   </div>
-                  {like && <LikeButton {...like} />}
+                  {like && <span data-tour="like"><LikeButton {...like} /></span>}
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--vfo-faint)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
                     style={{ flexShrink: 0, marginTop: '2px', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 120ms ease' }}><polyline points="9 6 15 12 9 18" /></svg>
                 </div>
@@ -167,6 +196,7 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
             <SortHeader label="Importance" sortKey="importance" sort={sort} onSort={onSort} style={centre} />
             <SortHeader label="Requested on" sortKey="requested_on" sort={sort} onSort={onSort} />
             <SortHeader label="Assigned to" sortKey="assigned" sort={sort} onSort={onSort} />
+            <span />
           </div>
 
           {rows.length === 0 && (
@@ -196,7 +226,7 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
                     </span>
                     <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{r.requester_name}</span>
                   </span>
-                  <span>{like ? <LikeButton {...like} /> : <LikeButton count={r.like_count || 0} />}</span>
+                  <span style={{ justifySelf: 'start' }} data-tour="like">{like ? <LikeButton {...like} /> : <LikeButton count={r.like_count || 0} />}</span>
                   <span style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', minWidth: 0 }}>
                     {(r.departments || []).length
                       ? <span style={{ fontSize: '12px', overflowWrap: 'anywhere' }}>{departmentsText(r.departments)}</span>
@@ -208,6 +238,7 @@ function RequestsTable({ rows, emptyText, sort, onSort, people, assignedField, o
                   <span style={{ fontSize: '12px', color: assigned != null ? 'var(--vfo-ink)' : 'var(--vfo-faint)' }}>
                     {assigned != null ? (people[assigned] || 'A former admin') : 'Unassigned'}
                   </span>
+                  <span style={{ justifySelf: 'end' }}>{canDelete(r) && deleteButton(r)}</span>
                 </div>
                 {open && (
                   <div style={{

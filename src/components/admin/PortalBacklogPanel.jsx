@@ -15,6 +15,7 @@ import TaskModal from './backlog/TaskModal'
 import DenyDialog from './backlog/DenyDialog'
 import AnnounceDialog from './backlog/AnnounceDialog'
 import AnnounceTab from './backlog/AnnounceTab'
+import BacklogTour from './backlog/BacklogTour'
 import { PortalBacklogSkeleton } from '../shared/skeletons'
 import SubTabs from '../shared/SubTabs'
 import { PageHeading } from '../shared/ProfileKit'
@@ -27,6 +28,8 @@ import { PageHeading } from '../shared/ProfileKit'
 // Ready to announce and Live as announcement cards). A board, What's new or
 // archive card opens the drawer; a Requests row drops its details open under it
 // instead. The server owns every rule; this page reads and asks.
+const MY_REQUESTS_TOUR = 'backlog_my_requests'
+
 async function call(action, payload) {
   const d = await callApi(action, payload)
   if (d?.error) throw new Error(d.error)
@@ -63,6 +66,12 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
   const deepLink = useRef(null)
   const loaded = useRef(false)
   const [linkTick, setLinkTick] = useState(0)
+  // My requests (2026-12-09): the Requests tab shows only the caller's requests.
+  const [myOnly, setMyOnly] = useState(false)
+  // The one-time tutorial: 0 = not showing, then 1 New request, 2 Likes,
+  // 3 My requests, 4 Delete old requests. Checked once per page load.
+  const [tourStep, setTourStep] = useState(0)
+  const tourChecked = useRef(false)
 
   const load = useCallback(async () => {
     try {
@@ -325,13 +334,42 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
   const reopen = async (r) => { await quiet(act(r, 'portal_request_review', { id: r.id, decision: 'reopen' })); setArchiveKey((k) => k + 1) }
   const resort = (progress, assignee) => quiet(act(null, 'portal_backlog_resort', { progress, assignee_admin_id: assignee }))
   const restore = async (r) => { await quiet(act(r, 'portal_request_restore', { id: r.id })); setArchiveKey((k) => k + 1) }
+  // Delete (was Withdraw, 2026-12-09): a soft delete of your own pending request.
   const withdraw = async (r) => {
-    if (!window.confirm('Withdraw this request? It will disappear from the backlog.')) return
+    if (!window.confirm(`Delete "${r.title}"? It comes off the backlog for everyone.`)) return
     await quiet(act(r, 'portal_request_withdraw', { id: r.id }).then(() => {
       closeRow(r.id)
-      doneOnRequests('Withdrawn.')
+      // The green line goes by itself after a few seconds (Jake 2026-12-09).
+      const msg = `Deleted "${r.title}".`
+      doneOnRequests(msg)
+      setTimeout(() => setSuccess((s) => (s === msg ? '' : s)), 4000)
     }))
     setOpenId(null)
+  }
+
+  // The My requests tutorial (2026-12-09) shows the first time a person opens
+  // the page after the release, only if they have a request waiting for review.
+  // It's marked seen as soon as it shows, so it never comes back on any device.
+  // A bell link being opened wins; the tutorial waits for the next visit.
+  useEffect(() => {
+    if (!data || tourChecked.current) return
+    tourChecked.current = true
+    const who = data.me
+    if (!who || (data.tours_seen || []).includes(MY_REQUESTS_TOUR) || deepLink.current) return
+    const hasOwn = (data.requests || []).some((r) => r.review_status === 'pending' && !isTask(r) && r.requester_admin_id === who.admin_id)
+    if (!hasOwn) return
+    setShowArchive(false)
+    setView('requests')
+    setLens('all')
+    setFilter(EMPTY_BACKLOG_FILTER)
+    setSearch('')
+    setMyOnly(false)
+    setTourStep(1)
+    call('portal_backlog_tour_seen', { tour: MY_REQUESTS_TOUR }).catch(() => {})
+  }, [data])
+  const changeMyOnly = (on) => {
+    setMyOnly(on)
+    if (on && tourStep === 3) setTourStep(4)
   }
 
   const saveRequest = async (fields) => {
@@ -442,7 +480,7 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
                 Likes: {likeCap} each
               </button>
             )}
-            <button style={btnPrimary} onClick={() => setEditing('new')}>+ New request</button>
+            <button style={btnPrimary} data-tour="new-request" onClick={() => setEditing('new')}>+ New request</button>
           </div>
         )}
       </div>
@@ -476,7 +514,35 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
         <BacklogRequestsTab requests={scoped} people={people} assignees={assignees} canManage={canManage} me={me} busyId={busyId}
           search={search} onSearch={setSearch} openIds={openIds} onToggle={toggleRow} detailProps={detailHandlers}
           filterGroups={filterGroups} filter={filter} onFilterChange={setFilter} filtering={filterIsOn(filter)}
-          sortValue={requestsSort} onSortChange={setRequestsSort} likeFor={likeFor} likesLeftText={likesLeftText} />
+          sortValue={requestsSort} onSortChange={setRequestsSort} likeFor={likeFor} likesLeftText={likesLeftText}
+          myOnly={myOnly} onMyOnlyChange={changeMyOnly} onDelete={withdraw} pulseDeletes={tourStep === 2} />
+      )}
+
+      {/* The tutorial can't be skipped, but nobody has to file, like or delete
+          anything to get through it (Jake 2026-12-09). */}
+      {tourStep === 1 && view === 'requests' && !showArchive && (
+        <BacklogTour selector='[data-tour="new-request"]' step={1} total={4} block
+          title="Add a request"
+          text="Want something changed or added in the portal? Click + New request any time. It goes to the team for review."
+          primary={{ label: 'Next', onClick: () => setTourStep(2) }} />
+      )}
+      {tourStep === 2 && view === 'requests' && !showArchive && (
+        <BacklogTour selector='[data-tour="like"] > *' step={2} total={4} block
+          title="Like the requests you want too"
+          text={`See a request you'd also like? Click its thumbs up to back it, so the team can see what matters most. You get ${likeCap} likes; a like comes back once that request has been reviewed.`}
+          primary={{ label: 'Next', onClick: () => setTourStep(3) }} />
+      )}
+      {tourStep === 3 && view === 'requests' && !showArchive && (
+        <BacklogTour selector='[data-tour="my-requests"]' step={3} total={4} block clickThrough
+          title="New: My requests"
+          text="My requests shows only the requests you've filed. Click it now to see yours."
+          primary={{ label: 'Next', onClick: () => { setMyOnly(true); setTourStep(4) } }} />
+      )}
+      {tourStep === 4 && view === 'requests' && !showArchive && (
+        <BacklogTour selector='[data-tour="delete"]' step={4} total={4}
+          title="Delete old requests"
+          text="Go through your requests and click Delete on any that are old or no longer needed. It keeps the list focused on what still matters."
+          primary={{ label: 'Done', onClick: () => setTourStep(0) }} />
       )}
 
       {open && (

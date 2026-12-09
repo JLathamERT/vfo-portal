@@ -8,6 +8,15 @@
 
 ---
 
+## 2026-12-09 — Portal Backlog: My requests, Delete your own request, one-time 4-step tutorial — by Jake
+
+- **Why:** the Requests tab holds 44 waiting requests back to July, many likely stale. Jake wanted each person to find their own and clear out the old ones.
+- **My requests** toggle on the Requests tab (all 44 live pending requests already carry `requester_admin_id`, so nothing to backfill). **Delete** button on your own pending rows; the old Withdraw (hidden in the row dropdown) is renamed Delete everywhere, still the soft delete `portal_request_withdraw` (history labels "Deleted the request", place label "Deleted"; backend messages say delete). The green "Deleted" line clears itself after 4 s.
+- **One-time tutorial** (`BacklogTour.jsx`), only for people with a waiting request: New request → Likes → My requests → Delete, no Skip, never forces an action. Seen is stored per person in the new table `admin_tours_seen` (RLS deny-all), via the new action `portal_backlog_tour_seen` (action count 759 → 760), and `portal_backlog_load` returns `tours_seen`.
+- **Decided (Jake):** tutorial only for people with at least one waiting request (1a); the word is "Delete" though it is a soft delete; first version had 2 steps and Skip, Jake then asked for 4 steps, non-skippable, ring the same shape as the button (the first ring sat in a square dimmed cut-out).
+- **Tested on the test site** (Jake's copy `vfo-admin-api-jake` v201, dev server): Jake clicked through all 8 checks of the 2-step version and then the 4-step version, all pass. Not exercised: a phone-width run (admin screen, TEAM_RULES §9), the tutorial for someone with no waiting request (it shouldn't show), and a bell link opening the page for someone who hasn't seen it (Issue #739).
+- **Live at release:** apply `20261209150000_admin_tours_seen.sql` to live BEFORE the backend press (the load reads the table).
+
 ## 2026-12-09 — Backlog quick wins: no reminders while an extra meeting is pending, one bell for several vault uploads, N/A on every 90 Day Plan step — by Jake
 
 **#832** added (a reminder ladder keyed only on a send date keeps chasing after the person answered).

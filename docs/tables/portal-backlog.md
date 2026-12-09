@@ -44,6 +44,10 @@ The history. `request_id` (on delete cascade), `actor_admin_id` (null for the im
 
 One like per admin per request. `request_id` (→ `portal_requests`, on delete cascade), `admin_id` (→ `allowed_admins`, on delete cascade, so a departed admin's likes go with them), `created_at`; primary key `(request_id, admin_id)`, index on `admin_id`. A row stays when its request is archived, denied or withdrawn (the count still shows in the archive). Written only by `portal_request_like_set`, never by `portal_request_apply`, and never with an event row.
 
+## `admin_tours_seen` (2026-12-09)
+
+Which admin has seen which one-time tutorial, so it shows once per person on any device. `admin_id` (→ `allowed_admins`, on delete cascade), `tour` text (only `backlog_my_requests` so far), `seen_at`; primary key (`admin_id`, `tour`). RLS deny-all. Written by `portal_backlog_tour_seen`, read by `portal_backlog_load` (`tours_seen`). To show someone a tutorial again, delete their row.
+
 ## `portal_backlog_settings` (Backlog 7b, 2026-11-23)
 
 One row (`id = 1`, checked). `like_cap` smallint 1–20, default **5**: how many active likes each admin may hold. `updated_by_admin_id` (on delete set null), `updated_at`. Written by `portal_backlog_settings_save`.
