@@ -5,6 +5,7 @@ import { getSession, endSession, callApi, getLastSeen, setLastSeen } from '../li
 import ClientVault from '../components/client/ClientVault'
 import MemberShowroom from '../components/member/MemberShowroom'
 import CollapsibleNavBar from '../components/shared/CollapsibleNavBar'
+import { TopTab } from '../components/shared/topBarTabs'
 import PortalHeader from '../components/shared/PortalHeader'
 import ChangePasswordCard from '../components/shared/ChangePasswordCard'
 import AppearanceCard from '../components/shared/AppearanceCard'
@@ -165,10 +166,9 @@ export default function ClientPortal() {
         { key: 'signout', label: 'Sign Out', onClick: signOut },
       ]}>
         {tab !== 'settings' && (
-          <CollapsibleNavBar items={navTabs.map(([key, label]) => ({ key, label, active: tab === key, onSelect: () => chooseTab(key) }))}
-            currentLabel={Object.fromEntries(navTabs)[tab]}>
+          <CollapsibleNavBar items={navTabs.map(([key, label]) => ({ key, label, active: tab === key, onSelect: () => chooseTab(key) }))}>
             {navTabs.map(([key, label]) => (
-              <button key={key} onClick={() => chooseTab(key)} style={{ padding: '14px 20px', background: 'transparent', border: 'none', borderBottom: tab === key ? '2px solid var(--vfo-accent-text)' : '2px solid transparent', color: tab === key ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', fontSize: '14px', fontWeight: tab === key ? '600' : '400', cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}>{label}</button>
+              <TopTab key={key} onClick={() => chooseTab(key)} active={tab === key}>{label}</TopTab>
             ))}
           </CollapsibleNavBar>
         )}

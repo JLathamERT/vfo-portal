@@ -10,6 +10,7 @@ import { SettingsHeader, SETTINGS_WIDTH, useSettingsReturn } from '../components
 import PlannerClientsList from '../components/tax-planner/PlannerClientsList'
 import SdpAtsgPanel from '../components/sdp-atsg/SdpAtsgPanel'
 import { usePortalTheme } from '../lib/theme'
+import { usePreloadPages } from '../lib/preloadPages'
 
 export default function TaxPlannerPortal() {
   const navigate = useNavigate()
@@ -30,6 +31,7 @@ export default function TaxPlannerPortal() {
   // Settings is never the remembered tab: the tab under it is, so a reload or a
   // later return to the portal lands there, not on Settings.
   useEffect(() => { sessionStorage.setItem('taxPlannerActiveTab', tab === 'settings' ? tabBeforeSettings.current : tab) }, [tab])
+  usePreloadPages('client', 'plannerMember')
 
   if (!session || session.role !== 'tax_planner') return null
 

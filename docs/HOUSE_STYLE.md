@@ -49,6 +49,10 @@
 
 The member, client and specialist portals keep their own one width, 980px, with `var(--vfo-gutter)` padding.
 
+### The top bar
+
+- **Every portal's top bar is `PortalHeader`** (`shared/PortalHeader.jsx`), ONE blue row (Jake, 2026-12-09): the wordmark on the left; the portal's tabs beside it, in the bar itself (no white second row), always a `TopTab` (`shared/topBarTabs.jsx`): solid white words, the active tab bold with a white line under its words only (never under the ▾); on the right, the bell (where the portal has one) and one round button with the person's initials, both the same solid-white-outlined circle (`TOP_ROUND_BUTTON`) with line icons in the account menu's style. Tabs that do not fit fold into a Menu button by the bell; the folded bar never shows the current tab's name. The bar never goes blank while a page loads: the loading screen draws the same bar (`PortalShellHeader`). The button opens the account menu: "Signed in as" with the full name, then Admin Editor (superadmins), Settings, and Sign Out under a divider. A new account action is an entry in its `actions`, never another button in the bar.
+
 ### Page header
 
 - **`PageHeading`** (`ProfileKit.jsx`): a small sky-blue uppercase eyebrow (where the page sits, such as "Accounting · Members") over a 24px heading, with an optional action on the right ("+ Add Client"). `AccountingCombinedPanel` draws the same header itself.
@@ -68,7 +72,7 @@ The member, client and specialist portals keep their own one width, 980px, with 
 ### Sub-tabs, mini-tabs and filters
 
 - **Sub-tabs (the top level): `SubTabs`** (`shared/SubTabs.jsx`, the pill `AccountingCombinedPanel` draws). Active is the navy-to-blue gradient, the rest are white with a grey border. Only the open tab is mounted, and the choice is remembered when the person leaves and comes back. Never hand-roll the pill row. It is the only sub-tab pill (Jake, 2026-11-27): KPI pages' solid-blue pills and the filter pills changed to it.
-- **A profile's tab bar is not a sub-tab** (Jake, 2026-11-27). The bar along the top of a profile (a member, a client, a tax planner: Profile, Vault, Programs, Showroom ▾...) is that profile's main menu: solid blue active pill on a ruled line, some tabs opening a dropdown, matching the member's own portal bar. It keeps its own look. Today it is copied in `MembersPanel`, `MSMTracking`, `TaxPlannersPanel` and `pages/ClientDetail.jsx`; it becomes one shared piece when next touched.
+- **A profile's tab bar is not a sub-tab** (Jake, 2026-11-27). The bar along the top of a profile (a member, a client, a tax planner: Profile, Vault, Programs, Showroom ▾...) is that profile's main menu: solid blue active pill on a ruled line, some tabs opening a dropdown (it matched the member's own portal bar until that moved into the blue top bar, 2026-12-09). It keeps its own look. Today it is copied in `MembersPanel`, `MSMTracking`, `TaxPlannersPanel` and `pages/ClientDetail.jsx`; it becomes one shared piece when next touched.
 - **Pill labels are short** and never repeat the page title: "Revenue", not "Holistic Planning Revenue" on the Holistic Planning page.
 - **Mini-tabs (a second level inside a sub-tab, or a status filter with counts):** `MiniTabs` (`shared/SubTabs.jsx`), the rectangular 8px-corner tabs, as "By specialist / By member" on VFO Specialist Revenue.
 - **Filters:** on a list, `ListFilterButton` + `SortSelect`; on a money page, period `<select>`s (Year, Month) and a Refresh button. Counts can sit in a pill label ("Open (4)").

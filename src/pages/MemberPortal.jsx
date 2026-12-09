@@ -19,6 +19,7 @@ import { HeroAvatar } from '../components/shared/TrackKit'
 import { cardBox, DotText, Field, FormGrid, formInput, formLabel, formReadOnly, PersonName, ProfileCard, ProfileHero, SaveBar, SETTINGS_WIDTH, SettingsHeader, useSettingsReturn } from '../components/shared/ProfileKit'
 import { btnPrimary, btnSecondary } from '../components/shared/buttonStyles'
 import { usePortalTheme } from '../lib/theme'
+import { usePreloadPages } from '../lib/preloadPages'
 import { useIsPhone } from '../lib/useMediaQuery'
 import { statusColor } from '../components/shared/statusColors'
 import { HEADSHOTS_URL } from '../lib/environment'
@@ -156,6 +157,7 @@ export default function MemberPortal() {
   const settingsReturn = useSettingsReturn(navigate)
   function closeSettings() { settingsReturn.back(() => { setShowSettings(false); if (!activeTab) setActiveTab('profile') }) }
 
+  usePreloadPages('client')
   if (!session) return null
 
   const taxIntakeEnabled = features?.tax_intake === true

@@ -1,21 +1,19 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import VfoWordmark from './VfoWordmark'
 import NotificationBell from '../NotificationBell'
+import { TOP_BAR_CSS, TOP_ROUND_BUTTON, TOP_ROUND_BG, TOP_ROUND_BG_OPEN, BELL_ICON } from './topBarTabs'
 
 // The ONE portal top bar (2026-10-20): every portal page and the client page draw
-// this, so the bar and its buttons are identical wherever you are. The page's nav
-// bar goes in `children` and sticks WITH the bar, so neither scrolls away.
-// The buttons deliberately carry no fontFamily - the portal pages never set one,
-// and a different font on one page is what made the right-hand group shift.
+// this, so the bar is identical wherever you are. The page's tab bar goes in
+// `children` and sits in the bar itself (one sticky row, 2026-12-09).
 // actions: [{ key, label, onClick, tone?: 'gold', active?: bool }]
 //
-// Compact (2026-10-27): when the full bar does not fit (a phone), the name is
-// dropped and each action becomes a round icon button (label on hover / to screen
-// readers) instead of the row squashing and the buttons wrapping. Measured, not a
-// fixed width: the bar overflows first, then switches; it switches back once the
-// width the full bar needed is available again.
+// Account menu (2026-12-09): the name and the action buttons (Admin Editor,
+// Settings, Sign Out) live behind one round initials button that opens a
+// dropdown, the same on a desktop and a phone. Sign Out always sits last, under
+// a divider.
 
-const ICON_PROPS = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+const ICON_PROPS = { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 const ACTION_ICONS = {
   settings: (
     <svg {...ICON_PROPS}>
@@ -35,60 +33,97 @@ const ACTION_ICONS = {
   ),
 }
 
-export default function PortalHeader({ name, onTitleClick, actions = [], showBell = true, children = null }) {
-  const barRef = useRef(null)
-  const neededRef = useRef(0)
-  const compactRef = useRef(false)
-  const [compact, setCompactState] = useState(false)
-  const setCompact = v => { compactRef.current = v; setCompactState(v) }
-  const actionsKey = actions.map(a => a.key + ':' + a.label).join('|')
-  // A new name or button set can change the width the full bar needs: start from
-  // the full bar again and let the measure below decide.
-  useLayoutEffect(() => { setCompact(false) }, [name, actionsKey])
-  useLayoutEffect(() => {
-    const bar = barRef.current
-    if (!bar) return
-    const measure = () => {
-      if (!compactRef.current) {
-        if (bar.scrollWidth > bar.clientWidth) { neededRef.current = bar.scrollWidth; setCompact(true) }
-      } else if (bar.clientWidth >= neededRef.current) {
-        setCompact(false)
-      }
+const PERSON_ICON = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
+  </svg>
+)
+
+// "Jake Latham" -> "JL", "Cher" -> "C", an email -> its first letter.
+export function initialsOf(name) {
+  const s = String(name || '').trim()
+  if (!s) return ''
+  if (s.includes('@')) return s.charAt(0).toUpperCase()
+  const words = s.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w.charAt(0)))
+  if (!words.length) return s.charAt(0).toUpperCase()
+  const first = words[0].charAt(0)
+  const last = words.length > 1 ? words[words.length - 1].charAt(0) : ''
+  return (first + last).toUpperCase()
+}
+
+function AccountMenu({ name, actions }) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const buttonRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = e => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false) }
+    const onKey = e => { if (e.key === 'Escape') { setOpen(false); buttonRef.current?.focus() } }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('touchstart', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('touchstart', onDown)
+      document.removeEventListener('keydown', onKey)
     }
-    measure()
-    const ro = new ResizeObserver(measure)
-    ro.observe(bar)
-    return () => ro.disconnect()
-  }, [compact, name, actionsKey])
+  }, [open])
+
+  const initials = initialsOf(name)
+  const signOut = actions.filter(a => a.key === 'signout')
+  const rest = actions.filter(a => a.key !== 'signout')
+
+  const item = a => (
+    <button key={a.key} role="menuitem" onClick={() => { setOpen(false); a.onClick?.() }}
+      style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%', padding: '9px 16px', background: a.active ? 'var(--vfo-tint)' : 'transparent', border: 'none', color: 'var(--vfo-ink)', fontSize: '13px', fontWeight: a.active ? 600 : 500, cursor: 'pointer', textAlign: 'left', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}
+      onMouseEnter={e => { e.currentTarget.style.background = 'var(--vfo-tint)' }}
+      onMouseLeave={e => { e.currentTarget.style.background = a.active ? 'var(--vfo-tint)' : 'transparent' }}>
+      <span style={{ display: 'inline-flex', color: a.tone === 'gold' ? '#c77a14' : 'var(--vfo-muted)' }}>{ACTION_ICONS[a.key] || null}</span>
+      {a.label}
+    </button>
+  )
 
   return (
-    <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
-      {/* Above the nav bar inside this block, so the bell's dropdown paints over it. */}
-      <div ref={barRef} style={{ background: 'linear-gradient(90deg, #002973 0%, #125ecc 100%)', padding: compact ? '0 16px' : '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', height: '58px', position: 'relative', zIndex: 2, boxShadow: '0 2px 12px rgba(0,41,115,0.25)' }}>
-        <VfoWordmark size={compact ? 15 : 17} light onClick={onTitleClick} style={{ flexShrink: 0 }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: compact ? '8px' : '12px', flexShrink: 0 }}>
-          {showBell && <NotificationBell />}
-          {!compact && <span style={{ fontSize: '14px', color: 'rgba(255,255,255,0.88)', fontWeight: 500, whiteSpace: 'nowrap', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || ''}</span>}
-          {actions.map(a => {
-            const gold = a.tone === 'gold'
-            const colours = gold
-              ? { border: '1px solid rgba(255,205,150,0.5)', background: 'transparent', color: '#ffd9a0' }
-              : { border: '1px solid rgba(255,255,255,0.32)', background: a.active ? 'rgba(255,255,255,0.18)' : 'transparent', color: '#fff' }
-            return compact ? (
-              <button key={a.key} onClick={a.onClick} title={a.label} aria-label={a.label}
-                style={{ ...colours, width: '36px', height: '36px', padding: 0, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>
-                {ACTION_ICONS[a.key] || a.label.charAt(0)}
-              </button>
-            ) : (
-              <button key={a.key} onClick={a.onClick}
-                style={{ ...colours, padding: '6px 16px', borderRadius: '99px', fontWeight: gold ? 500 : undefined, fontSize: '13px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                {a.label}
-              </button>
-            )
-          })}
+    <div ref={wrapRef} style={{ position: 'relative' }}>
+      <button ref={buttonRef} onClick={() => setOpen(o => !o)} title={name || 'Account'} aria-label={name ? `Account menu for ${name}` : 'Account menu'} aria-haspopup="menu" aria-expanded={open}
+        style={{ ...TOP_ROUND_BUTTON, background: open ? TOP_ROUND_BG_OPEN : TOP_ROUND_BG, fontSize: '13px', fontWeight: 700, letterSpacing: '0.5px' }}>
+        {initials || PERSON_ICON}
+      </button>
+      {open && (
+        <div role="menu" style={{ position: 'absolute', top: 'calc(100% + 10px)', right: 0, background: 'var(--vfo-card)', border: '1px solid var(--vfo-border)', borderRadius: '12px', minWidth: '210px', maxWidth: 'calc(100vw - 24px)', zIndex: 200, paddingTop: '4px', paddingBottom: '4px', boxShadow: '0 14px 36px rgba(20,45,95,0.16)' }}>
+          {name && (
+            <div style={{ padding: '10px 16px 10px', borderBottom: '1px solid var(--vfo-border)', marginBottom: '4px' }}>
+              <div style={{ fontSize: '10px', color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '3px' }}>Signed in as</div>
+              <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--vfo-ink)', overflowWrap: 'anywhere' }}>{name}</div>
+            </div>
+          )}
+          {rest.map(item)}
+          {signOut.length > 0 && rest.length > 0 && <div style={{ height: '1px', background: 'var(--vfo-border)', margin: '4px 0' }} />}
+          {signOut.map(item)}
         </div>
+      )}
+    </div>
+  )
+}
+
+// children = the portal's tab bar (a CollapsibleNavBar), drawn INSIDE the bar
+// between the wordmark and the bell (2026-12-09: one row, no white second row).
+// It gets the room that is left and folds into a Menu button when its tabs do not fit.
+// shell = the page-loading copy (PortalShellHeader): the bell is drawn but asks the
+// server nothing, so it shows no count until the real page replaces it.
+export default function PortalHeader({ name, onTitleClick, actions = [], showBell = true, shell = false, children = null }) {
+  return (
+    <div className="vfo-topbar" style={{ position: 'sticky', top: 0, zIndex: 100, background: 'linear-gradient(90deg, #002973 0%, #125ecc 100%)', padding: '0 clamp(16px, 4vw, 24px)', display: 'flex', alignItems: 'center', gap: '12px', height: '58px', boxShadow: '0 2px 12px rgba(0,41,115,0.25)' }}>
+      <style>{TOP_BAR_CSS}</style>
+      <VfoWordmark size={17} light onClick={onTitleClick} style={{ flexShrink: 0, marginRight: '12px' }} />
+      <div style={{ flex: '1 1 0', minWidth: 0, height: '100%', display: 'flex' }}>{children}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+        {showBell && (shell
+          ? <span aria-hidden="true" style={{ ...TOP_ROUND_BUTTON, background: TOP_ROUND_BG, cursor: 'default' }}>{BELL_ICON}</span>
+          : <NotificationBell />)}
+        <AccountMenu name={name} actions={actions} />
       </div>
-      {children && <div style={{ position: 'relative', zIndex: 1 }}>{children}</div>}
     </div>
   )
 }
