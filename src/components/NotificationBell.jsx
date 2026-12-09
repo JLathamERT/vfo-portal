@@ -8,6 +8,7 @@ import ClearActionButton from './shared/ClearActionButton'
 import { btnOutline, BTN_SMALL } from './shared/buttonStyles'
 import Tag from './shared/Tag'
 import { pipelineLabel } from './shared/notificationPipeline'
+import { TOP_ROUND_BUTTON, TOP_ROUND_BG, TOP_ROUND_BG_OPEN, BELL_ICON } from './shared/topBarTabs'
  
 // The "View all" link opens /admin?tab=notifications, a page only the admin
 // portal has. Portals that mount the bell without one hide the link.
@@ -121,16 +122,11 @@ export default function NotificationBell() {
       <button
         onClick={() => setOpen(!open)}
         title="Notifications"
-        style={{
-          position: 'relative', background: 'rgba(255,255,255,0.22)', border: '1px solid rgba(255,255,255,0.55)',
-          borderRadius: '50%', width: '34px', height: '34px', cursor: 'pointer', color: '#fff',
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Inter, sans-serif'
-        }}
+        aria-label="Notifications"
+        // The same round button as the initials beside it (topBarTabs, 2026-12-09).
+        style={{ ...TOP_ROUND_BUTTON, position: 'relative', background: open ? TOP_ROUND_BG_OPEN : TOP_ROUND_BG }}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-        </svg>
+        {BELL_ICON}
         {count > 0 && (
           <span style={{
             position: 'absolute', top: '-5px', right: '-5px',

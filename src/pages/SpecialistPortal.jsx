@@ -5,6 +5,7 @@ import SpecialistVault from '../components/specialist/SpecialistVault'
 import SpecialistShared from '../components/specialist/SpecialistShared'
 import ChangePasswordCard from '../components/shared/ChangePasswordCard'
 import CollapsibleNavBar from '../components/shared/CollapsibleNavBar'
+import { TopTab, SPECIALIST_TABS } from '../components/shared/topBarTabs'
 import PortalHeader from '../components/shared/PortalHeader'
 import AppearanceCard from '../components/shared/AppearanceCard'
 import { SettingsHeader, SETTINGS_WIDTH, useSettingsReturn } from '../components/shared/ProfileKit'
@@ -76,7 +77,7 @@ export default function SpecialistPortal() {
   function openSettings() { if (tab !== 'settings') { settingsReturn.open(); tabBeforeSettings.current = tab } setTab('settings') }
   function closeSettings() { settingsReturn.back(() => setTab(tabBeforeSettings.current)) }
 
-  const TABS = [['showroom', 'Showroom'], ['vault', 'Vault'], ['shared', 'Shared with Me']]
+  const TABS = SPECIALIST_TABS
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--vfo-page)', color: 'var(--vfo-ink)', fontFamily: 'Inter, sans-serif' }}>
@@ -86,15 +87,14 @@ export default function SpecialistPortal() {
       ]}>
         {tab !== 'settings' && (
           <CollapsibleNavBar
-            items={TABS.map(([key, label]) => ({ key, label, active: tab === key, badge: key === 'shared' ? unread : 0, onSelect: () => setTab(key) }))}
-            currentLabel={Object.fromEntries(TABS)[tab]} currentBadge={tab === 'shared' ? unread : 0}>
+            items={TABS.map(([key, label]) => ({ key, label, active: tab === key, badge: key === 'shared' ? unread : 0, onSelect: () => setTab(key) }))}>
             {TABS.map(([key, label]) => (
-              <button key={key} onClick={() => setTab(key)} style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '14px 20px', background: 'transparent', border: 'none', borderBottom: tab === key ? '2px solid var(--vfo-accent-text)' : '2px solid transparent', color: tab === key ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', fontSize: '14px', fontWeight: tab === key ? '600' : '400', cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}>
-                {label}
-                {key === 'shared' && unread > 0 && (
+              <TopTab key={key} onClick={() => setTab(key)} active={tab === key}
+                after={key === 'shared' && unread > 0 ? (
                   <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '18px', height: '18px', padding: '0 5px', borderRadius: '999px', background: '#e74c3c', color: '#fff', fontSize: '11px', fontWeight: 700 }}>{unread}</span>
-                )}
-              </button>
+                ) : null}>
+                {label}
+              </TopTab>
             ))}
           </CollapsibleNavBar>
         )}

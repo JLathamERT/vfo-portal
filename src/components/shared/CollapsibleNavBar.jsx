@@ -89,22 +89,27 @@ function NavDrawer({ open, onClose, items }) {
   )
 }
 
-// barStyle: the bar's own look (each portal keeps its border / shadow / z-index).
-// rowStyle: extra flex styles for the full row (e.g. alignItems).
-// currentLabel / currentBadge: what the collapsed bar shows on the left.
-// collapsedExtra: something the collapsed bar keeps beside its Menu button.
-export default function CollapsibleNavBar({ items, currentLabel, currentBadge, collapsedExtra = null, barStyle, rowStyle, children }) {
+// Since 2026-12-09 the bar sits INSIDE PortalHeader's blue row, between the
+// wordmark and the bell, and takes the room left there: the tabs are TopTabs
+// (topBarTabs.jsx). Folded, it shows only the Menu button by the bell, never the
+// current tab's name (Jake 2026-12-09); on a phone, the Menu icon alone. A tab's
+// count (badge) rides on the Menu button while folded.
+// rowStyle: extra flex styles for the full row.
+// collapsedExtra: something the folded bar keeps beside its Menu button, when there is room.
+const ROOMY_PX = 220
+const badgeTotal = list => (list || []).reduce((n, it) => n + (it.badge > 0 ? it.badge : 0) + badgeTotal(it.options), 0)
+export default function CollapsibleNavBar({ items, collapsedExtra = null, rowStyle, children }) {
   const barRef = useRef(null)
   const rowRef = useRef(null)
   const [collapsed, setCollapsed] = useState(false)
+  const [roomy, setRoomy] = useState(true)
   const [drawerOpen, setDrawerOpen] = useState(false)
   useLayoutEffect(() => {
     const bar = barRef.current, row = rowRef.current
     if (!bar || !row) return
     const measure = () => {
-      const cs = getComputedStyle(bar)
-      const room = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
-      setCollapsed(row.scrollWidth > room)
+      setCollapsed(row.scrollWidth > bar.clientWidth)
+      setRoomy(bar.clientWidth >= ROOMY_PX)
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -115,24 +120,19 @@ export default function CollapsibleNavBar({ items, currentLabel, currentBadge, c
   useEffect(() => { if (!collapsed) setDrawerOpen(false) }, [collapsed])
 
   return (
-    <div ref={barRef} style={{ position: 'relative', borderBottom: '1px solid var(--vfo-border)', padding: '0 24px', background: 'var(--vfo-card)', ...barStyle }}>
+    <div ref={barRef} style={{ position: 'relative', flex: 1, minWidth: 0, height: '100%' }}>
       {collapsed && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: '48px' }}>
-          {currentLabel
-            ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', padding: '14px 0', borderBottom: '2px solid var(--vfo-accent-text)', color: 'var(--vfo-accent-text)', fontSize: '14px', fontWeight: 600, fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}>{currentLabel}{currentBadge > 0 && <Badge n={currentBadge} />}</span>
-            : <span />}
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '22px' }}>
-          {collapsedExtra}
-          <button onClick={() => setDrawerOpen(true)} aria-label="Open menu" aria-expanded={drawerOpen} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 4px', background: 'transparent', border: 'none', color: 'var(--vfo-ink)', fontSize: '14px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>
-            Menu <HamburgerIcon />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '18px', height: '100%' }}>
+          {roomy && collapsedExtra}
+          <button onClick={() => setDrawerOpen(true)} aria-label="Open menu" title="Menu" aria-expanded={drawerOpen} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 4px', background: 'transparent', border: 'none', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>
+            {roomy && 'Menu'} <HamburgerIcon />{badgeTotal(items) > 0 && <Badge n={badgeTotal(items)} />}
           </button>
-          </span>
         </div>
       )}
       {collapsed && <NavDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} items={items} />}
       <div ref={rowRef} aria-hidden={collapsed} style={collapsed
-        ? { display: 'flex', width: 'max-content', ...rowStyle, position: 'absolute', top: 0, left: barStyle?.paddingLeft ?? '24px', visibility: 'hidden', pointerEvents: 'none' }
-        : { display: 'flex', width: 'max-content', ...rowStyle }}>
+        ? { display: 'flex', alignItems: 'stretch', width: 'max-content', height: '100%', ...rowStyle, position: 'absolute', top: 0, left: 0, visibility: 'hidden', pointerEvents: 'none' }
+        : { display: 'flex', alignItems: 'stretch', width: 'max-content', height: '100%', ...rowStyle }}>
         {children}
       </div>
     </div>

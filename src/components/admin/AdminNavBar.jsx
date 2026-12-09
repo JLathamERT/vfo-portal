@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import CollapsibleNavBar from '../shared/CollapsibleNavBar'
+import { TopTab, TOP_TAB_DIVIDER } from '../shared/topBarTabs'
 import { IS_STAGING } from '../../lib/environment'
 import { canSeeAdminTab } from './adminTabs'
 
@@ -125,30 +126,10 @@ function NavDropdown({ label, items, onSelect, isActive, muted = false }) {
   }
   const handleMouseLeave = closeNow
 
-  // Key tabs (default) read as primary — larger, bolder, darker. Muted "other"
-  // tabs (Accounting / Automation) are visually secondary.
-  const btnStyle = muted ? {
-    padding: '14px 14px', background: 'transparent', border: 'none',
-    borderBottom: isActive ? '2px solid var(--vfo-primary)' : '2px solid transparent',
-    color: isActive ? 'var(--vfo-nav-active)' : 'var(--vfo-nav-muted)', fontSize: '13px',
-    fontWeight: isActive ? '600' : '500', cursor: 'pointer',
-    fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap',
-    display: 'flex', alignItems: 'center', gap: '6px'
-  } : {
-    padding: '15px 20px', background: 'transparent', border: 'none',
-    borderBottom: isActive ? '2px solid var(--vfo-primary)' : '2px solid transparent',
-    color: isActive ? 'var(--vfo-nav-active)' : 'var(--vfo-ink)', fontSize: '14.5px',
-    fontWeight: isActive ? '700' : '600', cursor: 'pointer',
-    fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap',
-    display: 'flex', alignItems: 'center', gap: '6px'
-  }
-
+  // Key tabs (default) read as primary; the muted More ▾ is a size smaller.
   return (
     <div style={{ position: 'relative' }} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-      <button style={btnStyle}>
-        {label}
-        <span style={{ fontSize: '10px', opacity: 0.6 }}>▾</span>
-      </button>
+      <TopTab active={isActive} muted={muted} chevron>{label}</TopTab>
       {open && (
         <div ref={menuRef} style={{ position: 'absolute', top: '100%', ...(alignRight ? { right: 0 } : { left: 0 }), background: 'var(--vfo-card)', border: '1px solid var(--vfo-border)', borderRadius: '12px', minWidth: '180px', zIndex: 200, paddingTop: '4px', paddingBottom: '4px', boxShadow: '0 14px 36px rgba(20,45,95,0.16)' }}>
           {items.map(item => (
@@ -288,7 +269,7 @@ const accountingSubmenus = [
 
 const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'leaderboards']
 
-// The five key tabs, for the narrow-window menu and its current-tab label.
+// The five key tabs, for the bar and the narrow-window menu.
 const KEY_TABS = [
   ['advisors', 'Advisors', advisorsDropdownItems],
   ['accountants', 'Accountants', accountantsDropdownItems],
@@ -296,12 +277,6 @@ const KEY_TABS = [
   ['specialists', 'Specialists', specialistsDropdownItems],
   ['taxplanners', 'Tax Planners', taxPlannersDropdownItems],
 ]
-const ADMIN_TAB_LABELS = {
-  ...Object.fromEntries(KEY_TABS.map(([key, label]) => [key, label])),
-  member_overview: 'Member Overview', client_overview: 'Client Overview', growth_credits: 'Growth Credits', events: 'Events',
-  faq_editor: 'FAQ Editor', tax_diagnostics: 'Tax Diagnostics', sdp_atsg: 'SDP ATSG', portal_backlog: 'Portal Backlog', feature_switches: 'Feature Switches', staging: 'Staging',
-  automation: 'Automation & Config', accounting: 'Accounting', leaderboards: 'Leaderboards',
-}
 
 export default function AdminNavBar({ session, activeTab, onSelect }) {
   const canSeeTab = (key) => canSeeAdminTab(session, key)
@@ -369,8 +344,7 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
   ]
 
   return (
-    <CollapsibleNavBar items={menuItems} currentLabel={ADMIN_TAB_LABELS[activeTab]}
-      barStyle={{ boxShadow: '0 2px 8px rgba(20,45,95,0.04)' }} rowStyle={{ alignItems: 'center' }}>
+    <CollapsibleNavBar items={menuItems}>
       {/* Key tabs — the five primary member/specialist directories. */}
       {KEY_TABS.map(([tab, label, dropdownItems]) => (
         <NavDropdown key={tab} label={label} items={dropdownItems} onSelect={k => onSelect(tab, k)} isActive={activeTab === tab} />
@@ -378,20 +352,15 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
 
       {/* Secondary "other" tabs — muted, access-gated, behind a faint divider. */}
       {moreDropdownItems.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', marginLeft: '10px', paddingLeft: '12px', borderLeft: '1px solid var(--vfo-tint)' }}>
+        <>
+          <span aria-hidden="true" style={{ alignSelf: 'center', height: '22px', margin: '0 6px', borderLeft: TOP_TAB_DIVIDER }} />
           <NavDropdown label="More" muted items={moreDropdownItems} onSelect={selectMoreOption} isActive={MORE_TABS.includes(activeTab)} />
-        </div>
+        </>
       )}
 
       {/* The test site only, for every admin: each can reset their own test member. */}
       {IS_STAGING && (
-        <button onClick={() => onSelect('staging', null)} style={{
-          padding: '14px 14px', background: 'transparent', border: 'none',
-          borderBottom: activeTab === 'staging' ? '2px solid var(--vfo-primary)' : '2px solid transparent',
-          color: activeTab === 'staging' ? 'var(--vfo-nav-active)' : 'var(--vfo-nav-muted)', fontSize: '13px',
-          fontWeight: activeTab === 'staging' ? '600' : '500', cursor: 'pointer',
-          fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap',
-        }}>Staging</button>
+        <TopTab onClick={() => onSelect('staging', null)} active={activeTab === 'staging'} muted>Staging</TopTab>
       )}
     </CollapsibleNavBar>
   )

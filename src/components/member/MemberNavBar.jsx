@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import CollapsibleNavBar from '../shared/CollapsibleNavBar'
+import { TopTab } from '../shared/topBarTabs'
 import EventsNavLabel from '../events/EventsNavLabel'
 import { callApi, loadCachedData, loadCachedAction, getLastSeen } from '../../lib/api'
 import { PROGRAM_ORDER } from '../shared/programOrder'
@@ -37,10 +38,7 @@ export function orderMemberPrograms(allPrograms, enabledPrograms, features) {
 // once from its last-seen snapshot and refreshed behind it.
 export function useMemberNavData(session, enabled = true) {
   const memberNumber = session?.member_number
-  const [nav, setNav] = useState(() => {
-    const snap = enabled && memberNumber ? getLastSeen(`memberportal:${memberNumber}`) : null
-    return snap ? fromLoads(snap.data, snap.progData, snap.enabledData, memberNumber) : { programs: [], websiteEnabled: false, tier1: null, eventsEnabled: false }
-  })
+  const [nav, setNav] = useState(() => enabled ? memberNavSnapshot(session) : EMPTY_NAV)
   useEffect(() => {
     if (!enabled || !memberNumber) return
     let live = true
@@ -53,6 +51,14 @@ export function useMemberNavData(session, enabled = true) {
     return () => { live = false }
   }, [enabled, memberNumber])
   return nav
+}
+const EMPTY_NAV = { programs: [], websiteEnabled: false, tier1: null, eventsEnabled: false }
+// The member's tab inputs from the last-seen snapshot only, never a server call:
+// the page-loading top bar draws from this (shared/PortalShellHeader, 2026-12-09).
+export function memberNavSnapshot(session) {
+  const memberNumber = session?.member_number
+  const snap = memberNumber ? getLastSeen(`memberportal:${memberNumber}`) : null
+  return snap ? fromLoads(snap.data, snap.progData, snap.enabledData, memberNumber) : EMPTY_NAV
 }
 function fromLoads(data, progData, enabledData, memberNumber) {
   const me = (data?.members || []).find(m => m.member_number === memberNumber)
@@ -77,9 +83,7 @@ function NavDropdown({ label, isActive, options, activeTab, onSelect, onLabelCli
 
   return (
     <div style={{ position: 'relative' }} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-      <button onClick={onLabelClick ? () => { onLabelClick(); setOpen(false) } : undefined} style={{ padding: '14px 20px', background: 'transparent', border: 'none', borderBottom: isActive ? '2px solid var(--vfo-accent-text)' : '2px solid transparent', color: isActive ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', fontSize: '14px', fontWeight: isActive ? '600' : '400', cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '4px' }}>
-        {label}<span style={{ fontSize: '9px', opacity: 0.6 }}>▾</span>
-      </button>
+      <TopTab onClick={onLabelClick ? () => { onLabelClick(); setOpen(false) } : undefined} active={isActive} chevron>{label}</TopTab>
       {open && (
         <div style={{ position: 'absolute', top: '100%', left: 0, background: 'var(--vfo-card)', border: '1px solid var(--vfo-border)', borderRadius: '12px', minWidth: '200px', zIndex: 200, padding: '4px 0', boxShadow: '0 14px 36px rgba(20,45,95,0.16)' }}>
           {options.map(opt => (
@@ -107,9 +111,7 @@ export const TIER1_TABS = ['profile', 'profile_edit', 'events', 'client_overview
 export default function MemberNavBar({ activeTab, onSelect, programs = [], websiteEnabled = false, tier1 = null, eventsEnabled = false }) {
   const tierKnown = tier1 !== null
   const tabBtn = (key, label) => (
-    <button key={key} onClick={() => onSelect(key)} style={{ padding: '14px 20px', background: 'transparent', border: 'none', borderBottom: activeTab === key ? '2px solid var(--vfo-accent-text)' : '2px solid transparent', color: activeTab === key ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', fontSize: '14px', fontWeight: activeTab === key ? '600' : '400', cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap' }}>
-      {label}
-    </button>
+    <TopTab key={key} onClick={() => onSelect(key)} active={activeTab === key}>{label}</TopTab>
   )
 
   // The order (Jake, 2026-11-26; Events right after Profile on every portal,
@@ -146,7 +148,7 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
   ]
 
   return (
-    <CollapsibleNavBar items={menuItems} currentLabel={tabLabel(activeTab)}
+    <CollapsibleNavBar items={menuItems}
       collapsedExtra={showEvents && activeTab !== 'events' ? <button onClick={() => onSelect('events')} style={{ padding: '10px 4px', background: 'transparent', border: 'none', fontSize: '14px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}><EventsNavLabel /></button> : null}>
       <NavDropdown
         label="Profile"

@@ -3,6 +3,7 @@ import { timeGreeting } from '../lib/greeting'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { getSession, endSession, loadCachedData, hasCachedData, getLastSeen, setLastSeen } from '../lib/api'
 import { usePortalTheme } from '../lib/theme'
+import { usePreloadPages } from '../lib/preloadPages'
 import { useSettingsReturn } from '../components/shared/ProfileKit'
 import SpecialistsPanel from '../components/admin/SpecialistsPanel'
 import TaxPlannersPanel from '../components/admin/TaxPlannersPanel'
@@ -533,6 +534,7 @@ export default function AdminPortal() {
     setShowSettings(false)
   }
 
+  usePreloadPages('client')
   if (!session) return null
 
   // A pick on the shared AdminNavBar (components/admin/AdminNavBar.jsx).

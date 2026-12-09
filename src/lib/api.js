@@ -219,14 +219,25 @@ export function clearSession() {
 }
 
 // Sign out: ends the session on the server too (logout, 2026-12-02), so the token
-// stops working at once instead of living out its 8 hours. Waits at most 3 seconds
-// for the server; the browser copy is cleared whatever happens. A trusted device
-// (below) is kept: signing out does not make the next sign-in ask for a code.
+// stops working at once instead of living out its 8 hours. A trusted device (below)
+// is kept: signing out does not make the next sign-in ask for a code.
+// The browser copy is cleared and the caller moves on AT ONCE (Jake 2026-12-09: Sign
+// Out waited on the server's answer). The logout request goes out in the background
+// with keepalive, so it still lands if the tab closes. A plain fetch, never callApi:
+// callApi's 401 path reloads the site to '/', which would pull the person off the
+// sign-in page they had just reached.
 export async function endSession() {
-  try {
-    await Promise.race([callApi('logout', {}, 1), new Promise(r => setTimeout(r, 3000))])
-  } catch { /* signing out locally is enough */ }
+  const token = getSession()?.token
   clearSession()
+  if (!token) return
+  try {
+    fetch(EDGE_URL, {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${ANON_KEY}` },
+      body: JSON.stringify({ action: 'logout', token }),
+    }).catch(() => { /* signing out locally is enough */ })
+  } catch { /* signing out locally is enough */ }
 }
 
 // "Trust this device for 30 days" on the admin and tax planner sign-in

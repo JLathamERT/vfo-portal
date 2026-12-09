@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import VfoWordmark from './VfoWordmark'
 import NotificationBell from '../NotificationBell'
+import { TOP_BAR_CSS, TOP_ROUND_BUTTON, TOP_ROUND_BG, TOP_ROUND_BG_OPEN, BELL_ICON } from './topBarTabs'
 
 // The ONE portal top bar (2026-10-20): every portal page and the client page draw
-// this, so the bar is identical wherever you are. The page's nav bar goes in
-// `children` and sticks WITH the bar, so neither scrolls away.
+// this, so the bar is identical wherever you are. The page's tab bar goes in
+// `children` and sits in the bar itself (one sticky row, 2026-12-09).
 // actions: [{ key, label, onClick, tone?: 'gold', active?: bool }]
 //
 // Account menu (2026-12-09): the name and the action buttons (Admin Editor,
@@ -86,7 +87,7 @@ function AccountMenu({ name, actions }) {
   return (
     <div ref={wrapRef} style={{ position: 'relative' }}>
       <button ref={buttonRef} onClick={() => setOpen(o => !o)} title={name || 'Account'} aria-label={name ? `Account menu for ${name}` : 'Account menu'} aria-haspopup="menu" aria-expanded={open}
-        style={{ width: '36px', height: '36px', padding: 0, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,0.55)', background: open ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.14)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: '13px', fontWeight: 700, letterSpacing: '0.5px', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>
+        style={{ ...TOP_ROUND_BUTTON, background: open ? TOP_ROUND_BG_OPEN : TOP_ROUND_BG, fontSize: '13px', fontWeight: 700, letterSpacing: '0.5px' }}>
         {initials || PERSON_ICON}
       </button>
       {open && (
@@ -106,18 +107,23 @@ function AccountMenu({ name, actions }) {
   )
 }
 
-export default function PortalHeader({ name, onTitleClick, actions = [], showBell = true, children = null }) {
+// children = the portal's tab bar (a CollapsibleNavBar), drawn INSIDE the bar
+// between the wordmark and the bell (2026-12-09: one row, no white second row).
+// It gets the room that is left and folds into a Menu button when its tabs do not fit.
+// shell = the page-loading copy (PortalShellHeader): the bell is drawn but asks the
+// server nothing, so it shows no count until the real page replaces it.
+export default function PortalHeader({ name, onTitleClick, actions = [], showBell = true, shell = false, children = null }) {
   return (
-    <div style={{ position: 'sticky', top: 0, zIndex: 100 }}>
-      {/* Above the nav bar inside this block, so the bell's and the account menu's dropdowns paint over it. */}
-      <div style={{ background: 'linear-gradient(90deg, #002973 0%, #125ecc 100%)', padding: '0 clamp(16px, 4vw, 24px)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', height: '58px', position: 'relative', zIndex: 2, boxShadow: '0 2px 12px rgba(0,41,115,0.25)' }}>
-        <VfoWordmark size={17} light onClick={onTitleClick} style={{ flexShrink: 0 }} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
-          {showBell && <NotificationBell />}
-          <AccountMenu name={name} actions={actions} />
-        </div>
+    <div className="vfo-topbar" style={{ position: 'sticky', top: 0, zIndex: 100, background: 'linear-gradient(90deg, #002973 0%, #125ecc 100%)', padding: '0 clamp(16px, 4vw, 24px)', display: 'flex', alignItems: 'center', gap: '12px', height: '58px', boxShadow: '0 2px 12px rgba(0,41,115,0.25)' }}>
+      <style>{TOP_BAR_CSS}</style>
+      <VfoWordmark size={17} light onClick={onTitleClick} style={{ flexShrink: 0, marginRight: '12px' }} />
+      <div style={{ flex: '1 1 0', minWidth: 0, height: '100%', display: 'flex' }}>{children}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+        {showBell && (shell
+          ? <span aria-hidden="true" style={{ ...TOP_ROUND_BUTTON, background: TOP_ROUND_BG, cursor: 'default' }}>{BELL_ICON}</span>
+          : <NotificationBell />)}
+        <AccountMenu name={name} actions={actions} />
       </div>
-      {children && <div style={{ position: 'relative', zIndex: 1 }}>{children}</div>}
     </div>
   )
 }

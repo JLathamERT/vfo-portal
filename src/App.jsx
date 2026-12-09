@@ -4,26 +4,27 @@ import { Routes, Route, Navigate, useParams, useLocation } from 'react-router-do
 import { lazyPage } from './lib/lazyPage'
 import { BF_HERO_BG } from './lib/bfHeroBg'
 import { EVENT_HERO_BG } from './lib/eventBg'
+import PortalShellHeader from './components/shared/PortalShellHeader'
 
-// Shown only if a page's chunk takes longer than a moment to arrive (the first
-// load after hours away). No placeholder card: it matched no page, and each portal
-// draws its own skeleton for the tab it opens the moment its chunk lands (Jake,
-// 2026-11-27). Just the page colour, and a portal's navy top bar.
+// Shown while a page's chunk is still arriving. No placeholder card: it matched no
+// page, and each portal draws its own skeleton for the tab it opens the moment its
+// chunk lands (Jake, 2026-11-27). A portal page gets its whole top bar AT ONCE —
+// wordmark, tabs, bell, initials (PortalShellHeader) — so the bar never goes blank
+// (Jake, 2026-12-09); any other page, just its colour after a moment.
 function RouteFallback() {
   const [show, setShow] = useState(false)
   useEffect(() => { const t = setTimeout(() => setShow(true), 300); return () => clearTimeout(t) }, [])
+  const path = window.location.pathname
   // The Black Friday page is dark from the first paint, so it never flashes light.
-  if (/^\/black-friday\/?$/.test(window.location.pathname)) return <div style={{ minHeight: '100vh', background: BF_HERO_BG }} />
+  if (/^\/black-friday\/?$/.test(path)) return <div style={{ minHeight: '100vh', background: BF_HERO_BG }} />
   // So are the public events page and its Fusion page.
-  if (/^\/events(\/fusion)?\/?$/.test(window.location.pathname)) return <div style={{ minHeight: '100vh', background: EVENT_HERO_BG }} />
+  if (/^\/events(\/fusion)?\/?$/.test(path)) return <div style={{ minHeight: '100vh', background: EVENT_HERO_BG }} />
+  // A portal page (never its sign-in page, which is in the entry and never waits here).
+  if (/^\/(admin|member|client|specialist|tax-planner)(\/|$)/.test(path)) {
+    return <div style={{ minHeight: '100vh', background: 'var(--vfo-page)' }}><PortalShellHeader path={path} /></div>
+  }
   if (!show) return null
-  // A portal's chunk: its navy top bar is drawn at once, as every portal page does.
-  const portal = /^\/(admin|member|client|specialist|tax-planner)(\/|$)/.test(window.location.pathname)
-  return (
-    <div style={{ minHeight: '100vh', background: 'var(--vfo-page)' }}>
-      {portal && <div style={{ background: 'linear-gradient(90deg, #002973 0%, #125ecc 100%)', height: '58px' }} />}
-    </div>
-  )
+  return <div style={{ minHeight: '100vh', background: 'var(--vfo-page)' }} />
 }
 import RolePicker from './pages/RolePicker'
 import AdminLogin from './pages/AdminLogin'
