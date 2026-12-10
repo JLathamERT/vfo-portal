@@ -231,7 +231,7 @@ three meeting-reminder tiers and the deposit stall ladder.
 
 ## `onboarding_phase_notes` *(2026-11-28, migration `20261128120000_phase_notes_onboarding_msm.sql`)*
 
-The **Notes** button on each phase of the Advisor, Accountant and Specialist onboarding trackers (Issue JLathamERT/vfo-edge-functions#661 part 5). An onboarding has no client, so these cannot live in `client_notes`. Team-only: no visibility column, no @mentions.
+The **Notes** button on each phase of the Advisor, Accountant and Specialist onboarding trackers (Issue JLathamERT/vfo-edge-functions#661 part 5). An onboarding has no client, so these cannot live in `client_notes`. Team-only: no visibility column, no @mentions. Kinds, replies and soft delete work as on `client_notes` (2026-12-09, see [clients.md](clients.md) *Threads*).
 
 | Column | Type | Notes |
 |---|---|---|
@@ -241,6 +241,9 @@ The **Notes** button on each phase of the Advisor, Accountant and Specialist onb
 | `phase_name` | text | not null; the phase / stage title as the tracker shows it (Specialist: without the "Stage N — " prefix) |
 | `note_text` | text | not null |
 | `created_by` | text | the signed-in admin's NAME (`utils/admin-name.ts`), never a body value |
+| `note_kind` | text | not null, default `'general'`, check `in ('general','process','key_info')` (2026-12-09, migration `20261209200000_notes_kind_replies_deleted.sql`). The kind the first note's author picks: **General** (default when nothing is picked), **Process** (how the tax team and VFOS do things), **Key info** (numbers, dates, decisions). `parseNoteKind` (`utils/note-threads.ts`) turns anything else into `'general'`. A reply copies its first note's kind. |
+| `parent_note_id` | bigint | nullable, fk → this table's `id` **ON DELETE CASCADE**, check `onboarding_phase_notes_not_own_parent`. NULL = a first note (every note before 2026-12-09); set = a reply. One level only: `loadStarter` refuses a reply to a reply, or to a deleted note. Index `onboarding_phase_notes_parent_idx` (partial, where not null). |
+| `deleted_at` / `deleted_by` | timestamptz / text | nullable. **Delete is soft** (`softDeleteNote`): the row stays, stamped with when and who; deleting a first note stamps its live replies too. Loads drop stamped rows; only an admin's load with `include_deleted: true` (`wantsDeleted`) gets them back. |
 | `created_at` / `updated_at` | timestamptz | default `now()` |
 
 Index `onboarding_phase_notes_record_idx (pipeline, onboarding_id)`. RLS on, `"Deny all access"` (#141); anon probe `*/0` on the test site 2026-11-28.

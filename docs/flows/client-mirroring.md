@@ -22,7 +22,7 @@ Actions — all in NO gate list, each fenced in-handler on `auth.callerMemberNum
 |---|---|---|---|
 | `member_client_connection_add {client_id, member_number}` | `actions/client-connections/add.ts` | owner (`denyIfNotOwnClient`) or admin | switch on for the owner (403 off); partner must be Active + unsuspended + not the owner; duplicate active → 409; writes `source` (`partner` if in the owner's `member_connections`, else `one_off`) and `connected_by_name`; then the email + bell (§3) |
 | `member_client_connection_remove {client_id, member_number}` | `remove.ts` | owner, admin, or the mirrored member removing THEMSELF (**Leave**) | not switch-gated (taking access away is always allowed); stamps `removed_at` / `removed_by_name`, never deletes |
-| `member_client_connections_load {client_id}` | `load.ts` | owner / admin: every active row + the owner's not-yet-mirrored Connections; mirrored member: only their own row + the owner's name; anyone else 403 | `{ enabled:false }` while the switch is off for the owner |
+| `member_client_connections_load {client_id}` | `load.ts` | owner / admin: every active row + the owner's not-yet-mirrored Connections; mirrored member: only their own row + the owner's name; a tax planner of the client's group (2026-12-10, `denyIfNotPlannerClient`): every active row, viewer `planner`, no Connections, view-only card; anyone else 403 | `{ enabled:false }` while the switch is off for the owner |
 | `member_connect_candidates {client_id, q}` | `candidates.ts` | owner or admin (`denyIfNotOwnClient`) | max 20, name + number only; owner and already-mirrored excluded |
 
 Shared helpers: `utils/client-connections.ts` (names, active rows, the owner's partners, the notice).
