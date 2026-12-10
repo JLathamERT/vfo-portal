@@ -294,6 +294,10 @@ Index `member_manual_renewals_renewed_on_idx (renewed_on)`. **RLS:** enabled, de
 | `payee_name`, `member_number`, `client_id`, `amount`, `source_label`, `detail`, `sandbox` | what the list shows: the amount is the engine's own figure at hold time |
 | `attempts`, `held_at`, `last_attempt_at`, `released_at`, `release_reason` | `attempts` counts the tries in this hold; `release_reason` is `paid`, or the status the leg reached (`Money Mapping`, `no longer held (…)`) |
 
+## `portal_tours_seen` (2026-12-10)
+
+Which guided portal tour steps each member and client has finished ([../flows/portal-tours.md](../flows/portal-tours.md)). `portal` text (`member` / `client`, CHECK), `subject` text (a member's OWN number, a corporate member's included; a client's id), `steps` text[] (step ids, unioned on each Done), `completed_at`; primary key (`portal`, `subject`). RLS deny-all. Written by `portal_tour_done`, read by `portal_tour_load`, both keyed on the session only. To show someone the tour again, delete their row.
+
 ## `member_exclusions`
 
 Per-member list of `experts` they want excluded from their ecosystem (effectively a blocklist for the website widget / specialist matching).
