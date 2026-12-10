@@ -21,10 +21,13 @@ export function useOnboardingNotes(pipeline, onboardingId) {
       count: list.length,
       notes: list,
       onNotesChange: (next) => setNotes(all => [...next, ...all.filter(n => n.phase_name !== phaseName)]),
+      // The NoteThreads api (Portal Backlog #85): kinds, replies, kept deletes.
       api: {
-        add: async (text) => (await callApi('onboarding_note_add', { pipeline, onboarding_id: onboardingId, phase_name: phaseName, note_text: text })).note,
-        update: async (id, text) => (await callApi('onboarding_note_update', { note_id: id, note_text: text })).note,
-        remove: async (id) => { await callApi('onboarding_note_delete', { note_id: id }) },
+        add: async ({ text, kind }) => (await callApi('onboarding_note_add', { pipeline, onboarding_id: onboardingId, phase_name: phaseName, note_text: text, note_kind: kind })).note,
+        reply: async (starter, { text }) => (await callApi('onboarding_note_add', { pipeline, onboarding_id: onboardingId, note_text: text, parent_note_id: starter.id })).note,
+        update: async (note, { text, kind }) => (await callApi('onboarding_note_update', { note_id: note.id, note_text: text, note_kind: kind })).note,
+        remove: async (note) => { await callApi('onboarding_note_delete', { note_id: note.id }) },
+        loadDeleted: async () => ((await callApi('onboarding_notes_load', { pipeline, onboarding_id: onboardingId, include_deleted: true })).notes || []).filter(n => n.phase_name === phaseName),
       },
     }
   }

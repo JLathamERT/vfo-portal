@@ -305,6 +305,7 @@ dismissible: true
 - **Member notes never tag.** The member actions (`member_client_note_*`, `tax_direct_note_add`) call `addClientNote` with an `author` and skip mentions. The member portal shows `@Name` as plain text, and `client_notes_load_shared` returns no mention data.
 - **The link opens the note.** `?note=<id>` (`ClientDetail` `initialNoteId`) makes the track view expand the note's phase and its Notes panel (`useOpenLinkedNote` in `PhaseNotes.jsx`), or scrolls the Profile list to it (`useScrollToLinkedNote`). PIP notes are not per meeting (#386), so a PIP note opens once a meeting is opened.
 - On the test site every bell goes to the tester with the `TEST - meant for:` line, so a planner's planner-portal link only shows on live.
+- **Replies (2026-12-09, Portal Backlog #85).** A reply tags the same way and its link carries the reply's id, so the thread opens with that reply in view. **@tags are the only note bells:** a reply bells nobody who is not tagged, not even the first note's author. If a note link ever lands on the Profile, the page opens the note where it lives (`ClientDetail` `noteHome` / `openNote`).
 
 ### Portal Backlog (2026-11-17)
 

@@ -205,7 +205,7 @@ To **Tracy** (`tnmiller@elitert.com` — who owns BOTH note prompts since 2026-0
 
 ## The tracker: phase Notes, dates, checklist *(2026-11-28, Issue #661 part 5)*
 
-Each stage is the shared `PhaseCard` with a **Notes** button: a team-only thread per stage in `onboarding_phase_notes` (pipeline `SPECIALIST`, phase name = the stage title without "Stage N — "). Rows show **read-only** dates: the step's `onboarding_progress` `completed_at` (the Stage 1 decision, the Stage 2 checklist, the Stage 5 items) or the stamp an automated row already used. The Stage 2 checklist and the Stage 5 items are dot rows with **Mark done** (and **Undo** where the step could be unticked before), not square checkboxes. The stages show "In progress" without an n/m count: a stage has no fixed step list to count.
+Each stage is the shared `PhaseCard` with a **Notes** button: team-only comment threads per stage in `onboarding_phase_notes` (pipeline `SPECIALIST`, phase name = the stage title without "Stage N — "; kinds, replies and soft delete since 2026-12-09). Rows show **read-only** dates: the step's `onboarding_progress` `completed_at` (the Stage 1 decision, the Stage 2 checklist, the Stage 5 items) or the stamp an automated row already used. The Stage 2 checklist and the Stage 5 items are dot rows with **Mark done** (and **Undo** where the step could be unticked before), not square checkboxes. The stages show "In progress" without an n/m count: a stage has no fixed step list to count.
 
 ## Cross-references
 

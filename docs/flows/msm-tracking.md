@@ -159,6 +159,8 @@ Three new backend actions — `member_client_vault_list` / `_download` / `_uploa
 
 ## Phase Notes on the 90 Day Plan *(2026-11-28, Issue #661 part 5)*
 
+**Threads (2026-12-09):** the Notes tab and every phase's Notes are comment threads (`shared/NoteThreads.jsx`): a kind per first note, one level of replies, soft delete, Show deleted notes for admins. Rules in [../tables/clients.md](../tables/clients.md) *Threads*.
+
 Each training-track phase (admin `TrainingTrack`, now the shared `PhaseCard`) has a **Notes** button: the member's program notes (`member_program_notes`) with that phase's `phase_name`, saved Admin or Shared like the Notes tab (`useProgramPhaseNotes`). The program's Notes tab still lists every note, each with its phase name. The member's training view shows a phase's **shared** notes read-only (the button only when there are some). Step dates are read-only on both sides, as on every tracker (2026-11-28). Unused, not changed: `ClientTrack` (admin `MSMTracking.jsx`) and `MemberClientTrackView` (`MemberMSMTracking.jsx`) are defined but never rendered.
 
 ## Cross-references

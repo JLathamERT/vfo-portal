@@ -8,6 +8,22 @@
 
 ---
 
+## 2026-12-10 — Notes as threads: kinds, replies, soft delete; one client Profile order in every portal — by Jake
+
+Portal Backlog #85.
+
+- **Why:** notes piled up and were hard to read, and process talk (the tax team and VFOS working out how to do things) was mixed in with the numbers and decisions people need to find.
+- **Kinds.** A new note is **General** (the default when nothing is picked), **Process** or **Key info**, chosen from a small drop-down. Every kind has a tag, and lists with two or more kinds get a slim filter.
+- **Replies.** One level. The first note's author decides the kind and who sees it; replies copy both, plus the place, on the server. Who will see a reply is on the Send button's small second line, not a warning. Visibility is locked once a thread has a reply; changing a first note's kind changes its replies. Existing notes became first notes, General, keeping their visibility. Members can reply on a shared thread of their own client.
+- **Delete is soft** (`deleted_at` / `deleted_by` on `client_notes`, `member_program_notes`, `onboarding_phase_notes`; migration `20261209200000_notes_kind_replies_deleted.sql`). Deleting a first note asks first and takes its replies. Admins get a small **Show deleted notes** under a list only when it has one; tax planners and members never see deleted notes.
+- **Bells:** only @tagged people, in replies too. A note link opens the note where it lives, even if it lands on the Profile. On the Profile a note's ⋯ menu has **Open in …** (clicking the text does nothing, Jake's call).
+- **Every note list is one comment-thread look** (`shared/NoteThreads.jsx`): client phase notes, the Profile's All Notes (admin, member, planner), 90 Day Plan notes and onboarding step notes. House style §7.
+- **Client Profile, one order in every portal** (admin, member, tax planner): Contact Info, Status + Proactive Facilitator, Additional Contacts (always its own card now, view-only where you cannot change it), Client Portal, Client Mirroring, All Notes. Admins' Client Portal card moved up from the bottom; a member's phone no longer folds Status and PF into Contact Info. Tax planners now see Client Portal and Client Mirroring view-only (`msm_load_client_home` sends them `portal_access`, never `ciq_licence`; `member_client_connections_load` is on `TAX_PLANNER_ALLOWED_ACTIONS`, fenced by `denyIfNotPlannerClient`, no partners). Client Mirroring now loads with the page, so All Notes no longer jumps down when it arrives.
+- **Session starter:** chats never ask for a backlog item's number (the portal does not show it); they read it from live by title.
+- **Decided (Jake):** General is the default kind; all three kinds tagged; small drop-downs, not big buttons; no left stripe on threads; deleted notes faded with no box; planners see both cards view-only.
+- **Tested on the test site** (Jake's copy `vfo-admin-api-jake`, last deploy v203, dev server): Jake clicked through all 17 steps (kinds and filter, replies and the Send line, the @tag bell on a reply opening MAP 1 with the thread, Profile Open in, thread delete, Show / Hide deleted, member view and member reply as 10001, 90 Day Plan notes, onboarding step notes) plus the Profile order as admin, member and tax planner. All pass. Phone width: Jake checked the member Profile and notes in the phone preview, pass. Smoke gate on v203 (`-Target staging`, his copy): pass. Migration on the test site via MCP; security advisors GREEN on both projects; drift = only this migration (checked by leaving its objects out).
+- **Live at release:** apply `20261209200000_notes_kind_replies_deleted.sql` to live BEFORE the backend press (every notes load reads `deleted_at`).
+
 ## 2026-12-09 — Portal Backlog: My requests, Delete your own request, one-time 4-step tutorial — by Jake
 
 - **Why:** the Requests tab holds 44 waiting requests back to July, many likely stale. Jake wanted each person to find their own and clear out the old ones.
