@@ -26,6 +26,7 @@ import { splitName, exportDate } from '../../lib/exportXlsx'
 import { IS_STAGING } from '../../lib/environment'
 import ImageCropModal from './ImageCropModal'
 import { MemberNameLink } from '../shared/personLinks'
+import { canOpenMember } from './reconciliationAccess'
 import { CORPORATE_TYPES, isCorporateMember, leadMemberNumberOf, findLeadMember } from '../shared/corporateMember'
 import { MEMBER_TYPES, ACCOUNTANT_TYPES } from '../shared/memberTypes'
 import { GCServicesView, GCTransactionHistory } from '../shared/GCMarketplaceViews'
@@ -414,14 +415,10 @@ function MemberDirectoryView({
 }) {
   const [activeTab, setActiveTab] = useState(initialTab || 'search')
   useEffect(() => { setActiveTab(initialTab || 'search') }, [initialTab])
-  // Only the SuperAdmin (Jake) and Paul Latham (platham@elitert.com) may open a
-  // "VFO Reconciliation (Free)" advisor. Any other admin's click flashes a small
-  // "Access Denied" marker at the cursor (click-only, never on hover) and the
-  // row does not open.
-  const _sess = getSession()
-  const canOpenReconciliation = !!_sess?.is_superadmin || (_sess?.email || '').toLowerCase() === 'platham@elitert.com'
-  const reconciliationLocked = (m) => m.member_type === 'VFO Reconciliation (Free)'
-    && !canOpenReconciliation
+  // Who may open a "VFO Reconciliation (Free)" member: reconciliationAccess.js.
+  // A refused row click flashes a small "Access Denied" marker at the cursor
+  // (click-only, never on hover) and the row does not open; a refused seed (a
+  // name link, ?member= link or reload) just leaves the list showing.
   const [deny, setDeny] = useState(null) // { x, y } screen coords of the last blocked click
   const denyTimer = useRef(null)
   useEffect(() => () => clearTimeout(denyTimer.current), [])
@@ -432,8 +429,9 @@ function MemberDirectoryView({
   }
   const [selectedMember, setSelectedMember] = useState(() => {
     const saved = sessionStorage.getItem(selectedKey)
-    if (saved && allMembers.length) return allMembers.find(m => m.plugin_member_number === saved) || null
-    return null
+    if (!saved || !allMembers.length) return null
+    const found = allMembers.find(m => m.plugin_member_number === saved)
+    return found && canOpenMember(found) ? found : null
   })
 
   // A nav click either CLEARS the selection (ordinary tab navigation wipes the
@@ -446,7 +444,7 @@ function MemberDirectoryView({
     const saved = sessionStorage.getItem(selectedKey)
     if (!saved) { setSelectedMember(null); setMemberFeatureTab('profile_details'); return }
     const seeded = allMembers.find(m => m.plugin_member_number === saved)
-    if (seeded) {
+    if (seeded && canOpenMember(seeded)) {
       setSelectedMember(seeded)
       setMemberFeatureTab(sessionStorage.getItem(featureTabKey) || 'profile_details')
       window.scrollTo(0, 0)
@@ -519,7 +517,7 @@ function MemberDirectoryView({
             resetSortOn={listSort}
             minWidth="960px"
             empty={memberSearch ? 'No members match your search.' : 'No members match the current filters.'}
-            onRowClick={(m, e) => { if (reconciliationLocked(m)) { flashDeny(e); return } setSelectedMember(m); setMemberFeatureTab('profile_details'); sessionStorage.setItem(selectedKey, m.plugin_member_number); sessionStorage.setItem(featureTabKey, 'profile_details'); sessionStorage.removeItem(MEMBER_PROFILE_ORIGIN_KEY); window.scrollTo(0, 0) }}
+            onRowClick={(m, e) => { if (!canOpenMember(m)) { flashDeny(e); return } setSelectedMember(m); setMemberFeatureTab('profile_details'); sessionStorage.setItem(selectedKey, m.plugin_member_number); sessionStorage.setItem(featureTabKey, 'profile_details'); sessionStorage.removeItem(MEMBER_PROFILE_ORIGIN_KEY); window.scrollTo(0, 0) }}
             columns={[
               { key: 'number', label: 'Number', width: '120px', get: m => m.plugin_member_number, render: m => <ListText mono style={ONE_LINE}>{m.plugin_member_number}</ListText> },
               { key: 'name', label: 'Name', width: '1.5fr', get: m => m.name, render: m => <ListName oneLine title={m.name}>{m.name}</ListName> },

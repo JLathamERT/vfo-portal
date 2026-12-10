@@ -8,6 +8,16 @@
 
 ---
 
+## 2026-12-10 — Who opens a "VFO Reconciliation (Free)" member: one rule, two open members — by Jake
+
+**Why.** Marketing asked for a VFO Services profile (member 00000) so they could edit its website plugin. 00000 is a `VFO Reconciliation (Free)` member, and only the SuperAdmin and Paul could open those, so every other admin got "Access Denied for this member type". The rule also lived inline in `MembersPanel.jsx` and only covered the list row click: a profile name link, the Member Overview, a `?member=` link or a reload with the selection saved still opened a locked member.
+
+**What changed (website only).** The rule is now one file, `src/components/admin/reconciliationAccess.js` (`canOpenMember(m)`): the SuperAdmin and the admins on `RECONCILIATION_ADMINS` (Paul) open every reconciliation member; any admin opens the ones on `RECONCILIATION_OPEN_MEMBERS` (00000 VFO Services, 11111 ERT's house account); everyone else is refused. Every way in asks it: the row click (the Access Denied flash, as before), `AdminPortal.openMemberProfile` (refused = the admin stays put) and `MemberDirectoryView`'s saved/seeded selection (refused = the list shows). The old 59524 exemption is gone (that test member was retired 2026-11-04). GOTCHAS #245b and `tables/members.md` updated.
+
+**Tested on the test site** (localhost against `vfo-admin-api-jake`, with 00000's member and plugin rows added to the test site, plugin `manage_key` freshly generated): with the browser session set to a non-SuperAdmin admin, 00000 opened, 11111 was refused with the flash (before 11111 joined the open list), and `?member=11111` landed on the list. The rule itself was checked against 7 sessions/members (SuperAdmin, Paul in mixed case, another admin on 00000 / 11111 / an -NRA row / a Catalyst member, no session). 11111 opening for a regular admin after it joined the list was checked by that rule test only, not clicked (same list, same check as 00000).
+
+---
+
 ## 2026-12-10 — One "Paused" for members: pausing stops membership payments and holds payouts (Issue #743) — by Jake
 
 **Why.** The portal had two things called "Paused". The member profile's *Paused* switch (`members.paused`) only held revenue share payouts; Accounting's *Pause Membership Payments* stopped the charges and set nothing on the member. A member was switched Paused on the profile expecting billing to stop, the nightly charge ran, and the payment had to be refunded and the pause redone by hand (details in the Issue). The profile hint ("Temporarily pauses activity…") and a "Paused" tag sitting next to "Payments paused" on the Accounting card made the two look like one.

@@ -31,6 +31,7 @@ import TeamNotificationEmailsPanel from '../components/admin/TeamNotificationEma
 import PortalHeader from '../components/shared/PortalHeader'
 import AdminNavBar from '../components/admin/AdminNavBar'
 import { canSeeAdminTab } from '../components/admin/adminTabs'
+import { canOpenMember } from '../components/admin/reconciliationAccess'
 import AllPaymentsTab from '../components/payments/AllPaymentsTab'
 import SpecialistRevenuePanel from '../components/admin/SpecialistRevenuePanel'
 import SpecialistRecurringPanel from '../components/admin/SpecialistRecurringPanel'
@@ -508,7 +509,10 @@ export default function AdminPortal() {
   // profile's own "Back to list" could not otherwise return to. Only the Member
   // Overview list passes one; every other caller (the profile name links) passes
   // nothing and the stamp is CLEARED, so Back keeps its ordinary meaning there.
+  // A member this admin may not open (reconciliationAccess.js) is not opened:
+  // the admin stays where they are.
   function openMemberProfile(m, feature = 'profile_details', origin = null) {
+    if (!canOpenMember(m)) return
     const cat = m.member_category
     let tab, sectionSetter, sectionKey, section, selKey, featKey
     if (cat === 'accountant') {
