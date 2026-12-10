@@ -35,6 +35,7 @@ import ClientTabDropdown from '../components/shared/ClientTabDropdown'
 import { useIsPhone } from '../lib/useMediaQuery'
 import EmailText from '../components/shared/EmailText'
 import { BTN_SMALL, btnDanger, btnPrimary, btnSecondary, btnState } from '../components/shared/buttonStyles'
+import NotReadyCard from '../components/shared/NotReadyCard'
 import { TAILORED_PROGRAM, ACCOUNTANT_FEATURE_TAB } from '../components/shared/accountantPrograms'
 import TailoredRouteTrack from '../components/admin/pft/TailoredRouteTrack'
 import { ChangeStatusModal } from '../components/admin/tax/TaxPlanStatus'
@@ -540,10 +541,7 @@ export default function ClientDetail() {
             )}
             {activeTab === 'details' && isAdmin && <ClientDetails client={client} onUpdate={loadData} onSaved={() => { setActiveTab('home'); window.scrollTo(0, 0) }} sectionStyle={sectionStyle} />}
             {pfLocked && program && PROGRAM_TABS.includes(activeTab) && (
-              <div style={{ ...sectionStyle, borderColor: 'rgba(231,76,60,0.3)', textAlign: 'center', padding: '40px' }}>
-                <div style={{ fontSize: '15px', color: 'var(--vfo-muted)' }}>Please Select a PF</div>
-                <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '8px' }}>Assign a PF on the Profile tab before working this client's tracks.</div>
-              </div>
+              <NotReadyCard title="Choose a PF first">Assign a PF on the Profile tab before working this client's tracks.</NotReadyCard>
             )}
             {activeTab === 'map1' && program && !pfLocked && !isPlanner && <ClientTrackViewV2 initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} notes={clientNotes} onNotesChange={setClientNotes} />}
             {activeTab === 'pft' && program && !pfLocked && !isPlanner && !isMirror && <PFTEngagementTrack initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} />}

@@ -74,7 +74,7 @@ function fromLoads(data, progData, enabledData, memberNumber) {
 
 // onLabelClick (optional): clicking the tab's own label navigates too, so the
 // first option is reachable without opening the menu (Profile uses it).
-function NavDropdown({ label, isActive, options, activeTab, onSelect, onLabelClick }) {
+function NavDropdown({ label, isActive, options, activeTab, onSelect, onLabelClick, tourId }) {
   const [open, setOpen] = useState(false)
   const closeTimer = useRef(null)
 
@@ -83,7 +83,7 @@ function NavDropdown({ label, isActive, options, activeTab, onSelect, onLabelCli
 
   return (
     <div style={{ position: 'relative' }} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
-      <TopTab onClick={onLabelClick ? () => { onLabelClick(); setOpen(false) } : undefined} active={isActive} chevron>{label}</TopTab>
+      <TopTab data-tour={tourId} onClick={onLabelClick ? () => { onLabelClick(); setOpen(false) } : undefined} active={isActive} chevron>{label}</TopTab>
       {open && (
         <div style={{ position: 'absolute', top: '100%', left: 0, background: 'var(--vfo-card)', border: '1px solid var(--vfo-border)', borderRadius: '12px', minWidth: '200px', zIndex: 200, padding: '4px 0', boxShadow: '0 14px 36px rgba(20,45,95,0.16)' }}>
           {options.map(opt => (
@@ -106,12 +106,35 @@ function NavDropdown({ label, isActive, options, activeTab, onSelect, onLabelCli
 // (MEMBER_TIER2_ACTIONS) - this list is only what the bar draws.
 export const TIER1_TABS = ['profile', 'profile_edit', 'events', 'client_overview', 'showroom']
 
+// Every fixed tab key the bar can draw (the programs' keys are PROGRAM_KEYS). The
+// guided tour's build check (scripts/check-tours.mjs) reads this list: a key
+// added here needs a line in tours/memberTourSteps.js MEMBER_TAB_COVERAGE.
+export const MEMBER_NAV_TABS = ['profile', 'profile_edit', 'events', 'vault', 'msm_home', 'client_overview', 'tax_diagnostic', 'showroom', 'specialists', 'website', 'growthplan', 'ciq', 'gc']
+
+// The tab keys this member's bar draws - the bar below and the guided tour both
+// read it, so the tour never points at a tab the member doesn't have.
 // tier1 = null while the member's tier is not loaded yet: only Profile is drawn, so a
 // Tier 1 member never sees a Tier 2 tab, not even for the first paint.
-export default function MemberNavBar({ activeTab, onSelect, programs = [], websiteEnabled = false, tier1 = null, eventsEnabled = false }) {
+export function memberTabsShown({ programs = [], websiteEnabled = false, tier1 = null, eventsEnabled = false }) {
   const tierKnown = tier1 !== null
+  const allowed = tab => tierKnown && (!tier1 || TIER1_TABS.includes(tab))
+  const shown = new Set(['profile', 'profile_edit'])
+  if (eventsEnabled && tierKnown) shown.add('events')
+  if (tierKnown && !tier1) {
+    shown.add('msm_home')
+    programs.forEach(p => { if (PROGRAM_KEYS[p.name]) shown.add(PROGRAM_KEYS[p.name]) })
+  }
+  ;['vault', 'client_overview', 'tax_diagnostic', 'showroom', 'specialists', 'growthplan', 'ciq', 'gc'].filter(allowed).forEach(t => shown.add(t))
+  if (websiteEnabled && allowed('website')) shown.add('website')
+  return shown
+}
+
+export default function MemberNavBar({ activeTab, onSelect, programs = [], websiteEnabled = false, tier1 = null, eventsEnabled = false }) {
+  const shown = memberTabsShown({ programs, websiteEnabled, tier1, eventsEnabled })
+  const has = tab => shown.has(tab)
+  // data-tour: where the guided tour's bubble points (tab-<key>).
   const tabBtn = (key, label) => (
-    <TopTab key={key} onClick={() => onSelect(key)} active={activeTab === key}>{label}</TopTab>
+    <TopTab key={key} data-tour={`tab-${key}`} onClick={() => onSelect(key)} active={activeTab === key}>{label}</TopTab>
   )
 
   // The order (Jake, 2026-11-26; Events right after Profile on every portal,
@@ -119,7 +142,6 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
   // Client Overview, Tax Diagnostic, Showroom (with Specialists and Website Plugin
   // under it), Growth Plan, CIQ, Growth Credit Marketplace - the admin's view of a
   // member draws the same order.
-  const allowed = tab => tierKnown && (!tier1 || TIER1_TABS.includes(tab))
   const tabLabel = key => ({ client_overview: 'Client Overview', tax_diagnostic: 'Tax Diagnostic', profile_edit: 'Edit Profile' })[key] || MEMBER_TAB_LABELS[key] || ''
   const profileOptions = [{ key: 'profile', label: 'Profile' }, { key: 'profile_edit', label: 'Edit Profile' }]
   const msmOptions = [
@@ -127,21 +149,21 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
     ...programs.map(p => ({ key: PROGRAM_KEYS[p.name], label: p.name })).filter(o => o.key)
   ]
   const showroomOptions = ['showroom', 'specialists', 'website']
-    .filter(tab => tab !== 'website' || websiteEnabled)
-    .filter(allowed)
+    .filter(has)
     .map(key => ({ key, label: tabLabel(key) }))
-  const midTabs = ['client_overview', 'tax_diagnostic'].filter(allowed)
-  const endTabs = ['growthplan', 'ciq', 'gc'].filter(allowed)
+  const midTabs = ['client_overview', 'tax_diagnostic'].filter(has)
+  const endTabs = ['growthplan', 'ciq', 'gc'].filter(has)
   const pick = o => ({ key: o.key, label: o.label, active: activeTab === o.key, onSelect: () => onSelect(o.key) })
   // Events shimmers, for every member (Jake, 2026-11-25).
-  const showEvents = eventsEnabled && tierKnown
-  const showVault = allowed('vault')
+  const showEvents = has('events')
+  const showVault = has('vault')
+  const showPrograms = has('msm_home')
   const showroomGroup = showroomOptions.length > 1
   const menuItems = [
     { key: 'profile_group', label: 'Profile', options: profileOptions.map(pick) },
     ...(showEvents ? [pick({ key: 'events', label: <EventsNavLabel /> })] : []),
     ...(showVault ? [pick({ key: 'vault', label: tabLabel('vault') })] : []),
-    ...(!tierKnown || tier1 ? [] : [{ key: 'msm_group', label: 'Programs', options: msmOptions.map(pick) }]),
+    ...(showPrograms ? [{ key: 'msm_group', label: 'Programs', options: msmOptions.map(pick) }] : []),
     ...midTabs.map(key => pick({ key, label: tabLabel(key) })),
     ...(showroomGroup ? [{ key: 'showroom_group', label: 'Showroom', options: showroomOptions.map(pick) }] : showroomOptions.map(pick)),
     ...endTabs.map(key => pick({ key, label: tabLabel(key) })),
@@ -152,6 +174,7 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
       collapsedExtra={showEvents && activeTab !== 'events' ? <button onClick={() => onSelect('events')} style={{ padding: '10px 4px', background: 'transparent', border: 'none', fontSize: '14px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}><EventsNavLabel /></button> : null}>
       <NavDropdown
         label="Profile"
+        tourId="tab-profile_edit"
         isActive={activeTab === 'profile' || activeTab === 'profile_edit'}
         activeTab={activeTab}
         options={profileOptions}
@@ -160,9 +183,10 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
       />
       {showEvents && tabBtn('events', <EventsNavLabel />)}
       {showVault && tabBtn('vault', tabLabel('vault'))}
-      {tierKnown && !tier1 && (
+      {showPrograms && (
         <NavDropdown
           label="Programs"
+          tourId="tab-msm_home"
           isActive={activeTab === 'msm_home' || !!activeTab?.startsWith('msm_')}
           activeTab={activeTab}
           options={msmOptions}
@@ -174,6 +198,7 @@ export default function MemberNavBar({ activeTab, onSelect, programs = [], websi
       {showroomGroup ? (
         <NavDropdown
           label="Showroom"
+          tourId="tab-showroom"
           isActive={showroomOptions.some(o => o.key === activeTab)}
           activeTab={activeTab}
           options={showroomOptions}

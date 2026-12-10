@@ -5,6 +5,7 @@ import GrowthOnePage from '../growth/GrowthOnePage'
 import GrowthAddPriority from '../growth/GrowthAddPriority'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { GrowthPlanSkeleton } from '../shared/Skeleton'
+import NotReadyCard from '../shared/NotReadyCard'
 
 // Member-portal Growth Plan. The member sees their One Page Plan (G5) — read-only
 // normally; once their coach turns on Accountability Mode, the per-row progress
@@ -40,7 +41,7 @@ export default function MemberGrowthPlan({ memberNumber, variant = 'advisor' }) 
 
   if (loading) return <GrowthPlanSkeleton />
   if (error) return <Msg text={error} />
-  if (!bundle.score) return <Msg text="Your Growth Plan hasn't been set up yet — your coach will build it with you." />
+  if (!bundle.score) return <NotReadyCard page title="Your Growth Plan hasn't been set up yet">Your coach will build it with you.</NotReadyCard>
 
   return (
     <div style={{ maxWidth: '1000px', margin: '0 auto', padding: isPhone ? '16px var(--vfo-gutter)' : '24px' }}>

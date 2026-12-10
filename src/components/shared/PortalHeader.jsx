@@ -121,7 +121,7 @@ export default function PortalHeader({ name, onTitleClick, actions = [], showBel
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
         {showBell && (shell
           ? <span aria-hidden="true" style={{ ...TOP_ROUND_BUTTON, background: TOP_ROUND_BG, cursor: 'default' }}>{BELL_ICON}</span>
-          : <NotificationBell />)}
+          : <span data-tour="bell" style={{ display: 'inline-flex', borderRadius: '50%' }}><NotificationBell /></span>)}
         <AccountMenu name={name} actions={actions} />
       </div>
     </div>

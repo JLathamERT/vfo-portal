@@ -16,9 +16,17 @@ import { lazyPage } from '../lib/lazyPage'
 import { ClientProgressSkeleton, OnePagePlanSkeleton, ShowroomSkeleton, Skeleton, VaultSectionsSkeleton } from '../components/shared/Skeleton'
 import OnePagePlanView from '../components/shared/OnePagePlanView'
 import { formatDate } from '../lib/dates'
+import GuidedTour from '../components/tours/GuidedTour'
+import { CLIENT_TOUR_STEPS } from '../components/tours/clientTourSteps'
 // Portal licensing L8: My Progress pulls in the member screen's track tabs, so it is
 // its own chunk, loaded only when a Premium client opens the tab.
 const ClientProgressTab = lazyPage(() => import('../components/client/ClientProgressTab'))
+
+// Every tab the client portal can draw, in order (Jake, 2026-10-29): Showroom, My One
+// Page Plan, My Progress, Vault. Each but Showroom shows only when granted below. The
+// guided tour's build check (scripts/check-tours.mjs) reads this list: a tab added
+// here needs a line in tours/clientTourSteps.js CLIENT_TAB_COVERAGE.
+const CLIENT_NAV_TABS = [['showroom', 'Showroom'], ['plan', 'My One Page Plan'], ['progress', 'My Progress'], ['vault', 'Vault']]
 
 export default function ClientPortal() {
   const navigate = useNavigate()
@@ -63,6 +71,8 @@ export default function ClientPortal() {
   // LIVE answer may show it (case_progress === true, sent only while
   // client_case_progress is on and the client is Premium).
   const [progressAllowed, setProgressAllowed] = useState(false)
+  // The guided tour (2026-12-10) waits for the live answer, which grants the tabs.
+  const [liveLoaded, setLiveLoaded] = useState(false)
 
   useEffect(() => {
     if (!session || session.role !== 'client') navigate('/client/login')
@@ -115,7 +125,7 @@ export default function ClientPortal() {
       try {
         setLoadError(null)
         const data = await callApi('client_showroom_load', {})
-        if (!cancelled) { apply(data, true); setLastSeen(key, data) }
+        if (!cancelled) { apply(data, true); setLastSeen(key, data); setLiveLoaded(true) }
       } catch (err) {
         console.error('Showroom load error:', err)
         // Keep the empty substitute: the render below reads showroom.experts
@@ -154,8 +164,8 @@ export default function ClientPortal() {
     }
   }
   const introRequest = introRequested ? { requested: introRequested, onRequest: requestIntroduction } : null
-  // Tab order (Jake, 2026-10-29): Showroom, My One Page Plan, My Progress, Vault.
-  const navTabs = [['showroom', 'Showroom'], ...(planAllowed ? [['plan', 'My One Page Plan']] : []), ...(progressAllowed ? [['progress', 'My Progress']] : []), ...(vaultAllowed ? [['vault', 'Vault']] : [])]
+  const granted = { showroom: true, plan: planAllowed, progress: progressAllowed, vault: vaultAllowed }
+  const navTabs = CLIENT_NAV_TABS.filter(([key]) => granted[key])
 
   return (
     // Phone: room under the page for the floating Help (?) button, as on the
@@ -168,7 +178,7 @@ export default function ClientPortal() {
         {tab !== 'settings' && (
           <CollapsibleNavBar items={navTabs.map(([key, label]) => ({ key, label, active: tab === key, onSelect: () => chooseTab(key) }))}>
             {navTabs.map(([key, label]) => (
-              <TopTab key={key} onClick={() => chooseTab(key)} active={tab === key}>{label}</TopTab>
+              <TopTab key={key} data-tour={`tab-${key}`} onClick={() => chooseTab(key)} active={tab === key}>{label}</TopTab>
             ))}
           </CollapsibleNavBar>
         )}
@@ -242,6 +252,9 @@ export default function ClientPortal() {
           <AppearanceCard />
         </div>
       )}
+
+      <GuidedTour steps={CLIENT_TOUR_STEPS} tabs={new Set(navTabs.map(([key]) => key))}
+        ctx={{ introOn: !!introRequest }} ready={liveLoaded} openTab={chooseTab} />
     </div>
   )
 }

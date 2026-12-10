@@ -373,7 +373,7 @@ export default function MemberShowroom({ experts = [], exclusions = [], ecoMap =
         ) : (
           <div className="vfo-sr-grid">
             {filtered.map((ex, i) => (
-              <div key={ex.id} className="vfo-sr-card" style={{ animationDelay: (i * 0.03) + 's' }} onClick={() => setSelected(ex)}>
+              <div key={ex.id} data-tour="specialist-card" className="vfo-sr-card" style={{ animationDelay: (i * 0.03) + 's' }} onClick={() => setSelected(ex)}>
                 <div className="vfo-sr-card-header">
                   <div className="vfo-sr-avatar"><Avatar expert={ex} /></div>
                   <div>

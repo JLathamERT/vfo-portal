@@ -23,6 +23,8 @@ import { useIsPhone } from '../../lib/useMediaQuery'
 import TaxFormPlanPicker, { planPickBody, planPickProblem } from '../shared/TaxFormPlanPicker'
 import { cardBox, formInput } from '../shared/ProfileKit'
 import TaxYearEndNotice from './TaxYearEndNotice'
+import NotReadyCard from '../shared/NotReadyCard'
+import { btnSecondary } from '../shared/buttonStyles'
 
 // The VFO Tax Planning intake form (q1-q39).
 //
@@ -479,16 +481,10 @@ function TaxIntakeFormBody({
   // every write behind it 403s — this only covers a stale tab or a hand-typed
   // deep link. `null` is "still loading", so the form is never flashed away.
   if (eligibility?.intake_enabled === false) return (
-    <div style={{ ...sectionStyle, borderColor: 'rgba(224,103,23,0.35)' }}>
-      <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--vfo-heading)', marginBottom: '8px' }}>Not available yet</div>
-      <div style={{ fontSize: '13.5px', color: 'var(--vfo-ink)', lineHeight: 1.6 }}>
-        Adding a tax client from the portal is not available for your account yet. Please speak to your VFO team.
-      </div>
-      <button type="button" onClick={onCancel}
-        style={{ marginTop: '16px', padding: '8px 18px', borderRadius: '999px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', border: '1px solid var(--vfo-border-strong)', background: 'transparent', color: 'var(--vfo-muted)', fontFamily: 'Inter, sans-serif' }}>
-        Back to clients
-      </button>
-    </div>
+    <NotReadyCard title="Not available yet"
+      action={<button type="button" onClick={onCancel} style={btnSecondary}>Back to clients</button>}>
+      Adding a tax client isn't available for your account yet. Please speak to your VFO team.
+    </NotReadyCard>
   )
 
   // ─── Started for an existing client that could not be loaded ────────────

@@ -444,7 +444,7 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
   return (
     <div style={wrap}>
       <PageHeading eyebrow="Clients" title="Client Overview" action={memberMode && canAddClient && activeSection === 'clients' && !showAddClient && (
-        <button type="button" onClick={() => { setAddedMessage(''); setShowAddClient(true) }}
+        <button type="button" data-tour="add-client" onClick={() => { setAddedMessage(''); setShowAddClient(true) }}
           style={btnPrimary}>
           + Add Client
         </button>

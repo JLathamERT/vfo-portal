@@ -3,6 +3,7 @@ import { clientStatusHex, clientStatusKey, clientStatusLabel } from '../shared/c
 import DirectPill from '../shared/DirectPill'
 import { cardBox, DotText, formInput, ProfileCard } from '../shared/ProfileKit'
 import { btnPrimary, btnState } from '../shared/buttonStyles'
+import NotReadyCard from '../shared/NotReadyCard'
 import ListTable, { ListName, ListPill, ListText } from '../shared/ListTable'
 import { LinkTile, MeetingHistoryList, ProgramNotesList } from '../shared/MsmKit'
 import { useNavigate } from 'react-router-dom'
@@ -274,7 +275,7 @@ export default function MemberMSMTracking({ member, activeTab, onNavigate }) {
         </div>
         {programLinks.length
           ? <div style={{ display: 'grid', gridTemplateColumns: isPhone ? '1fr' : `repeat(${programLinks.length === 4 ? 2 : Math.min(3, programLinks.length)}, minmax(0, 1fr))`, gap: '8px' }}>{programLinks}</div>
-          : <div style={{ color: 'var(--vfo-muted)', fontSize: '13.5px' }}>No programs enabled yet.</div>}
+          : <div style={{ color: 'var(--vfo-muted)', fontSize: '13.5px' }}>You're not in any programs yet.</div>}
       </ProfileCard>
     )
     const main = (
@@ -337,10 +338,7 @@ export default function MemberMSMTracking({ member, activeTab, onNavigate }) {
     const isEnabled = dbProgram && (isTaxBypass || enabledPrograms.some(e => e.program_id === dbProgram.id))
 
     if (!isEnabled) return (
-      <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--vfo-muted)' }}>
-        <div style={{ fontSize: '18px', color: 'var(--vfo-ink)', marginBottom: '8px', fontFamily: 'Inter, sans-serif', fontWeight: 700, letterSpacing: '-0.02em' }}>{p?.name}</div>
-        <div style={{ fontSize: '14px' }}>This program is not enabled.</div>
-      </div>
+      <NotReadyCard page title={p?.name || 'Programs'}>This program isn't part of your portal yet. Speak to your VFO team if you'd like to join it.</NotReadyCard>
     )
 
     const enrollment = getEnrollment(p.name)

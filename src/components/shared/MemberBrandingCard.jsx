@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { callApi } from '../../lib/api'
+import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
 import { fileToLogoPng, logoUrl } from './logoPng'
 import { BrandingBodySkeleton } from './Skeleton'
 import { ChoiceButtons, ProfileCard, SettingRow, Switch } from './ProfileKit'
@@ -51,7 +51,11 @@ function nameSentence(row, admin) {
 // company-name check here reads the name that was just saved.
 export default function MemberBrandingCard({ memberNumber, mode = 'member', reloadKey = 0 }) {
   const admin = mode === 'admin'
-  const [row, setRow] = useState(null)
+  // The member's own card draws at once from the Profile page's last load of the
+  // same member_profile_load (memberportalprofile:<n>), refreshed behind it
+  // (2026-12-10, the guided tour). The admin's card always loads fresh.
+  const snapKey = `memberportalprofile:${memberNumber}`
+  const [row, setRow] = useState(() => (admin ? null : getLastSeen(snapKey)?.profile || null))
   const [loadError, setLoadError] = useState('')
   const [pending, setPending] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -61,9 +65,10 @@ export default function MemberBrandingCard({ memberNumber, mode = 'member', relo
 
   useEffect(() => {
     let alive = true
-    setRow(null); setLoadError(''); setPending(null); setMsg('')
+    const snap = admin ? null : getLastSeen(snapKey)?.profile
+    setRow(snap || null); setLoadError(''); setPending(null); setMsg('')
     callApi('member_profile_load', { member_number: memberNumber })
-      .then(d => { if (alive) setRow(d?.profile || {}) })
+      .then(d => { if (!alive) return; setRow(d?.profile || {}); if (!admin) setLastSeen(snapKey, d) })
       .catch(err => { if (alive) setLoadError(err?.message || 'Branding could not be loaded') })
     return () => { alive = false }
   }, [memberNumber, reloadKey])

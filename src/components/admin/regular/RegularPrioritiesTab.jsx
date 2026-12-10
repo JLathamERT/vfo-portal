@@ -11,6 +11,7 @@ import { useIsPhone } from '../../../lib/useMediaQuery'
 import { statusPillStyle } from '../../shared/statusColors'
 import { BackLink, cardBox, formInput, ProfileCard } from '../../shared/ProfileKit'
 import { formatDate } from '../../../lib/dates'
+import { PrioritiesNotStarted } from '../../shared/NotReadyCard'
 
 const REGULAR_PRIORITIES = [
   "Business Growth", "Business Exit", "Business Advisory",
@@ -785,12 +786,7 @@ function RegularPrioritiesTab({ clientId, programId, client, specialists, readOn
 
   return (
     <div>
-      {!regularEnabled && (
-        <div style={{ ...sectionStyle, borderColor: 'rgba(231,76,60,0.3)', textAlign: 'center', padding: '40px' }}>
-          <div style={{ fontSize: '15px', color: 'var(--vfo-muted)' }}>Regular Priorities is not yet enabled for this client.</div>
-          <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '8px' }}>Set C25 to "Regular priorities tab enabled" in MAP 1 first.</div>
-        </div>
-      )}
+      {!regularEnabled && <PrioritiesNotStarted name="Regular Priorities" />}
 
       {regularEnabled && (
         <>
