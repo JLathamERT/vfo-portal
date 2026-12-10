@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { callApi, getSession } from '../../lib/api'
 import { wistiaEmbedUrl } from '../shared/wistia'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { Skeleton } from '../shared/Skeleton'
+import { btnOutline, BTN_SMALL } from '../shared/buttonStyles'
+import { useTourOffer, requestTour, askTourOnArrival } from '../tours/tourBus'
 
 // The portal Help button: a fixed blue circle bottom-right on every /member page
 // (mounted once from App.jsx via MemberHelpMount, so it follows the member across
@@ -49,6 +51,15 @@ export default function MemberHelpButton() {
   const [fullDoc, setFullDoc] = useState(null)   // { url, name } shown full-screen
   const [narrow, setNarrow] = useState(() => window.innerWidth < 560)
   const isPhone = useIsPhone()
+  const navigate = useNavigate()
+  // Take the tour again (2026-12-10): only while the portal_tours switch is On. From
+  // a page without the tour (a member's client page) it goes back to the portal.
+  const tourOffer = useTourOffer()
+  function takeTour() {
+    setOpen(false)
+    if (tourOffer.here) requestTour()
+    else { askTourOnArrival(); navigate(getSession()?.role === 'client' ? '/client' : '/member') }
+  }
 
   useEffect(() => {
     const onResize = () => setNarrow(window.innerWidth < 560)
@@ -151,6 +162,12 @@ export default function MemberHelpButton() {
               autoFocus={!narrow}
               style={{ padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '14px', width: '100%', boxSizing: 'border-box', fontFamily: 'Inter, sans-serif' }}
             />
+            {tourOffer.offered && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginTop: '10px', fontSize: '12.5px', color: 'var(--vfo-muted)' }}>
+                <span>New here, or want a refresher?</span>
+                <button type="button" onClick={takeTour} style={{ ...btnOutline, ...BTN_SMALL }}>Take the tour again</button>
+              </div>
+            )}
           </div>
 
           <div style={{ overflowY: 'auto', padding: '6px 16px 16px', flex: 1 }}>
@@ -215,6 +232,7 @@ export default function MemberHelpButton() {
       {/* Narrow: the open panel is a bottom sheet with its own close button, and
           the floating one sat over its list - so it hides while the sheet is open. */}
       {!(open && narrow) && <button
+        data-tour="help"
         onClick={() => setOpen(o => !o)}
         aria-label={open ? 'Close help' : 'Open help'}
         title="Help"

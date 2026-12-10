@@ -3,6 +3,7 @@ import { clientStatusHex, clientStatusKey, clientStatusLabel } from '../shared/c
 import DirectPill from '../shared/DirectPill'
 import { cardBox, DotText, FormGrid, formInput, formLabel, ProfileCard, SettingRow, Switch } from '../shared/ProfileKit'
 import { BTN_SMALL, btnPrimary, btnSecondary, btnState } from '../shared/buttonStyles'
+import NotReadyCard from '../shared/NotReadyCard'
 import { MeetingHistoryList, ProgramNotesList } from '../shared/MsmKit'
 import ListTable, { ListName, ListPill, ListText, listSearchStyle } from '../shared/ListTable'
 import { useNavigate } from 'react-router-dom'
@@ -264,10 +265,7 @@ export default function MSMTracking({ member, activeSection, onDataChange, bypas
             const isEnabled = bypassEnableGate || enabledPrograms.some(e => e.program_id === dbProgram.id)
             if (!isEnabled) {
               return (
-                <div key={p.key} style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--vfo-muted)' }}>
-                  <div style={{ fontSize: '18px', color: 'var(--vfo-ink)', marginBottom: '8px', fontFamily: 'Inter, sans-serif', fontWeight: 700, letterSpacing: '-0.02em' }}>{p.name}</div>
-                  <div style={{ fontSize: '14px', color: 'var(--vfo-muted)' }}>This program is not enabled for this member. Enable it from Programs.</div>
-                </div>
+                <NotReadyCard key={p.key} title={p.name}>This program isn't turned on for this member. Turn it on from Programs.</NotReadyCard>
               )
             }
             const enrollment = getEnrollment(p.name)

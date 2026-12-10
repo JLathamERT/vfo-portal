@@ -13,7 +13,10 @@ import MemberShowroom from '../components/member/MemberShowroom'
 import MemberGrowthPlan from '../components/member/MemberGrowthPlan'
 import PortalHeader from '../components/shared/PortalHeader'
 import { BlackFridayStrip } from '../components/shared/BlackFridayPromo'
-import MemberNavBar, { orderMemberPrograms, TIER1_TABS } from '../components/member/MemberNavBar'
+import MemberNavBar, { orderMemberPrograms, TIER1_TABS, memberTabsShown } from '../components/member/MemberNavBar'
+import GuidedTour from '../components/tours/GuidedTour'
+import NotReadyCard from '../components/shared/NotReadyCard'
+import { MEMBER_TOUR_STEPS } from '../components/tours/memberTourSteps'
 import AppearanceCard from '../components/shared/AppearanceCard'
 import { HeroAvatar } from '../components/shared/TrackKit'
 import { cardBox, DotText, Field, FormGrid, formInput, formLabel, formReadOnly, PersonName, ProfileCard, ProfileHero, SaveBar, SETTINGS_WIDTH, SettingsHeader, useSettingsReturn } from '../components/shared/ProfileKit'
@@ -162,6 +165,8 @@ export default function MemberPortal() {
 
   const taxIntakeEnabled = features?.tax_intake === true
   const orderedEnabledPrograms = orderMemberPrograms(allPrograms, enabledPrograms, features)
+  // The guided tour (2026-12-10) reads the same tab list the bar draws.
+  const tourTabs = memberTabsShown({ programs: orderedEnabledPrograms, websiteEnabled: !!memberData?.website_enabled, tier1, eventsEnabled })
 
   return (
     // Phone: room under the page for the floating Help (?) button, which sat
@@ -245,6 +250,12 @@ export default function MemberPortal() {
           )}
           </div>
       </div>
+
+      <GuidedTour steps={MEMBER_TOUR_STEPS} tabs={tourTabs}
+        ctx={{ tier1, corporate, canAddClient: taxIntakeEnabled && !corporate }}
+        ready={!loading && !!memberData && tier1 !== null}
+        prefetch={() => { const n = profileData?.member_number; if (n) callApi('member_profile_load', { member_number: n }).then(d => setLastSeen(`memberportalprofile:${n}`, d)).catch(() => {}) }}
+        openTab={key => { setShowSettings(false); setActiveTab(key) }} />
     </div>
   )
 }
@@ -252,9 +263,16 @@ export default function MemberPortal() {
 // The member's own Edit Profile page. Profile fields save through
 // member_self_profile_save (the member's own row only; revenue decision, status
 // and the rest stay admin-owned); Branding saves through member_branding_save.
+// The form to fill from a profile row.
+const editForm = p => ({ email: p.email || '', preferred_name: p.preferred_name || '', trading_name: p.trading_name || '', website_url: p.website_url || '' })
+
 function MemberEditProfile({ member, onSaved }) {
-  const [row, setRow] = useState(null)
-  const [form, setForm] = useState({ email: '', preferred_name: '', trading_name: '', website_url: '' })
+  // Drawn at once from the Profile page's last load (memberportalprofile:<n>, the
+  // same member_profile_load), refreshed behind it - so the guided tour, and
+  // anyone, sees it filled in rather than loading (2026-12-10).
+  const snapProfile = getLastSeen(`memberportalprofile:${member.member_number}`)?.profile || null
+  const [row, setRow] = useState(snapProfile)
+  const [form, setForm] = useState(() => editForm(snapProfile || {}))
   const [loadError, setLoadError] = useState('')
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -268,8 +286,9 @@ function MemberEditProfile({ member, onSaved }) {
     try {
       const d = await callApi('member_profile_load', { member_number: member.member_number })
       const p = d?.profile || {}
+      setLastSeen(`memberportalprofile:${member.member_number}`, d)
       setRow(p)
-      setForm({ email: p.email || '', preferred_name: p.preferred_name || '', trading_name: p.trading_name || '', website_url: p.website_url || '' })
+      setForm(editForm(p))
       setDirty(false)
     } catch (err) { setLoadError(err?.message || 'Your profile could not be loaded') }
   }
@@ -353,18 +372,13 @@ function MemberEditProfile({ member, onSaved }) {
 }
 
 function ComingSoon({ title }) {
-  return (
-    <div style={{ textAlign: 'center', padding: '60px 20px' }}>
-      <p style={{ fontFamily: 'Inter, sans-serif', fontWeight: 700, letterSpacing: '-0.02em', fontSize: '22px', color: 'var(--vfo-ink)', marginBottom: '12px' }}>{title}</p>
-      <p style={{ fontSize: '14px', color: 'var(--vfo-muted)' }}>Coming soon.</p>
-    </div>
-  )
+  return <NotReadyCard page title={title}>Your {title} isn't available yet.</NotReadyCard>
 }
 
 function MemberSpecialists({ member, allExperts, exclusions, ecoMap = {}, onDataChange }) {
   // The shared Specialists tab (2026-11-26); the member saves through member_save_exclusions.
   return (
-    <div style={{ maxWidth: '900px', margin: '0 auto', padding: 'var(--vfo-gutter) var(--vfo-gutter) 0' }}>
+    <div data-tour="specialist-picker" style={{ maxWidth: '900px', margin: '0 auto', padding: 'var(--vfo-gutter) var(--vfo-gutter) 0' }}>
       <SpecialistPicker allExperts={allExperts} excluded={exclusions} ecoMap={ecoMap}
         intro="Which specialists appear in your VFO Showroom and, if enabled, your Website Plugin."
         onSave={async list => { await callApi('member_save_exclusions', { member_number: member.member_number, exclusions: list }); await onDataChange() }} />

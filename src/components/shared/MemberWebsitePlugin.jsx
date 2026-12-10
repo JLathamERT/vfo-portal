@@ -4,6 +4,7 @@ import { useIsPhone } from '../../lib/useMediaQuery'
 import { SUPABASE_URL } from '../../lib/environment'
 import { ChoiceButtons, formInput, ProfileCard, SaveBar, SettingRow, Switch } from './ProfileKit'
 import { btnPrimary, btnSecondary, BTN_SMALL } from './buttonStyles'
+import NotReadyCard from './NotReadyCard'
 
 const PRESET_FONTS = ['Playfair Display','Lora','Merriweather','Raleway','Montserrat','Open Sans','Poppins','Cormorant Garamond','Libre Baskerville','Source Serif Pro']
 
@@ -90,9 +91,7 @@ export default function MemberWebsitePlugin({ member, onDataChange, readOnly = f
 
   if (!member.website_enabled && !isAdmin) {
     return (
-      <ProfileCard icon="globe" title="Website plugin not enabled">
-        <div style={{ fontSize: '14px', color: 'var(--vfo-muted)' }}>Contact your administrator to enable website customization for your account.</div>
-      </ProfileCard>
+      <NotReadyCard title="Website Plugin">The Website Plugin isn't part of your membership yet. Speak to your VFO team if you'd like it.</NotReadyCard>
     )
   }
 

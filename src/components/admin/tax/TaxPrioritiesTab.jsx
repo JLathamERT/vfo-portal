@@ -25,6 +25,7 @@ import { ChangeStatusModal, PlanStatusBanner, PlanStatusTag, planIsLive } from '
 import { PlanYearModal, StartPlanModal, TaxPlanCard, planTitle } from './TaxPlanCards'
 import { retainerShareGrossFor } from '../taxShared'
 import { BackLink, cardBox, ChoiceButtons, formInput, tintBox } from '../../shared/ProfileKit'
+import { PrioritiesNotStarted } from '../../shared/NotReadyCard'
 
 // The automated cascade card. The STORED program_client_tasks.name is a lookup
 // key on both sides of the wire — the two cards below switch on it, MAP 1 keys
@@ -7030,12 +7031,7 @@ function TaxPrioritiesTab({ clientId, programId, programName, client, specialist
 
   return (
     <div>
-      {!taxEnabled && (
-        <div style={{ ...sectionStyle, borderColor: 'rgba(231,76,60,0.3)', textAlign: 'center', padding: '40px' }}>
-          <div style={{ fontSize: '15px', color: 'var(--vfo-muted)' }}>Tax Priorities is not yet enabled for this client.</div>
-          <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '8px' }}>Set C26 to "Tax priorities tab enabled" in MAP 1 first.</div>
-        </div>
-      )}
+      {!taxEnabled && <PrioritiesNotStarted name="Tax Priorities" />}
       {taxEnabled && (
         <>
           <ListHeader

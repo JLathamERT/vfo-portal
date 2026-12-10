@@ -21,6 +21,7 @@ import { MemberEditFormSkeleton, MemberProfileDetailsSkeleton, ProgramNotesSkele
 import { HeroAvatar, ListHeader } from '../shared/TrackKit'
 import { BackLink, cardBox, ChoiceButtons, DotText, Field, FormGrid, formInput, formLabel, formReadOnly, Initials, PageHeading, PersonName, ProfileCard, ProfileHero, SaveBar, SettingRow, Switch } from '../shared/ProfileKit'
 import { BTN_SMALL, btnDanger, btnOutline, btnPrimary, btnSecondary, btnState } from '../shared/buttonStyles'
+import NotReadyCard from '../shared/NotReadyCard'
 import ExportButton from '../shared/ExportButton'
 import { splitName, exportDate } from '../../lib/exportXlsx'
 import { IS_STAGING } from '../../lib/environment'
@@ -1535,7 +1536,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
 }
 
 function ComingSoon({ title }) {
-  return <div style={{ textAlign: 'center', padding: '60px 20px' }}><p style={{ fontFamily: 'Inter, sans-serif', fontWeight: 700, letterSpacing: '-0.02em', fontSize: '22px', color: 'var(--vfo-ink)', marginBottom: '12px' }}>{title}</p><p style={{ fontSize: '14px', color: 'var(--vfo-muted)' }}>Coming soon.</p></div>
+  return <NotReadyCard title={title}>Coming soon.</NotReadyCard>
 }
 
 function MemberSpecialists({ member, allExperts, allExclusionMap, ecoMap = {}, onDataChange }) {

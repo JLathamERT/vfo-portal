@@ -124,7 +124,7 @@ export default function CollapsibleNavBar({ items, collapsedExtra = null, rowSty
       {collapsed && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '18px', height: '100%' }}>
           {roomy && collapsedExtra}
-          <button onClick={() => setDrawerOpen(true)} aria-label="Open menu" title="Menu" aria-expanded={drawerOpen} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 4px', background: 'transparent', border: 'none', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>
+          <button data-tour="menu" onClick={() => setDrawerOpen(true)} aria-label="Open menu" title="Menu" aria-expanded={drawerOpen} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 4px', background: 'transparent', border: 'none', color: '#fff', fontSize: '14px', fontWeight: 500, cursor: 'pointer', fontFamily: 'Inter, sans-serif', flexShrink: 0 }}>
             {roomy && 'Menu'} <HamburgerIcon />{badgeTotal(items) > 0 && <Badge n={badgeTotal(items)} />}
           </button>
         </div>

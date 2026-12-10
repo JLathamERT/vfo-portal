@@ -5,10 +5,11 @@
   "scripts": {
     "dev": "vite --mode staging",
     "dev:live": "vite",
-    "build": "vite build && node scripts/emit-route-pages.mjs",
+    "build": "node scripts/check-tours.mjs && vite build && node scripts/emit-route-pages.mjs",
+    "check:tours": "node scripts/check-tours.mjs",
     "preview": "vite preview",
     "deploy": "npm run build && gh-pages -d dist --dotfiles",
-    "build:staging": "vite build --mode staging && node scripts/emit-route-pages.mjs && node scripts/finish-staging-build.mjs",
+    "build:staging": "node scripts/check-tours.mjs && vite build --mode staging && node scripts/emit-route-pages.mjs && node scripts/finish-staging-build.mjs",
     "deploy:staging": "npm run build:staging && gh-pages -d dist --dotfiles --repo https://github.com/JLathamERT/vfo-portal-staging.git"
   },
   "dependencies": {

@@ -81,6 +81,18 @@ const CARDS = [
     onConfirm: 'ON: the pop-up shows on every tax form from 7 December 2026.',
     offConfirm: 'OFF: the pop-up disappears from every tax form.',
   },
+  {
+    id: 'portal_tours',
+    keys: ['portal_tours'],
+    title: 'Portal tours',
+    on: [
+      [null, 'Every member and client gets a step-by-step tour of their portal the next time they open it, existing ones included. Each member tier, corporate members, and Basic and Premium clients get their own steps. There is no Skip; only finishing it saves it, so a refresh part-way starts it again.'],
+      [null, 'Someone who has finished it and later gains something new (a new step, a tab they didn\'t have) sees only those steps, as "New in your portal". The Help (?) panel offers "Take the tour again".'],
+    ],
+    off: 'No tour anywhere, and no "Take the tour again" in Help. Who has finished it is kept.',
+    onConfirm: 'ON: every member and client gets the tour the next time they open their portal.',
+    offConfirm: 'OFF: the tour stops showing.',
+  },
 ]
 
 // Switches that are permanently ON and must not be flipped from this tab (Jake):

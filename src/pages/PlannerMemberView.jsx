@@ -4,13 +4,14 @@ import { getSession, callApi, endSession } from '../lib/api'
 import { usePortalTheme } from '../lib/theme'
 import { MemberProfileDetailsSkeleton } from '../components/shared/Skeleton'
 import { HeroAvatar } from '../components/shared/TrackKit'
-import { cardBox, DotText, PersonName, ProfileCard, ProfileHero, rememberSettingsReturn } from '../components/shared/ProfileKit'
+import { DotText, PersonName, ProfileCard, ProfileHero, rememberSettingsReturn } from '../components/shared/ProfileKit'
 import MemberProfileDetails from '../components/shared/MemberProfileDetails'
 import { VisibilityBadge, noteTint } from '../components/shared/NoteVisibility'
 import PortalHeader from '../components/shared/PortalHeader'
 import { formatDate } from '../lib/dates'
 import { STANDING_COLORS, statusColor } from '../components/shared/statusColors'
 import { HEADSHOTS_URL } from '../lib/environment'
+import NotReadyCard from '../components/shared/NotReadyCard'
 
 const HEADSHOT_SUPABASE = HEADSHOTS_URL
 const LIST_TITLE = { accountant: 'Accountants', strategic_member: 'Strategic Members' }
@@ -50,7 +51,6 @@ export default function PlannerMemberView() {
   }, [memberNumber])
 
   const profile = data?.member
-  const sectionStyle = cardBox
   // The shared body's people shape: { name, number, member_type, chip }.
   const asPerson = (p, chip = false) => ({ ...p, number: p.member_number, chip: chip ? (p.connection_type || null) : null })
   const people = data ? {
@@ -74,10 +74,7 @@ export default function PlannerMemberView() {
         {loading && <MemberProfileDetailsSkeleton hero />}
 
         {!loading && error && (
-          <div style={sectionStyle}>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--vfo-ink)', marginBottom: '6px' }}>This member profile is not available</div>
-            <div style={{ fontSize: '13px', color: 'var(--vfo-muted)' }}>You can only view members connected to a client allocated to your tax planning group.</div>
-          </div>
+          <NotReadyCard title="This member profile is not available">You can only view members connected to a client allocated to your tax planning group.</NotReadyCard>
         )}
 
         {!loading && profile && (
