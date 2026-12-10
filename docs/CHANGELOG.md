@@ -8,6 +8,18 @@
 
 ---
 
+## 2026-12-10 — One "Paused" for members: pausing stops membership payments and holds payouts (Issue #743) — by Jake
+
+**Why.** The portal had two things called "Paused". The member profile's *Paused* switch (`members.paused`) only held revenue share payouts; Accounting's *Pause Membership Payments* stopped the charges and set nothing on the member. A member was switched Paused on the profile expecting billing to stop, the nightly charge ran, and the payment had to be refunded and the pause redone by hand (details in the Issue). The profile hint ("Temporarily pauses activity…") and a "Paused" tag sitting next to "Payments paused" on the Accounting card made the two look like one.
+
+**What changed (Jake's calls, 2026-12-10).** Paused now means one thing: membership payments stop for the months picked AND payouts are held, and it ends by itself.
+- **Backend:** `membership_pause` also sets `members.paused` + the new `members.paused_until` (the first payment due after the pause, else today + N months; a stacked pause keeps the later date) and returns `paused_until` in preview and commit. Its refusal rules moved to `utils/membership-pausable.ts` (`membershipPauseRefusal`), shared with `member_profile_load`, which now returns a `membership_pause` standing to admin callers only. `member_profile_save` strips `paused_until`, drops `paused` while a pause runs, clears a past `paused_until` when Paused is switched off by hand, and refuses switching a billed member Paused without the months. The membership sweep's new **pass 2b** (before charges) ends every pause whose date has come and releases held payouts when no other hold is left (`paused_ended` in the summary). Migration `20261210160000_members_paused_until.sql` (one nullable column). No new actions: 760.
+- **Website:** the profile's Paused switch, for a member the portal bills, opens `PauseMemberModal` (full name in the title, months 1–12, *Paused until* + new renewal date, no "payouts only" choice; needs the Accounting grant, the handler's gate). While a pause runs the switch is locked with the end date. For anyone else it stays the hand-set payouts hold, with the reason in its hint. Suspended's hint now says it only holds payouts and does not stop membership payments. The Accounting card shows ONE tag, "Paused until &lt;date&gt;", instead of "Paused" + "Payments paused", and its pause preview, confirm and success text say payouts are held too.
+
+**Tested on the test site** (your own copy, `vfo-admin-api-jake` v204, then v205 after the review tweaks): on a seeded monthly plan for test member 10001, the pop-up preview, Cancel, pausing 2 months, the locked switch, Save Changes keeping the pause, the one tag in Accounting, a stacked 1-month pause from Accounting, and the hint after reload; the sweep (fired at the copy with the Vault key) ending a pause dated today (`paused_ended: 1`), a re-run (0) and a hand-set pause left alone (0); then the switch on a member with no portal membership. **Not exercised:** a pause ending with real held payouts to release (the test member had none), an annual plan with nothing left to move (the today + N months path), an admin without the Accounting grant (locked switch), and a member calling `member_profile_load` (the admin-only key) — Issue #744.
+
+**Release order:** the migration on live first, then the backend, then the website; then the one live member already paused by hand on 2026-12-10 gets `paused_until` = the date his payments resume (Issue #743).
+
 ## 2026-12-10 — Notes as threads: kinds, replies, soft delete; one client Profile order in every portal — by Jake
 
 Portal Backlog #85.

@@ -52,6 +52,8 @@ import MemberBrandingCard from '../shared/MemberBrandingCard'
 import MemberProfileDetails from '../shared/MemberProfileDetails'
 import StripeAccountField from '../shared/StripeAccountField'
 import { STATUS_COLORS, STANDING_COLORS, statusColor } from '../shared/statusColors'
+import PauseMemberModal from './PauseMemberModal'
+import { canSeeAdminTab } from './adminTabs'
 
 // Detail-view tab sets. Advisors/accountants get the full set; Strategic Members
 // get a trimmed view: Profile (all sub-tabs, always shown), MSM limited to
@@ -920,6 +922,11 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   // Read-only: computed by the loader from the member's qualifying tax clients
   // and the tax_direct release flag. No control — Direct is never granted here.
   const [directEligibility, setDirectEligibility] = useState(null)
+  // What the Paused switch does (#743): with a membership the portal bills, it
+  // opens the months picker (pausing stops the payments); otherwise it only
+  // holds payouts. From member_profile_load's membership_pause.
+  const [pauseStanding, setPauseStanding] = useState(null)
+  const [showPauseModal, setShowPauseModal] = useState(false)
   const [corporateMembers, setCorporateMembers] = useState([])
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState('')
@@ -1060,6 +1067,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
       setTypeHistory(data.type_history || [])
       setContacts(data.contacts || [])
       setDirectEligibility(data.direct_eligibility || null)
+      setPauseStanding(data.membership_pause || null)
       setCorporateMembers(allMembers.filter(m => m.plugin_member_number?.startsWith(member.plugin_member_number + '-C') || m.plugin_member_number?.startsWith(member.plugin_member_number + '-FC')))
     } catch (err) { console.error(err) }
     finally { setLoading(false) }
@@ -1330,7 +1338,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
           </ProfileCard>
           <ProfileCard icon="settings" title="Standing">
             <div style={{ display: 'grid', gap: '10px' }}>
-              <SettingRow title="Suspended" hint="Stops all active processing and holds revenue share payouts — they release automatically when unsuspended">
+              <SettingRow title="Suspended" hint="Holds revenue share payouts; they release automatically when this is switched off. It does not stop membership payments.">
                 <Switch on={!!profile.suspended} color={STANDING_COLORS.Suspended} label="Suspended" onClick={() => update('suspended', !profile.suspended)} />
               </SettingRow>
               {profile.membership_arrears && (
@@ -1338,9 +1346,51 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                   In arrears on membership fees — revenue shares are held; clears automatically when the arrears are paid.
                 </div>
               )}
-              <SettingRow title="Paused" hint="Temporarily pauses activity and holds revenue share payouts — they release automatically when unpaused">
-                <Switch on={!!profile.paused} color={STANDING_COLORS.Paused} label="Paused" onClick={() => update('paused', !profile.paused)} />
-              </SettingRow>
+              {(() => {
+                // One "Paused" (#743). A running pause (set with months) is locked
+                // and ends by itself; a member the portal bills is paused through
+                // the months picker; anyone else's switch only holds payouts.
+                const d = new Date()
+                const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+                const until = profile.paused_until ? String(profile.paused_until).slice(0, 10) : null
+                const running = !!(profile.paused && until && until > today)
+                const billed = !!pauseStanding?.can_pause
+                const canPauseBilling = canSeeAdminTab(getSession(), 'accounting')
+                let hint, onToggle = () => update('paused', !profile.paused), locked = false
+                if (running) {
+                  hint = `Membership payments are paused and revenue share payouts are held until ${formatDate(until, '—')}. It ends by itself then.`
+                  locked = true
+                } else if (billed && !profile.paused) {
+                  hint = canPauseBilling
+                    ? 'Pauses membership payments for the months you pick and holds revenue share payouts. It ends by itself when the payments start again.'
+                    : 'Pausing stops membership payments, so it needs someone with Accounting access.'
+                  onToggle = () => setShowPauseModal(true)
+                  locked = !canPauseBilling
+                } else {
+                  hint = `Holds revenue share payouts; they release automatically when this is switched off.${pauseStanding?.reason ? ` ${pauseStanding.reason}.` : ''}`
+                }
+                return (
+                  <SettingRow title="Paused" hint={hint}>
+                    <Switch on={!!profile.paused} disabled={locked} color={STANDING_COLORS.Paused} label="Paused" onClick={onToggle} />
+                  </SettingRow>
+                )
+              })()}
+              {showPauseModal && pauseStanding?.plan_id && (
+                <PauseMemberModal
+                  fullName={`${profile.first_name || ''} ${profile.last_name || ''}`.trim() || member.name}
+                  firstName={profile.preferred_name || profile.first_name || member.name}
+                  standing={pauseStanding}
+                  onClose={() => setShowPauseModal(false)}
+                  onPaused={(res) => {
+                    setShowPauseModal(false)
+                    // Already saved by membership_pause; any other unsaved edits stay.
+                    setProfile(p => ({ ...p, paused: true, paused_until: res.paused_until }))
+                    setStatusType('success'); setStatus(`Paused until ${formatDate(res.paused_until, '—')}.`)
+                    setTimeout(() => setStatus(''), 4000)
+                    onDataChange()
+                  }}
+                />
+              )}
             </div>
           </ProfileCard>
           <ProfileCard icon="dollar" tone="green" title="Revenue">

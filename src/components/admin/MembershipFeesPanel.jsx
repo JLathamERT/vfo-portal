@@ -710,12 +710,12 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
       ? `Payments continue on ${formatDate(pausePreview.resume_due_date, '—')}`
       : 'No upcoming payments this year — only the renewal date moves'
     const res = await run('membership_pause', { plan_id: plan.id, months: pauseMonthsNum },
-      `Pause ${plan.member_name}'s membership payments for ${pauseMonthsNum} month${pauseMonthsNum === 1 ? '' : 's'}? ${resumeLine}. The renewal date moves to ${formatDate(pausePreview.new_renewal_date, '—')}.`)
+      `Pause ${plan.member_name} for ${pauseMonthsNum} month${pauseMonthsNum === 1 ? '' : 's'}? Their membership payments stop and their revenue share payouts are held until ${formatDate(pausePreview.paused_until, '—')}. ${resumeLine}. The renewal date moves to ${formatDate(pausePreview.new_renewal_date, '—')}.`)
     if (!res) return
     setShowPause(false); setPausePreview(null); setPauseErr('')
     setMsg({
       tone: 'success',
-      text: `Payments paused for ${res.months} month${Number(res.months) === 1 ? '' : 's'}${res.resume_due_date ? ` — payments continue ${formatDate(res.resume_due_date, '—')}` : ''} · renewal now ${formatDate(res.new_renewal_date, '—')}.`,
+      text: `Paused until ${formatDate(res.paused_until, '—')}${res.resume_due_date ? ` — payments continue ${formatDate(res.resume_due_date, '—')}` : ''} · renewal now ${formatDate(res.new_renewal_date, '—')}.`,
     })
     onChanged?.()
   }
@@ -781,11 +781,9 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
             {endingOn && <StatusPill label={`Ends ${formatDate(endingOn, '—')}`} color="#be123c" />}
             {openMeeting && <StatusPill label="Meeting requested" color="#e06717" />}
             {m.suspended && <StatusPill label="Suspended" color={STANDING_COLORS.Suspended} />}
-            {m.paused && <StatusPill label="Paused" color={STANDING_COLORS.Paused} />}
+            {/* One "Paused" (#743): pausing the payments pauses the member. */}
+            {(m.paused || pausedNow) && <StatusPill label={m.paused_until ? `Paused until ${formatDate(m.paused_until, '—')}` : 'Paused'} color={STANDING_COLORS.Paused} />}
             {m.membership_arrears && <StatusPill label="In arrears" color="#b45309" />}
-            {/* Payments pause. Suppressed when the member record's own paused
-                flag already renders an identically-worded pill. */}
-            {pausedNow && <StatusPill label="Payments paused" color={PAUSE_COLOR} />}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '2px' }}>
             {plan.member_number} · {plan.advisor_model || 'Model —'} · {m.member_type || '—'}
@@ -1211,6 +1209,9 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
                   </div>
                   <div style={{ marginTop: '4px', fontSize: '13.5px', fontWeight: 600, color: 'var(--vfo-ink-2)' }}>
                     Renewal date moves {formatDate(pausePreview.old_renewal_date, '—')} → {formatDate(pausePreview.new_renewal_date, '—')}
+                  </div>
+                  <div style={{ marginTop: '4px', fontSize: '13px', color: 'var(--vfo-ink-2)' }}>
+                    The member is Paused until {formatDate(pausePreview.paused_until, '—')}: their revenue share payouts are held until then.
                   </div>
                   <div style={{ marginTop: '6px', fontSize: '12px', color: 'var(--vfo-faint)' }}>
                     ({Number(pausePreview.rows_to_shift) || 0} upcoming payment{Number(pausePreview.rows_to_shift) === 1 ? '' : 's'} will each move {pausePreview.months} month{Number(pausePreview.months) === 1 ? '' : 's'} later)
