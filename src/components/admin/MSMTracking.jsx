@@ -10,7 +10,8 @@ import { callApi, getSession, loadCachedAction, getLastSeen, setLastSeen, getWri
 import { AdminMsmHomeSkeleton, AdminProgramViewSkeleton, ClientsListSkeleton, CoachingMeetingsSkeleton, CoachingRenewalSkeleton, ProgramNotesSkeleton, SkeletonText, TrainingTrackSkeleton } from '../shared/Skeleton'
 import { TrackHero, PhaseCard, StepRow, StepAnswer, StepChevron, TrackEmpty } from '../shared/TrackKit'
 import { PhaseNotesButton, RecordPhaseNotesPanel } from '../shared/PhaseNotes'
-import { useProgramPhaseNotes } from '../shared/ProgramPhaseNotes'
+import { programNoteApi, useProgramPhaseNotes } from '../shared/ProgramPhaseNotes'
+import { NoteComposer, NoteThreads } from '../shared/NoteThreads'
 import { stepChoice, btnStep } from '../shared/buttonStyles'
 import { countedTasks, countedDone, phaseState, isPositiveStatus, planStatusLabel, adminStatusOptions } from '../shared/trainingStatus'
 import { isTrackerTask } from '../shared/trackerSteps'
@@ -402,12 +403,9 @@ function ProgramNotes({ memberNumber, programName, onCount }) {
   const [loading, setLoading] = useState(true)
   useEffect(() => { if (!loading && onCount) onCount(notes.length) }, [notes, loading])
   const [showAdd, setShowAdd] = useState(false)
-  const [newText, setNewText] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [editingId, setEditingId] = useState(null)
-  const [editText, setEditText] = useState('')
-  const session = getSession()
   const sectionStyle = { ...cardBox, marginBottom: '20px' }
+  // Threads, kinds and kept deletes (Portal Backlog #85).
+  const api = programNoteApi(memberNumber, programName)
 
   // Re-opening Notes draws the last notes before the first paint when nothing has
   // been saved since (notes are added / edited here), then refreshes them.
@@ -432,34 +430,6 @@ function ProgramNotes({ memberNumber, programName, onCount }) {
     finally { setLoading(false) }
   }
 
-  async function addNote(visibility) {
-    if (!newText.trim()) return
-    setSaving(true)
-    try {
-      const result = await callApi('add_member_program_note', { member_number: memberNumber, program_name: programName, note_text: newText.trim(), created_by: session?.name || 'Admin', visibility })
-      setNotes([result.note, ...notes])
-      setNewText('')
-      setShowAdd(false)
-    } catch (err) { console.error(err) }
-    finally { setSaving(false) }
-  }
-
-  async function updateNote(noteId, visibility) {
-    if (!editText.trim()) return
-    try {
-      const result = await callApi('update_member_program_note', { note_id: noteId, note_text: editText.trim(), visibility })
-      setNotes(notes.map(n => n.id === noteId ? result.note : n))
-      setEditingId(null)
-    } catch (err) { console.error(err) }
-  }
-
-  async function deleteNote(noteId) {
-    try {
-      await callApi('delete_member_program_note', { note_id: noteId })
-      setNotes(notes.filter(n => n.id !== noteId))
-    } catch (err) { console.error(err) }
-  }
-
   if (loading) return <ProgramNotesSkeleton />
 
 
@@ -470,41 +440,15 @@ function ProgramNotes({ memberNumber, programName, onCount }) {
         {!showAdd && <button onClick={() => setShowAdd(true)} style={btnPrimary}>+ Add Note</button>}
       </div>
       {showAdd && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
-          <textarea value={newText} onChange={e => setNewText(e.target.value)} placeholder="Add a note..." rows={2} style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '13px', fontFamily: 'Inter, sans-serif', resize: 'vertical' }} />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
-            <SaveVisibilityButtons onSave={addNote} saving={saving} disabled={!newText.trim()} size="sm" />
-            <button onClick={() => { setShowAdd(false); setNewText('') }} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--vfo-border-mid)', background: 'transparent', color: 'var(--vfo-muted)', fontSize: '12px', cursor: 'pointer' }}>Cancel</button>
-          </div>
+        <div style={{ marginBottom: '16px' }}>
+          <NoteComposer api={api} withVisibility autoFocus onAdded={(n) => setNotes(ns => [n, ...ns])} onCancel={() => setShowAdd(false)} />
         </div>
       )}
-      {notes.length === 0 && <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', padding: '8px 0' }}>No notes yet.</div>}
-      {notes.map(note => (
-        <div key={note.id} style={{ padding: '10px 12px', marginBottom: '4px', borderRadius: '8px', border: '1px solid var(--vfo-border-soft)', background: noteTint(note.visibility) }}>
-          {editingId === note.id ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <textarea value={editText} onChange={e => setEditText(e.target.value)} rows={2} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(0,149,255,0.4)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '13px', fontFamily: 'Inter, sans-serif', resize: 'vertical' }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
-                <SaveVisibilityButtons onSave={(v) => updateNote(note.id, v)} disabled={!editText.trim()} size="sm" hint={false} />
-                <button onClick={() => setEditingId(null)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--vfo-border-mid)', background: 'transparent', color: 'var(--vfo-muted)', fontSize: '11px', cursor: 'pointer' }}>Cancel</button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: '1.5', marginBottom: '6px', whiteSpace: 'pre-wrap' }}>{note.note_text}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{note.created_by}</span>
-                <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>·</span>
-                <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{formatDate(note.created_at)}</span>
-                {note.phase_name && <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>· {note.phase_name}</span>}
-                <VisibilityBadge visibility={note.visibility} />
-                <button onClick={() => { setEditingId(note.id); setEditText(note.note_text) }} style={{ padding: '2px 8px', borderRadius: '4px', border: 'none', background: 'transparent', color: '#0095ff', fontWeight: 600, fontSize: '11px', cursor: 'pointer' }}>Edit</button>
-                <button onClick={() => deleteNote(note.id)} style={{ padding: '2px 8px', borderRadius: '4px', border: 'none', background: 'transparent', color: '#e74c3c', fontWeight: 600, fontSize: '11px', cursor: 'pointer' }}>Delete</button>
-              </div>
-            </>
-          )}
-        </div>
-      ))}
+      <NoteThreads notes={notes} api={api} withVisibility emptyText="No notes yet."
+        rowPlace={(n) => n.phase_name || null}
+        onAdded={(n) => setNotes(ns => [n, ...ns])}
+        onUpdated={(n) => setNotes(ns => ns.map(x => x.id === n.id ? { ...x, ...n } : x))}
+        onRemoved={(n) => setNotes(ns => ns.filter(x => x.id !== n.id && x.parent_note_id !== n.id))} />
     </div>
   )
 }

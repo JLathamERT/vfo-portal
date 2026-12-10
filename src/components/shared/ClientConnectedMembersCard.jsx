@@ -12,9 +12,15 @@ import { formInput, ProfileCard } from './ProfileKit'
 // click Connect) and a search for any other active member; for a connected member,
 // only "you are connected" + Leave. Every rule is enforced by the handlers - this
 // card only draws them.
-export default function ClientConnectedMembersCard({ clientId, sectionStyle, onLeft }) {
+// The client page loads this with everything else and passes it in as `data` /
+// `onData` (Jake 2026-12-10), so the card is drawn in place at once and never
+// pushes All Notes down. Without them it looks itself up, as before.
+export default function ClientConnectedMembersCard({ clientId, sectionStyle, onLeft, data, onData }) {
   const isPhone = useIsPhone()
-  const [state, setState] = useState(null)
+  const [ownState, setOwnState] = useState(null)
+  const fromPage = typeof onData === 'function'
+  const state = fromPage ? data : ownState
+  const setState = fromPage ? onData : setOwnState
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const [confirmRemove, setConfirmRemove] = useState(null)
@@ -33,7 +39,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
     }
   }
 
-  useEffect(() => { load() }, [clientId])
+  useEffect(() => { if (!fromPage) load() }, [clientId, fromPage])
 
   useEffect(() => {
     const term = q.trim()
@@ -146,11 +152,13 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
 
   const connections = state.connections || []
   const partners = state.partners || []
+  // A tax planner (2026-12-10): who the client is mirrored to, nothing to change.
+  const viewOnly = state.viewer === 'planner'
 
   return (
     <ProfileCard icon="link" title="Client Mirroring" sub="Mirroring lets another member view this client's case on their own portal. They cannot change anything and never see fees or payments.">
 
-      {connections.length === 0 && <div style={{ ...muted, padding: '8px 0' }}>This client is not mirrored to any member.</div>}
+      {connections.length === 0 && <div style={{ ...muted, fontSize: '13px', padding: '8px 0' }}>This client is not mirrored to any member.</div>}
       {connections.map(c => isPhone ? (
         <div key={c.member_number} style={{ padding: '10px 0', borderBottom: '1px solid var(--vfo-border-soft)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -159,9 +167,9 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
             <span style={{ ...muted, minWidth: 0 }}>Mirrored {formatDate(c.connected_at)}{c.connected_by_name ? ` by ${c.connected_by_name}` : ''}</span>
-            {stopIcon(c, false)}
+            {!viewOnly && stopIcon(c, false)}
           </div>
-          {phoneConfirm(c, false)}
+          {!viewOnly && phoneConfirm(c, false)}
         </div>
       ) : (
         <div key={c.member_number} style={row}>
@@ -170,11 +178,11 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
             <span style={chip(c.source === 'one_off')}>{c.source === 'one_off' ? 'One-off connection' : 'Existing connection'}</span>
             <span style={{ ...muted, marginLeft: '10px' }}>Mirrored {formatDate(c.connected_at)}{c.connected_by_name ? ` by ${c.connected_by_name}` : ''}</span>
           </span>
-          {removeControls(c, false)}
+          {!viewOnly && removeControls(c, false)}
         </div>
       ))}
 
-      {partners.length > 0 && (
+      {!viewOnly && partners.length > 0 && (
         <div style={{ marginTop: '16px' }}>
           <div style={{ ...muted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', fontSize: '10.5px', marginBottom: '4px' }}>{state.viewer === 'admin' ? `${state.owner?.name || 'The member'}'s connections` : 'Your connections'}</div>
           {partners.map(p => (
@@ -186,7 +194,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
         </div>
       )}
 
-      <div style={{ marginTop: '16px' }}>
+      {!viewOnly && <div style={{ marginTop: '16px' }}>
         <div style={{ ...muted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.6px', fontSize: '10.5px', marginBottom: '6px' }}>{connections.length ? 'Mirror to another member' : 'Mirror to a member'}</div>
         <input type="search" name="connect-member-search" autoComplete="off" placeholder="Search by name or member number…" value={q} onChange={e => { setQ(e.target.value); setError(null) }}
           style={formInput} />
@@ -216,7 +224,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {error && <p style={{ fontSize: '13px', marginTop: '12px', marginBottom: 0, color: '#d93025' }}>{error}</p>}
     </ProfileCard>

@@ -15,12 +15,14 @@ import PFTEngagementTrack from '../components/admin/pft/PFTEngagementTrack'
 import TaxPrioritiesTab from '../components/admin/tax/TaxPrioritiesTab'
 import PaymentContinuationTab from '../components/admin/migration/PaymentContinuationTab'
 import AddGeneralNote from '../components/shared/AddGeneralNote'
+import { NoteThreads } from '../components/shared/NoteThreads'
+import { clientNoteApi, notesAfterAdd, notesAfterRemove, notesAfterUpdate } from '../components/shared/clientNoteApi'
 import { PhaseNotesButton, PhaseNotesPanel, useScrollToLinkedNote } from '../components/shared/PhaseNotes'
 import { NoteText, MentionTextarea, mentionEmails, pickedFromNote } from '../components/shared/MentionTextarea'
 import { VisibilityBadge, noteTint, SaveVisibilityButtons, MemberBadge, isMemberNote } from '../components/shared/NoteVisibility'
 import { CiqListSkeleton, ClientHeaderSkeleton, ClientProfileTabSkeleton, Map1TrackSkeleton, PFTTrackSkeleton, PaymentsTabSkeleton, PipMeetingsListSkeleton, Skeleton, TaxPlanListSkeleton, TaxPlanTrackSkeleton, VaultSectionsSkeleton } from '../components/shared/Skeleton'
 import { HeroAvatar } from '../components/shared/TrackKit'
-import { cardBox, DotText, Field, FieldGrid, formInput, formLabel, Initials, PersonName, ProfileCard, ProfileHero, rememberSettingsReturn, subLabel } from '../components/shared/ProfileKit'
+import { cardBox, DotText, Field, FieldGrid, formInput, formLabel, Initials, PersonName, ProfileCard, ProfileHero, rememberSettingsReturn } from '../components/shared/ProfileKit'
 import { MemberNameLink } from '../components/shared/personLinks'
 import PortalHeader from '../components/shared/PortalHeader'
 import AdminNavBar, { openAdminSection } from '../components/admin/AdminNavBar'
@@ -43,6 +45,9 @@ import Modal, { errorText } from '../components/shared/Modal'
 // Program names as programs.name holds them (single client profile tab strip).
 const HOLISTIC = 'VFO Holistic Planning'
 const PFT = 'Partnership Fast Track'
+// A client note's tab_name -> the page's tab key (as utils/note-mentions.ts TAB_KEYS, edge repo).
+const NOTE_TAB_KEYS = { 'MAP 1': 'map1', 'Regular Priorities': 'regular', 'Tax Priorities': 'tax', 'PIP Meetings': 'pip', 'PFT': 'pft', 'Tailored': 'tailored', 'General Note': 'home' }
+const HOLISTIC_ONLY_TABS = ['map1', 'regular', 'pip']
 const TAILORED = TAILORED_PROGRAM
 const TAX_PLANNING = 'VFO Tax Planning'
 const HOLISTIC_TABS = ['map1', 'regular', 'tax', 'pip']
@@ -72,6 +77,9 @@ export default function ClientDetail() {
   const [initialPlanId] = useState(() => { const v = new URLSearchParams(window.location.search).get('plan'); return v ? parseInt(v) : null })
   // A tag bell (@mentions, 2026-11-13) names the note: the track opens its phase's Notes.
   const [initialNoteId] = useState(() => { const v = new URLSearchParams(window.location.search).get('note'); return v ? parseInt(v) : null })
+  // The note (and its plan / priority) a tab opens at: the link's, or one picked
+  // on the Profile's All Notes (Portal Backlog #85: a note opens where it lives).
+  const [focus, setFocus] = useState(() => ({ noteId: initialNoteId, planId: initialPlanId, trackId: initialTrackId }))
   // Opened from a notification: bell links name the client + tab but no plan,
   // so the tax tab opens the client's one open plan instead of the plan list.
   const [fromBell] = useState(() => new URLSearchParams(window.location.search).get('_from') === 'bell')
@@ -94,6 +102,9 @@ export default function ClientDetail() {
   // theirs) - msm_load_client_home returns { owner_name }. The screen is the owner's
   // member view, view-only, with every money value already masked by the server.
   const [mirror, setMirror] = useState(null)
+  // Client Mirroring loads with the page (Jake 2026-12-10): the card used to look
+  // itself up each time the Profile opened, then push All Notes down when it came.
+  const [connections, setConnections] = useState(null)
 
   // Back URL — prefer state passed via navigate, fallback to admin
   const isMember = location.pathname.startsWith('/member')
@@ -178,7 +189,7 @@ export default function ClientDetail() {
     // Re-opened in the same session: draw the last client page at once, refresh behind it.
     const snap = getLastSeen(loadInputs().snapKey)
     if (snap) {
-      applyLoaded(snap.data, snap.expertsData, snap.notesData)
+      applyLoaded(snap.data, snap.expertsData, snap.notesData, snap.connectionsData)
       setLoading(false)
     }
     loadData(!!snap)
@@ -209,7 +220,7 @@ export default function ClientDetail() {
     return { passedEnrollmentId, passedProgramId, notesAction, snapKey }
   }
 
-  function applyLoaded(data, expertsData, notesData) {
+  function applyLoaded(data, expertsData, notesData, connectionsData = null) {
     setClient(data.client)
     setProgram(data.program)
     // In the one program order (Tax first, 2026-11-26).
@@ -222,6 +233,7 @@ export default function ClientDetail() {
     setSpecialists(expertsData.experts || [])
     setEcosystems(expertsData.ecosystems || [])
     if (notesData) setClientNotes(notesData.notes || [])
+    setConnections(connectionsData?.enabled ? connectionsData : { enabled: false })
   }
 
   async function loadData(silent = false) {
@@ -232,13 +244,14 @@ export default function ClientDetail() {
       // the specialists list it feeds is only used by admin-only surfaces.
       // Notes load alongside the client instead of after it. A notes failure is
       // caught on its own so it never blanks the client, as before.
-      const [data, expertsData, notesData] = await Promise.all([
+      const [data, expertsData, notesData, connectionsData] = await Promise.all([
         callApi('msm_load_client_home', { client_id: parseInt(clientId), enrollment_id: passedEnrollmentId, program_id: passedProgramId }),
         isPlanner ? Promise.resolve({ experts: [], ecosystems: [] }) : loadCachedData(),
         callApi(notesAction, { client_id: parseInt(clientId) }).catch(err => { console.error(err); return null }),
+        callApi('member_client_connections_load', { client_id: parseInt(clientId) }).catch(err => { console.error(err); return null }),
       ])
-      applyLoaded(data, expertsData, notesData)
-      setLastSeen(snapKey, { data, expertsData, notesData })
+      applyLoaded(data, expertsData, notesData, connectionsData)
+      setLastSeen(snapKey, { data, expertsData, notesData, connectionsData })
     } catch (err) { console.error(err) }
     finally { setLoading(false) }
   }
@@ -259,6 +272,26 @@ export default function ClientDetail() {
   function selectProgramTab(p, key) {
     if (p.id !== program?.id) setProgram({ id: p.id, name: p.name })
     setActiveTab(key)
+  }
+
+  // Where a client note lives: its tab, in the program it was written in.
+  // null = on the Profile (a General Note), or a tab this portal does not show.
+  function noteHome(note) {
+    const key = NOTE_TAB_KEYS[note?.tab_name]
+    if (!key || key === 'home') return null
+    const p = (programs || []).find(x => x.name === note.program_name)
+      || (HOLISTIC_ONLY_TABS.includes(key) ? (programs || []).find(x => x.name === 'VFO Holistic Planning') : null)
+      || program
+    if (!p || !validTabsForProgram(p).includes(key)) return null
+    return { p, key }
+  }
+  function openNote(note) {
+    const home = noteHome(note)
+    if (!home) return false
+    setFocus({ noteId: note.id, planId: note.tax_plan_id || null, trackId: note.priority_track_id || null })
+    selectProgramTab(home.p, home.key)
+    window.scrollTo(0, 0)
+    return true
   }
 
   // A plan's status changed on the Tax tab: refresh only the status in the header.
@@ -322,6 +355,16 @@ export default function ClientDetail() {
   useEffect(() => {
     if (!loading && client && !program && PROGRAM_TABS.includes(activeTab)) setActiveTab('home')
   }, [loading, client, program, activeTab])
+
+  // A note link that landed on the Profile (no tab, or a tab the page fell back
+  // from) opens the note where it lives, once.
+  const linkOpenedRef = useRef(false)
+  useEffect(() => {
+    if (linkOpenedRef.current || !initialNoteId || loading || !client || activeTab !== 'home' || !clientNotes?.length) return
+    linkOpenedRef.current = true
+    const note = clientNotes.find(n => n.id === initialNoteId)
+    if (note) openNote(note)
+  }, [initialNoteId, loading, client, activeTab, clientNotes, programs])
 
   function handleTabSelect(key) {
     setActiveTab(key)
@@ -469,7 +512,7 @@ export default function ClientDetail() {
         {loading ? (
           // Each tab draws its own shape; a program tab (a plan / track link) its track
           // or list, so the profile never flashes first.
-          <ClientTabSkeleton tab={activeTab} readOnly={isMember} planner={isPlanner} openPlan={!!initialPlanId || fromBell} phoneRows={isMember && isPhone} sectionStyle={sectionStyle} />
+          <ClientTabSkeleton tab={activeTab} readOnly={isMember} planner={isPlanner} openPlan={!!initialPlanId || fromBell} sectionStyle={sectionStyle} />
         ) : !client ? (
           // The load failed (network, timeout, a deleted client): say so instead of
           // drawing the tabs, which read client.id and crashed the page to blank
@@ -480,13 +523,9 @@ export default function ClientDetail() {
           </div>
         ) : (
           <>
-            {activeTab === 'home' && <ClientHome initialNoteId={initialNoteId} client={client} contacts={contacts} onUpdate={() => loadData(true)} onReloadContacts={reloadContacts} sectionStyle={sectionStyle} readOnly={isMember || isPlanner} plannerMode={isPlanner} directMode={isDirect} memberCanAdd={memberCanAddNotes} contactsEditable={contactsEditable} memberOwnView={isMember && !isMirror} notes={clientNotes} onNotesChange={setClientNotes} program={program}
-              portalCard={isMember && portalAccess !== undefined && client ? <MemberPortalAccessCard key={client.id} client={client} portalAccess={portalAccess} onSent={setPortalAccess} ciqLicence={tier1Own ? null : ciqLicence} sectionStyle={sectionStyle} readOnly={isAdmin} /> : null}
-              mirroringCard={(isMember || isAdmin) && client ? <ClientConnectedMembersCard key={`conn-${client.id}`} clientId={client.id} sectionStyle={sectionStyle} onLeft={() => navigate('/member')} /> : null} />}
-            {/* The admin view keeps the Client Portal card at the bottom; the member's sits above Client Mirroring. */}
-            {activeTab === 'home' && isAdmin && portalAccess !== undefined && client && (
-              <MemberPortalAccessCard key={client.id} client={client} portalAccess={portalAccess} onSent={setPortalAccess} ciqLicence={tier1Own ? null : ciqLicence} sectionStyle={sectionStyle} readOnly={isAdmin} />
-            )}
+            {activeTab === 'home' && <ClientHome initialNoteId={focus.noteId} onOpenNote={openNote} canOpenNote={(n) => !!noteHome(n)} client={client} contacts={contacts} onUpdate={() => loadData(true)} onReloadContacts={reloadContacts} sectionStyle={sectionStyle} readOnly={isMember || isPlanner} plannerMode={isPlanner} directMode={isDirect} memberCanAdd={memberCanAddNotes} contactsEditable={contactsEditable} memberOwnView={isMember && !isMirror} notes={clientNotes} onNotesChange={setClientNotes} program={program}
+              portalCard={portalAccess !== undefined && client ? <MemberPortalAccessCard key={client.id} client={client} portalAccess={portalAccess} onSent={setPortalAccess} ciqLicence={tier1Own ? null : ciqLicence} sectionStyle={sectionStyle} readOnly={isAdmin || isPlanner} /> : null}
+              mirroringCard={client ? <ClientConnectedMembersCard key={`conn-${client.id}`} clientId={client.id} data={connections} onData={setConnections} sectionStyle={sectionStyle} onLeft={() => navigate('/member')} /> : null} />}
             {/* Remove prospect (2026-11-11): the owning member (any tier) or an admin,
                 shown only while the server says nothing has happened to this client. */}
             {activeTab === 'home' && (isAdmin || (isMember && !isMirror)) && (
@@ -506,12 +545,12 @@ export default function ClientDetail() {
                 <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '8px' }}>Assign a PF on the Profile tab before working this client's tracks.</div>
               </div>
             )}
-            {activeTab === 'map1' && program && !pfLocked && !isPlanner && <ClientTrackViewV2 initialNoteId={initialNoteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} notes={clientNotes} onNotesChange={setClientNotes} />}
-            {activeTab === 'pft' && program && !pfLocked && !isPlanner && !isMirror && <PFTEngagementTrack initialNoteId={initialNoteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} />}
-            {activeTab === 'tailored' && program && !pfLocked && !isPlanner && !isMirror && <TailoredRouteTrack initialNoteId={initialNoteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} />}
-            {activeTab === 'regular' && program && !pfLocked && !isPlanner && <RegularPrioritiesTab initialNoteId={initialNoteId} clientId={parseInt(clientId)} programId={program.id} client={client} specialists={specialists} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} initialTrackId={initialTrackId} />}
-            {activeTab === 'tax' && program && !pfLocked && <TaxPrioritiesTab key={program.id} onTaxStatusChange={refreshShownStatus} initialNoteId={initialNoteId} onPlanInOtherProgram={handlePlanInOtherProgram} clientId={parseInt(clientId)} programId={program.id} programName={program.name} client={client} specialists={specialists} ecosystems={ecosystems} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} plannerMode={isPlanner} directMode={isDirect} notes={clientNotes} onNotesChange={setClientNotes} initialPlanId={initialPlanId} openSinglePlan={fromBell} />}
-            {activeTab === 'pip' && program && !pfLocked && !isPlanner && <PipMeetingsTab initialNoteId={initialNoteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} notes={clientNotes} onNotesChange={setClientNotes} />}
+            {activeTab === 'map1' && program && !pfLocked && !isPlanner && <ClientTrackViewV2 initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} notes={clientNotes} onNotesChange={setClientNotes} />}
+            {activeTab === 'pft' && program && !pfLocked && !isPlanner && !isMirror && <PFTEngagementTrack initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} />}
+            {activeTab === 'tailored' && program && !pfLocked && !isPlanner && !isMirror && <TailoredRouteTrack initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} />}
+            {activeTab === 'regular' && program && !pfLocked && !isPlanner && <RegularPrioritiesTab initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} specialists={specialists} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} initialTrackId={focus.trackId} />}
+            {activeTab === 'tax' && program && !pfLocked && <TaxPrioritiesTab key={program.id} onTaxStatusChange={refreshShownStatus} initialNoteId={focus.noteId} onPlanInOtherProgram={handlePlanInOtherProgram} clientId={parseInt(clientId)} programId={program.id} programName={program.name} client={client} specialists={specialists} ecosystems={ecosystems} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} plannerMode={isPlanner} directMode={isDirect} notes={clientNotes} onNotesChange={setClientNotes} initialPlanId={focus.planId} openSinglePlan={fromBell} />}
+            {activeTab === 'pip' && program && !pfLocked && !isPlanner && <PipMeetingsTab initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} notes={clientNotes} onNotesChange={setClientNotes} />}
             {/* memberMode is its own flag, not a relaxed readOnly: a member gets
                 view on all three sections + add on the two client-owned ones,
                 and never share / delete / request-docs / drag-to-move. */}
@@ -532,15 +571,11 @@ export default function ClientDetail() {
   )
 }
 
-function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, sectionStyle, readOnly = false, plannerMode = false, directMode = false, memberCanAdd = false, contactsEditable = false, memberOwnView = false, notes = [], onNotesChange, program, portalCard = null, mirroringCard = null, initialNoteId = null }) {
-  const isPhone = useIsPhone()
+function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, sectionStyle, readOnly = false, plannerMode = false, directMode = false, memberCanAdd = false, contactsEditable = false, memberOwnView = false, notes = [], onNotesChange, program, portalCard = null, mirroringCard = null, initialNoteId = null, onOpenNote = null, canOpenNote = null }) {
   // The member's Profile lists ALL notes they can see, their own phase notes
   // included, under "All Notes" like the admin side (Paxton, 2026-11-13;
   // replaces the 2026-11-12 "team notes only" list).
   const profileNotes = notes
-  const [editingNoteId, setEditingNoteId] = useState(null)
-  const [editNoteText, setEditNoteText] = useState('')
-  const [editPicked, setEditPicked] = useState([])
   // A tag bell on a Profile note (?tab=home&note=<id>) scrolls to it.
   useScrollToLinkedNote(initialNoteId, notes)
   const [status, setStatus] = useState(client?.status || 'pending')
@@ -552,47 +587,22 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
   const [statusSaved, setStatusSaved] = useState(false)
   const [statusNote, setStatusNote] = useState(null)
 
-  async function updateNote(noteId, visibility) {
-    if (!editNoteText.trim()) return
-    try {
-      const text = editNoteText.trim()
-      const result = await callApi('update_client_note', { note_id: noteId, note_text: text, visibility, mentions: mentionEmails(text, editPicked) })
-      const sent = new Set(mentionEmails(text, editPicked))
-      const client_note_mentions = editPicked.filter(p => sent.has(p.email)).map(p => ({ recipient_email: p.email, recipient_name: p.name, recipient_type: p.type }))
-      onNotesChange(notes.map(n => n.id === noteId ? { ...result.note, client_note_mentions } : n))
-      setEditingNoteId(null)
-    } catch (err) { console.error(err) }
-  }
-
-  async function deleteNote(noteId) {
-    try {
-      await callApi('delete_client_note', { note_id: noteId })
-      onNotesChange(notes.filter(n => n.id !== noteId))
-    } catch (err) { console.error(err) }
-  }
-
   // The member's own notes on their All Notes list (2026-11-12): they edit or
   // delete only notes they wrote, through the member_client_note_* actions.
   const memberSession = readOnly && !plannerMode ? getSession() : null
   const ownNote = (note) => !!memberSession && isMemberNote(note) && String(note.author_member_number ?? '') === String(memberSession.member_number ?? '')
-  const [memberNoteError, setMemberNoteError] = useState('')
 
-  async function memberUpdateNote(noteId) {
-    if (!editNoteText.trim()) return
-    setMemberNoteError('')
-    try {
-      const result = await callApi('member_client_note_update', { note_id: noteId, note_text: editNoteText.trim() })
-      onNotesChange(notes.map(n => n.id === noteId ? result.note : n))
-      setEditingNoteId(null)
-    } catch (err) { console.error(err); setMemberNoteError(err.message || 'Your change was not saved. Try again.') }
+  // Every list below is threads (Portal Backlog #85). A first note carries where
+  // it was written, kept in its ... menu: program, tab, phase.
+  const notePlace = (note) => {
+    const bits = [note.program_name, note.tab_name, note.phase_name && note.phase_name !== 'General' ? note.phase_name : null].filter(Boolean)
+    return bits.length ? bits.join(' · ') : null
   }
-
-  async function memberDeleteNote(noteId) {
-    setMemberNoteError('')
-    try {
-      await callApi('member_client_note_delete', { note_id: noteId })
-      onNotesChange(notes.filter(n => n.id !== noteId))
-    } catch (err) { console.error(err); setMemberNoteError(err.message || 'The note was not deleted. Try again.') }
+  const threadProps = {
+    rowPlace: notePlace, focusNoteId: initialNoteId, onOpen: onOpenNote, canOpen: canOpenNote,
+    onAdded: (n) => onNotesChange(notesAfterAdd(notes, n)),
+    onUpdated: (n) => onNotesChange(notesAfterUpdate(notes, n)),
+    onRemoved: (n) => onNotesChange(notesAfterRemove(notes, n)),
   }
 
   async function savePf() {
@@ -605,9 +615,6 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
     } catch (err) { console.error(err) }
     finally { setSavingPf(false) }
   }
-  // The two one-line cards (status, PF): shorter than a full card (Jake, 2026-11-23).
-  const noteRow = note => ({ padding: '11px 14px', marginBottom: '8px', borderRadius: '12px', border: '1px solid var(--vfo-border-soft)', background: noteTint(note.visibility) })
-
   // One automatic status (2026-11-23): only Lost is set by hand. shown_status is sent
   // while the switch is On; without it the three-way dropdown stays.
   const auto = client?.shown_status !== undefined && client?.shown_status !== null
@@ -662,48 +669,26 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
   const fieldLabel = { fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.8px', color: 'var(--vfo-faint)', textTransform: 'uppercase' }
   const fieldValue = { fontSize: '15px', color: 'var(--vfo-ink)', fontWeight: 600, marginTop: '5px', wordBreak: 'break-word' }
   const initials = (first, last) => `${(first || '')[0] || ''}${(last || '')[0] || ''}`.toUpperCase()
-  // Phone, read-only (a member): ONE card of label / value rows. The status is
-  // already beside the client's number in the hero, and a card holding only the
-  // PF's name was a card for one value (2026-10-28).
-  const phoneRows = isPhone && readOnly
   // The member's Profile is view-only by design, not locked (2026-11-11): each card
   // says who changes it.
-  const vfoNote = { marginTop: phoneRows ? '10px' : '12px', fontSize: '12.5px', color: 'var(--vfo-muted)', lineHeight: 1.5 }
-  const pfText = client?.pf_member_number ? `${client?.assigned_pf || '—'} (Member — Direct)` : (client?.assigned_pf || '—')
+  const vfoNote = { marginTop: '12px', fontSize: '12.5px', color: 'var(--vfo-muted)', lineHeight: 1.5 }
 
   return (
     <div>
-      {/* Contact info — full width across the top. On a phone the status + PF
-          boxes fold into this one (one tile each). */}
+      {/* One Profile order in every portal (Jake 2026-12-10): 1 Contact Info,
+          2 Client Status + Proactive Facilitator, 3 Additional Contacts, 4 Client
+          Portal, 5 Client Mirroring, 6 All Notes. Only who can change what
+          differs: a tax planner sees Client Portal and Client Mirroring view-only. */}
       <ProfileCard icon="contacts" title="Contact Info">
         <FieldGrid min={360} phoneCols={1}>
           <Field label="Email" nowrap>{client?.email}</Field>
           <Field label="Phone">{client?.phone}</Field>
-          {phoneRows && <Field label="Proactive Facilitator">{pfText}</Field>}
         </FieldGrid>
-        {readOnly && !contactsEditable && contacts?.length > 0 && <div style={{ marginTop: '18px' }}>
-          <div style={{ ...subLabel, marginBottom: '9px' }}>Additional Contacts</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(360px, 100%), 1fr))', gap: '8px' }}>
-            {contacts.map(c => (
-              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '11px', padding: '10px 13px', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', background: 'var(--vfo-input)', minWidth: 0 }}>
-                {!isPhone && <Initials name={`${c.first_name || ''} ${c.last_name || ''}`} size={32} />}
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--vfo-ink)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span>{c.first_name} {c.last_name}</span>
-                    {c.cc_on_emails && <span style={ccBadgeStyle}>Cc'd on client emails</span>}
-                    {c.use_in_greeting && <span style={ccBadgeStyle}>Included in greeting</span>}
-                  </div>
-                  {c.email && <div title={c.email} style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.email}</div>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>}
-        {memberOwnView && <div style={vfoNote}>Please contact us to edit this client's details.{phoneRows ? ' Status and Proactive Facilitator are managed by VFO Services.' : ''}</div>}
+        {memberOwnView && <div style={vfoNote}>Please contact us to edit this client's details.</div>}
       </ProfileCard>
 
       {/* Status + assigned PF — side by side. */}
-      {!phoneRows && <div style={{ display: 'flex', gap: '16px', alignItems: 'stretch', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '16px', alignItems: 'stretch', flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 300px', minWidth: '260px', display: 'flex' }}>
           <ProfileCard icon="flag" title="Client Status" style={{ flex: 1, minWidth: 0 }}>
             {readOnly
@@ -752,55 +737,26 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
             {memberOwnView && <div style={vfoNote}>Assigned by VFO Services.</div>}
           </ProfileCard>
         </div>
-      </div>}
+      </div>
 
-      {/* Admins manage Additional Contacts right here on the Profile tab. A
-          Tier 2 member gets the editing card on any client they own (2026-11-11;
-          Direct clients only before) — name/email only, the Cc switches stay
-          admin-only (isAdmin off). Planners, mirrored and Tier 1 members get the
-          read-only list in Contact Info instead. */}
-      {!readOnly && <ClientAdditionalContacts client={client} contacts={contacts} onReloadContacts={onReloadContacts} sectionStyle={sectionStyle} isAdmin />}
-      {readOnly && contactsEditable && <ClientAdditionalContacts client={client} contacts={contacts} onReloadContacts={onReloadContacts} sectionStyle={sectionStyle} />}
+      {/* Additional Contacts is always its own card (Jake 2026-12-10). Admins
+          manage it with the Cc switches; a Tier 2 member edits name/email on a
+          client they own (2026-11-11); planners, mirrored and Tier 1 members see
+          it view-only. */}
+      <ClientAdditionalContacts client={client} contacts={contacts} onReloadContacts={onReloadContacts} sectionStyle={sectionStyle}
+        isAdmin={!readOnly} viewOnly={readOnly && !contactsEditable} />
 
-      {/* Above every notes card (Jake, 2026-11-02): the member's Client Portal
-          card, then Client Mirroring. */}
       {portalCard}
       {mirroringCard}
 
       {/* Notes — full width so long threads use the whole row. */}
       {!readOnly && (
         <ProfileCard icon="note" title="All Notes" sub={`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`}>
-          <div style={{ display: 'flex', marginBottom: notes.length ? '14px' : 0 }}>
+          <div style={{ display: 'flex', marginBottom: '14px' }}>
             <AddGeneralNote stacked clientId={client.id} notes={notes} onNotesChange={onNotesChange} programName={program?.name || null} />
           </div>
-          {notes.map(note => (
-            <div key={note.id} data-note-id={note.id} style={noteRow(note)}>
-              {editingNoteId === note.id ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <MentionTextarea value={editNoteText} onChange={e => setEditNoteText(e.target.value)} tabName={note.tab_name} picked={editPicked} onPickedChange={setEditPicked} rows={2} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(0,149,255,0.4)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '13px', fontFamily: 'Inter, sans-serif', resize: 'vertical' }} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
-                    <SaveVisibilityButtons onSave={(v) => updateNote(note.id, v)} disabled={!editNoteText.trim()} size="sm" hint={false} />
-                    <button onClick={() => setEditingNoteId(null)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--vfo-border-mid)', background: 'transparent', color: 'var(--vfo-muted)', fontSize: '11px', cursor: 'pointer' }}>Cancel</button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: '1.5', marginBottom: '6px', whiteSpace: 'pre-wrap' }}><NoteText note={note} /></div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{note.created_by}</span>
-                    <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>·</span>
-                    <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{formatDate(note.created_at)}</span>
-                    {isMemberNote(note) ? <MemberBadge /> : <VisibilityBadge visibility={note.visibility} />}
-                    {note.program_name && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(27,146,84,0.12)', color: 'var(--vfo-success-text)', fontWeight: 600, border: '1px solid rgba(27,146,84,0.2)' }}>{note.program_name}</span>}
-                    <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0,149,255,0.12)', color: '#0095ff', fontWeight: 600, border: '1px solid rgba(0,149,255,0.2)' }}>{note.tab_name}</span>
-                    {note.phase_name !== 'General' && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-chip)', color: 'var(--vfo-muted)' }}>{note.phase_name}</span>}
-                    {!isMemberNote(note) && <button onClick={() => { setEditingNoteId(note.id); setEditNoteText(note.note_text); setEditPicked(pickedFromNote(note)) }} style={{ padding: '2px 8px', borderRadius: '4px', border: 'none', background: 'transparent', color: '#0095ff', fontWeight: 600, fontSize: '11px', cursor: 'pointer' }}>Edit</button>}
-                    <button onClick={() => deleteNote(note.id)} style={{ padding: '2px 8px', borderRadius: '4px', border: 'none', background: 'transparent', color: '#e74c3c', fontWeight: 600, fontSize: '11px', cursor: 'pointer' }}>Delete</button>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
+          <NoteThreads notes={notes} api={clientNoteApi({ clientId: client.id })} withVisibility mentionTab={(n) => n.tab_name}
+            canEdit={(n) => !isMemberNote(n)} {...threadProps} />
         </ProfileCard>
       )}
 
@@ -808,21 +764,8 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
           same rows as the admin block but with no composer / edit / delete. */}
       {readOnly && plannerMode && (
         <ProfileCard icon="note" title="All Notes" sub={`${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`}>
-          {notes.length === 0 && <div style={{ fontSize: '13px', color: 'var(--vfo-muted)' }}>No notes yet.</div>}
-          {notes.map(note => (
-            <div key={note.id} data-note-id={note.id} style={noteRow(note)}>
-              <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: '1.5', marginBottom: '6px', whiteSpace: 'pre-wrap' }}><NoteText note={note} /></div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{note.created_by}</span>
-                <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>·</span>
-                <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{formatDate(note.created_at)}</span>
-                {isMemberNote(note) ? <MemberBadge /> : <VisibilityBadge visibility={note.visibility} />}
-                {note.program_name && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(27,146,84,0.12)', color: 'var(--vfo-success-text)', fontWeight: 600, border: '1px solid rgba(27,146,84,0.2)' }}>{note.program_name}</span>}
-                {note.tab_name && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0,149,255,0.12)', color: '#0095ff', fontWeight: 600, border: '1px solid rgba(0,149,255,0.2)' }}>{note.tab_name}</span>}
-                {note.phase_name !== 'General' && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-chip)', color: 'var(--vfo-muted)' }}>{note.phase_name}</span>}
-              </div>
-            </div>
-          ))}
+          <NoteThreads notes={notes} api={clientNoteApi({ clientId: client.id })} withVisibility mentionTab={(n) => n.tab_name}
+            canEdit={() => false} canDelete={() => false} canReply={() => false} emptyText="No notes yet." {...threadProps} />
         </ProfileCard>
       )}
 
@@ -835,42 +778,15 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
       {readOnly && !plannerMode && (directMode || memberCanAdd || profileNotes.length > 0) && (
         <ProfileCard icon="note" title="All Notes" sub={`${profileNotes.length} ${profileNotes.length === 1 ? 'note' : 'notes'}`}>
           {(directMode || memberCanAdd) && (
-            <div style={{ display: 'flex', marginBottom: profileNotes.length ? '14px' : 0 }}>
+            <div style={{ display: 'flex', marginBottom: '14px' }}>
               {directMode
                 ? <DirectAddNote clientId={client.id} notes={notes} onNotesChange={onNotesChange} programName={program?.name || null} />
                 : <AddGeneralNote memberMode stacked clientId={client.id} notes={notes} onNotesChange={onNotesChange} programName={program?.name || null} />}
             </div>
           )}
-          {memberNoteError && <div style={{ fontSize: '12px', color: '#e74c3c', margin: '8px 0' }}>{memberNoteError}</div>}
-          {(directMode || memberCanAdd) && profileNotes.length === 0 && <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '10px' }}>No notes yet.</div>}
-          {profileNotes.map(note => (
-            <div key={note.id} style={noteRow(note)}>
-              {editingNoteId === note.id ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <textarea value={editNoteText} onChange={e => setEditNoteText(e.target.value)} rows={2} maxLength={5000} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(0,149,255,0.4)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '13px', fontFamily: 'Inter, sans-serif', resize: 'vertical' }} />
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
-                    <button onClick={() => memberUpdateNote(note.id)} disabled={!editNoteText.trim()} style={{ padding: '6px 12px', borderRadius: '8px', background: !editNoteText.trim() ? 'rgba(27,146,84,0.4)' : 'linear-gradient(135deg, #1b9254 0%, #23b268 100%)', border: 'none', boxShadow: !editNoteText.trim() ? 'none' : '0 2px 8px rgba(27,146,84,0.28)', color: '#fff', fontSize: '11px', cursor: !editNoteText.trim() ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', fontFamily: 'Inter, sans-serif' }}>Save</button>
-                    <button onClick={() => setEditingNoteId(null)} style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid var(--vfo-border-mid)', background: 'transparent', color: 'var(--vfo-muted)', fontSize: '11px', cursor: 'pointer' }}>Cancel</button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: '1.5', marginBottom: '6px', whiteSpace: 'pre-wrap' }}>{note.note_text}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{note.created_by}</span>
-                    <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>·</span>
-                    <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{formatDate(note.created_at)}</span>
-                    {isMemberNote(note) && <MemberBadge />}
-                    {note.program_name && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(27,146,84,0.12)', color: 'var(--vfo-success-text)', fontWeight: 600, border: '1px solid rgba(27,146,84,0.2)' }}>{note.program_name}</span>}
-                    {note.tab_name && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0,149,255,0.12)', color: '#0095ff', fontWeight: 600, border: '1px solid rgba(0,149,255,0.2)' }}>{note.tab_name}</span>}
-                    {note.phase_name && note.phase_name !== 'General' && <span style={{ fontSize: '10px', padding: '2px 8px', borderRadius: '999px', background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-chip)', color: 'var(--vfo-muted)' }}>{note.phase_name}</span>}
-                    {ownNote(note) && <button onClick={() => { setEditingNoteId(note.id); setEditNoteText(note.note_text) }} style={{ padding: '2px 8px', borderRadius: '4px', border: 'none', background: 'transparent', color: '#0095ff', fontWeight: 600, fontSize: '11px', cursor: 'pointer' }}>Edit</button>}
-                    {ownNote(note) && <button onClick={() => memberDeleteNote(note.id)} style={{ padding: '2px 8px', borderRadius: '4px', border: 'none', background: 'transparent', color: '#e74c3c', fontWeight: 600, fontSize: '11px', cursor: 'pointer' }}>Delete</button>}
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
+          <NoteThreads notes={profileNotes} api={clientNoteApi({ clientId: client.id, memberMode: true })} memberMode withKinds={false}
+            canEdit={ownNote} canDelete={ownNote} canReply={(n) => memberCanAdd && n.visibility === 'shared'}
+            emptyText={(directMode || memberCanAdd) ? 'No notes yet.' : ''} {...threadProps} />
         </ProfileCard>
       )}
     </div>
@@ -977,12 +893,12 @@ function ClientDetails({ client, onUpdate, onSaved, sectionStyle }) {
 
 // Additional Contacts card — lives on the client Profile (home) tab for admins
 // (moved off Edit Profile 2026-09-16 so it is always visible, empty or not).
-// Members and planners see the read-only list inside ClientHome's Contact Info
-// card instead. A Tier 2 member gets this card on any client they own (Direct
+// Planners, mirrored and Tier 1 members get it view-only (viewOnly: no + Add,
+// Edit or Remove; 2026-12-10, it was a list inside Contact Info). A Tier 2 member gets this card on any client they own (Direct
 // clients since unit 2 phase 5, every own client since 2026-11-11; isAdmin=false:
 // name/email add/edit/remove, no Cc switches) — the three msm_*_client_contact
 // handlers re-prove ownership server-side.
-function ClientAdditionalContacts({ client, contacts = [], onReloadContacts, sectionStyle, isAdmin = false }) {
+function ClientAdditionalContacts({ client, contacts = [], onReloadContacts, sectionStyle, isAdmin = false, viewOnly = false }) {
   const isPhone = useIsPhone()
   const [contactStatus, setContactStatus] = useState('')
   const [showAddContact, setShowAddContact] = useState(false)
@@ -1111,7 +1027,7 @@ function ClientAdditionalContacts({ client, contacts = [], onReloadContacts, sec
   return (
       <ProfileCard icon="contacts" title="Additional Contacts"
         sub={isAdmin ? <>People on this client's side. With <strong>Cc on all client emails</strong> switched on, a contact is Cc'd on every portal email addressed to this client; <strong>Include in the greeting</strong> also names them in the salutation.</> : null}
-        action={<button onClick={() => setShowAddContact(!showAddContact)} style={{ ...btnPrimary, ...BTN_SMALL }}>+ Add</button>}>
+        action={viewOnly ? null : <button onClick={() => setShowAddContact(!showAddContact)} style={{ ...btnPrimary, ...BTN_SMALL }}>+ Add</button>}>
 
         {showAddContact && (
           <div style={{ padding: '16px', background: 'var(--vfo-input)', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', marginBottom: '14px' }}>
@@ -1182,8 +1098,8 @@ function ClientAdditionalContacts({ client, contacts = [], onReloadContacts, sec
                       </>
                     )
                   })()}
-                  <button onClick={() => startEdit(c)} style={{ ...btnSecondary, ...BTN_SMALL }}>Edit</button>
-                  <button onClick={() => deleteContact(c.id)} style={{ ...btnDanger, ...BTN_SMALL }}>Remove</button>
+                  {!viewOnly && <button onClick={() => startEdit(c)} style={{ ...btnSecondary, ...BTN_SMALL }}>Edit</button>}
+                  {!viewOnly && <button onClick={() => deleteContact(c.id)} style={{ ...btnDanger, ...BTN_SMALL }}>Remove</button>}
                 </div>
               </div>
             )}
@@ -1261,7 +1177,7 @@ function RemoveProspect({ client, isAdmin, onRemoved }) {
 
 // The client page's body while it loads, by the tab it is heading to. `openPlan` = a
 // link or bell that opens one plan / track rather than the tab's list.
-function ClientTabSkeleton({ tab, readOnly, planner, openPlan, phoneRows, sectionStyle }) {
+function ClientTabSkeleton({ tab, readOnly, planner, openPlan, sectionStyle }) {
   if (tab === 'map1') return <Map1TrackSkeleton readOnly={readOnly} />
   if (tab === 'pft') return <PFTTrackSkeleton readOnly={readOnly} />
   if (tab === 'tailored') return <PFTTrackSkeleton phases={[1, 1]} readOnly={readOnly} />
@@ -1271,5 +1187,5 @@ function ClientTabSkeleton({ tab, readOnly, planner, openPlan, phoneRows, sectio
   if (tab === 'ciq') return <CiqListSkeleton single />
   if (tab === 'vault') return <VaultSectionsSkeleton sections={3} />
   if (tab === 'payments') return <div style={sectionStyle}><PaymentsTabSkeleton /></div>
-  return <ClientProfileTabSkeleton phoneRows={phoneRows} />
+  return <ClientProfileTabSkeleton />
 }

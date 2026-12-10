@@ -1,6 +1,7 @@
 import { VisibilityBadge, noteTint } from './NoteVisibility'
 import { btnDanger, BTN_SMALL } from './buttonStyles'
 import { formatDate } from '../../lib/dates'
+import { buildThreads, NoteKindMark } from './NoteThreads'
 
 // The MSM Home pieces shared by the admin's and the member's view (2026-11-26), so
 // the two read the same.
@@ -53,19 +54,37 @@ export function LinkTile({ children, onClick }) {
 // tinted and badged Internal / Shared. Member: the shared ones the server sends.
 // `hideProgram` drops the program pill when the list is one program's own.
 export function ProgramNotesList({ notes, showVisibility = false, hideProgram = false, emptyText = 'No program notes yet.' }) {
-  if (!notes.length) return <div style={{ color: 'var(--vfo-muted)', fontSize: '13.5px' }}>{emptyText}</div>
+  // Replies sit under the note they answer (Portal Backlog #85).
+  const threads = buildThreads(notes)
+  if (!threads.length) return <div style={{ color: 'var(--vfo-muted)', fontSize: '13.5px' }}>{emptyText}</div>
+  const byline = (note) => (
+    <>
+      <span>{note.created_by}</span>
+      <span>·</span>
+      <span>{formatDate(note.created_at)}</span>
+    </>
+  )
   return (
     <div style={{ display: 'grid', gap: '8px' }}>
-      {notes.map(note => (
+      {threads.map(({ starter: note, replies }) => (
         <div key={note.id} style={{ ...tile, background: showVisibility ? noteTint(note.visibility) : tile.background }}>
           <div style={{ fontSize: '13.5px', color: 'var(--vfo-ink)', lineHeight: 1.55, marginBottom: '6px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{note.note_text}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '12px', color: 'var(--vfo-muted)' }}>
-            <span>{note.created_by}</span>
-            <span>·</span>
-            <span>{formatDate(note.created_at)}</span>
+            {byline(note)}
             {note.program_name && !hideProgram && <span style={{ fontSize: '10.5px', padding: '2px 8px', borderRadius: '999px', background: 'rgba(0,149,255,0.12)', color: 'var(--vfo-accent-text)', fontWeight: 600 }}>{note.program_name}</span>}
+            {showVisibility && <NoteKindMark kind={note.note_kind} />}
             {showVisibility && <VisibilityBadge visibility={note.visibility} />}
           </div>
+          {replies.length > 0 && (
+            <div style={{ marginTop: '8px', paddingLeft: '10px', borderLeft: '2px solid var(--vfo-border-chip)', display: 'grid', gap: '6px' }}>
+              {replies.map(r => (
+                <div key={r.id}>
+                  <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.note_text}</div>
+                  <div style={{ display: 'flex', gap: '8px', fontSize: '11.5px', color: 'var(--vfo-muted)' }}>{byline(r)}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </div>

@@ -333,7 +333,7 @@ export function ClientHeaderSkeleton() {
 }
 
 // The client page's Profile tab: Contact Info, Status beside Proactive Facilitator,
-// Additional Contacts, notes. (A member's phone folds the pair into Contact Info.)
+// Additional Contacts, notes (every portal, every screen size, since 2026-12-10).
 export function ClientProfileTabSkeleton({ notes = true, phoneRows = false }) {
   const card = { flex: 1, minWidth: 0 }
   return (
