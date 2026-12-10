@@ -144,7 +144,7 @@ A **collapsed, superadmin-only "Move plans to ERT Stripe"** section at the botto
   ever **grows** with delay. Nothing is mischarged — `/membership-pay` and Checkout both
   recompute live — but **the emailed figure is stale the moment it is sent**. Since 2026-08-10 the
   admin preview states "Based on payment today", names the **cliff date** and the amount after it
-  (`catchUpCliff` in `MembershipFeesPanel.jsx`), and reports **"last charge <date>"** rather than
+  (`catchUpCliff` in `MembershipFeesPanel.jsx`), and reports **"last charge &lt;date&gt;"** rather than
   "until renewal" (an *ahead* transfer stops billing weeks before the renewal). The monthly
   template warns that a later setup means a larger first payment; it still quotes a hard number.
   **A charge date landing EXACTLY on the renewal 15th is dropped** by the `untilExclusive` cap and
@@ -243,14 +243,14 @@ A **collapsed, superadmin-only "Move plans to ERT Stripe"** section at the botto
   claims `ending_on` = the last day the final payment covers (Jan 4 -> Feb 3) + `auto_renew=false`,
   cancels every scheduled row after the final payment, and drafts **`MEMBERSHIP_end_of_membership|early`**
   (Send, Cc Tray, Bcc Paul + Anton; migration `20261120200000`). From then on the card shows a rose
-  *Ends <date>* pill and hides Pause, next year's terms and the auto-renew toggle (the handlers refuse
+  *Ends &lt;date&gt;* pill and hides Pause, next year's terms and the auto-renew toggle (the handlers refuse
   them too). **Sweep pass 3b** terminates it once `ending_on` has passed AND no row is still
   `scheduled` / `processing` / `missed` / `declined`, so a failed final payment can still be paid from
   the pay-now link (`setup-checkout` refuses a terminated plan). **Receipts** never count `canceled`
   rows (`invoice-receipt.ts` filters them out of the year; before this a cancelled month still
   counted as "remaining"), and an ending plan's receipt says when it ends instead of when it renews:
-  *"Your final payment of $X will be collected automatically on <date>. Your membership ends on <date>."*
-  / *"That is your final membership payment. Your membership ends on <date>."* Row pills: *Scheduled*
+  *"Your final payment of $X will be collected automatically on &lt;date&gt;. Your membership ends on &lt;date&gt;."*
+  / *"That is your final membership payment. Your membership ends on &lt;date&gt;."* Row pills: *Scheduled*
   slate `#5b6b8c`, *Canceled* pale grey `#8a94a6`, *Waived* grey `#6b7280`.
 - **Update payment method**: an active plan's same `/membership-pay` link becomes an
   "Update Your Payment Method" page (the failed-email button target) — **save-only when nothing is
@@ -350,8 +350,8 @@ A **collapsed, superadmin-only "Move plans to ERT Stripe"** section at the botto
    switches `members.suspended` OFF** if it is on — any suspension, whatever its original reason (the
    portal records none; Jake's decision) — with the FYI bell **`MEMBERSHIP_arrears_suspension_lifted`**
    (Jake; migration `20260923120000_membership_arrears_suspension_lifted_rule.sql`). `paused` is never
-   touched. It then **re-reads the member row** and, only when `memberHoldReason` finds **no reason
-   left** (a `paused` toggle still holds — #240), calls `releaseHeldMemberPayouts(member_number)`,
+   touched here (a pause ends only on its own date, pass 2b, or by hand). It then **re-reads the member row** and, only when `memberHoldReason` finds **no reason
+   left** (a Paused member still holds — #240), calls `releaseHeldMemberPayouts(member_number)`,
    which HTTP-chains `automation_CONTRACT_revshare` / `automation_TAX_revshare` /
    `automation_PIP_revshare` / `specialist_revenue_payout` for every leg parked by the standing hold.
    The summary carries **`arrears_cleared`**, **`suspensions_lifted`** and **`payouts_released`**
@@ -662,8 +662,23 @@ summary appends `· <type>` after the next-year figures plus `· Sandbox` when `
 
 ## Pause Membership Payments (added 2026-08-04, v702–v703)
 
-**A pause means exactly three things and nothing else:** the member skips N months of charging,
-every remaining payment moves N months later, and the membership year ends N months later.
+**One "Paused" (2026-12-10, Issue #743).** Until then the member profile's *Paused* switch
+(`members.paused`) only held revenue share payouts and never stopped a charge, while this button
+stopped the charges and set nothing on the member, and both read "Paused" on screen. A member was
+switched to Paused on the profile expecting billing to stop, and the nightly charge still ran. Now
+pausing a member whose membership the portal bills **always** does both, from either place:
+
+| Where | What happens |
+|---|---|
+| Accounting card, **Pause Membership Payments** | `membership_pause` shifts the schedule (below) AND sets `members.paused = true` and `members.paused_until` = the first payment due after the pause (`resume_due_date`); with nothing left to move, today + N months. A second pause keeps the LATER date. No extra prompt. |
+| Profile, the **Paused** switch | `member_profile_load` returns `membership_pause` to admins (`utils/membership-pausable.ts`, the same refusal rules as the handler). A billed member (`can_pause`): switching on opens `PauseMemberModal` (months 1–12, the preview's *Paused until* + new renewal date, **no "payouts only" choice**) which calls `membership_pause`. Anyone else (no portal membership, old system, Growth Credits, month to month, ending early): the switch is the hand-set payouts hold it always was, and its hint gives the reason. A billed member needs the Accounting grant to pause (the handler's gate); without it the switch is locked. |
+| While it runs | The profile switch is locked: *"Membership payments are paused and revenue share payouts are held until &lt;date&gt;. It ends by itself then."* `member_profile_save` never writes `paused_until`, drops `paused` while a pause runs (a stale form cannot end it), clears a past `paused_until` when Paused is switched off by hand, and refuses turning a billed member Paused without the months. There is no end-early. |
+| The end date | The membership sweep's **pass 2b** (before the charge pass) sets `paused = false`, `paused_until = NULL` on every member whose date has come, and calls `releaseHeldMemberPayouts` when `memberHoldReason` finds no other hold. A hand-set pause (`paused_until` NULL) is never touched. |
+| On screen | The Accounting card shows ONE tag, **"Paused until &lt;date&gt;"** (or "Paused" for a hand-set one), in `STANDING_COLORS.Paused`; the old amber "Payments paused" tag is gone. The `kind='pause'` rows keep their "Paused" status. |
+
+**A pause means exactly four things and nothing else:** the member skips N months of charging,
+every remaining payment moves N months later, the membership year ends N months later, and the
+member is Paused (payouts held) until the payments start again.
 **The plan stays `status='active'` throughout** — a pause is purely a schedule-shape change plus a
 `renewal_date` shift, so nothing keyed off `plan.status` (the charge pass, the notice pass,
 terminate/cancel eligibility) has to learn a new state. `membership_pause` **was superadmin-only
@@ -701,8 +716,9 @@ member is warned again for the new renewal date.
 **Preview is the same code path with no writes.** The panel's inline pause form auto-calls
 `membership_pause` with `preview: true` (request-token guarded against races) and renders
 *"Payments continue on &lt;date&gt;"* — or *"No upcoming payments this year — only the renewal date
-moves"* — plus *"Renewal date moves X → Y"* and *"(N upcoming payments will each move N months
-later)"*. Committing goes through the panel's `run()` helper behind a `window.confirm`. A
+moves"* — plus *"Renewal date moves X → Y"*, *"The member is Paused until &lt;date&gt;: their revenue
+share payouts are held until then"* (the preview returns `paused_until`) and *"(N upcoming payments
+will each move N months later)"*. Committing goes through the panel's `run()` helper behind a `window.confirm`. A
 partial-failure error message states exactly what was and was not applied.
 
 **In the ledger UI**, a `kind='pause'` row renders as `period_label` / date / — / — /
@@ -710,9 +726,9 @@ partial-failure error message states exactly what was and was not applied.
 counter, payable, missed and the Outstanding section — already excluded them naturally. `bucketByYear`
 was **rewritten to group by `year_start`** (falling back to the legacy 12-month windows only when
 `year_start` is NULL), with the label's end derived from the group's last `due_date` floored at
-start + 11 months — otherwise a paused year's rows spill out of a fixed 12-month bucket. An amber
-**"Payments paused"** header pill shows when any pause marker is due today or later; it is
-**distinct from the pre-existing `members.paused` "Paused" pill** and the two can appear together.
+start + 11 months — otherwise a paused year's rows spill out of a fixed 12-month bucket. The header
+shows ONE **"Paused until &lt;date&gt;"** tag when the member is Paused or any pause marker is due today or
+later (the separate "Payments paused" pill was removed 2026-12-10, #743).
 
 **Pauses stack.** A second pause re-runs the same shift against the already-shifted schedule and
 writes a second audit row — verified live with a 3-month pause followed by a 2-month one.
