@@ -8,6 +8,20 @@
 
 ---
 
+## 2026-12-11 — Auto-Mirror (all of a member's clients) + the member Cc'd on the mirror and portal access emails (backlog #80, #92) — by Jake
+
+**Why.** Sarah (Portal Backlog #80): members want to mirror every client to one other member without picking them one by one, and advisors want to see their accountant partners' clients. Jake also asked that the member who acts is copied: on the email telling a member a client was mirrored to them, and on the client's portal access email (#92).
+
+**What changed.**
+- **Cc (backend).** `MEMBER_client_connected` now Cc's the client's owner (`extraCc`, also when an admin mirrored); `CLIENT_portal_access` Cc's the member who sent it (still `skipMemberContacts`, so the member's contacts never get the set-up link; #655 ends the other links once one is used). No template change. The mirror email's code is shared with Auto-Mirror (`sendMirrorEmail` in `utils/client-connections.ts`). [flows/client-mirroring.md](flows/client-mirroring.md) §3, [flows/client-portal.md](flows/client-portal.md) §1.
+- **Auto-Mirror (database).** Migration `20261211180000_auto_mirror.sql`: table `member_auto_mirrors` (deny-all RLS), `client_member_connections.source` gains `'auto'` + `auto_mirror_id`, SQL function `auto_mirror_clients` and trigger `clients_auto_mirror` (every new or moved client, every creation path), template `CLIENT_PORTAL / MEMBER_auto_mirror_on` (Send). [tables/clients.md](tables/clients.md).
+- **Auto-Mirror (backend).** Four actions in `actions/client-connections/auto-mirror.ts`, in no gate list, owner = the session member (admins name one): load, candidates, add (mirrors every current non-accountant client, one email, owner in Cc), remove (the rule and its rows; hand-made mirrors stay). Remove prospect ignores `auto` rows (gotcha #839). The test site's Reset wipes the new table. Action count 762 → 766.
+- **Auto-Mirror (website).** `shared/AutoMirrorCard.jsx`: the member opens it from **Client Overview → Clients** (an **Auto-Mirror** button beside + Add Client, shown at once); the admin sees it on the member profile's Details, loaded with the profile. A client's Client Mirroring card labels these rows **Auto-Mirror**. [flows/client-mirroring.md](flows/client-mirroring.md) §2b, plan decision 119.
+
+**Tested on the test site** (dev server against `vfo-admin-api-jake` v212, migration applied there): security advisor at its baseline; an anon probe read `*/0` from `member_auto_mirrors` and was refused `auto_mirror_clients`; a rolled-back dry run of the trigger (4 clients mirrored at once, a new client mirrored, a PFT client not, a moved client's row ended). Jake's click-through passed: Auto-Mirror on from Client Overview (email + owner Cc in the team inbox), the Auto-Mirror label on a client, PFT not mirrored, a new client mirrored, Remove prospect still works, the single mirror and portal access emails with the member in Cc, Stop keeps a hand-made mirror, the admin turning one on from a member profile, Leave from the receiving side, phone at 390 / 360; then the button and the admin card drawn with their pages. Not exercised, and the live checks: Issue JLathamERT/vfo-edge-functions#755.
+
+---
+
 ## 2026-12-11 — Tax planning fixes: vault layout, returns received on the open plan, Client Overview next step (backlog #90) — by Jake
 
 **Why.** Three things the tax team hit on one live client at once. The client's vault rows ran past the card. The client's returns were in the vault, but the plan still read "Tax returns received" as not done and the reminder email went out, so the member and the client were told to upload what they already had. And Client Overview named a Tax 2 step (*TPOM booked*) as the next action while Tax 1 was still open.
