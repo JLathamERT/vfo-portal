@@ -150,6 +150,8 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
     )
   }
 
+  // 'auto' = made by an Auto-Mirror of all the owner's clients (2026-12-11).
+  const sourceLabel = (source) => source === 'auto' ? 'Auto-Mirror' : source === 'one_off' ? 'One-off connection' : 'Existing connection'
   const connections = state.connections || []
   const partners = state.partners || []
   // A tax planner (2026-12-10): who the client is mirrored to, nothing to change.
@@ -163,7 +165,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
         <div key={c.member_number} style={{ padding: '10px 0', borderBottom: '1px solid var(--vfo-border-soft)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--vfo-ink)' }}>{c.name}</span>
-            <span style={{ ...chip(c.source === 'one_off'), marginLeft: 0 }}>{c.source === 'one_off' ? 'One-off connection' : 'Existing connection'}</span>
+            <span style={{ ...chip(c.source === 'one_off'), marginLeft: 0 }}>{sourceLabel(c.source)}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
             <span style={{ ...muted, minWidth: 0 }}>Mirrored {formatDate(c.connected_at)}{c.connected_by_name ? ` by ${c.connected_by_name}` : ''}</span>
@@ -175,7 +177,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
         <div key={c.member_number} style={row}>
           <span style={{ fontSize: '13px', color: 'var(--vfo-ink)' }}>
             <span style={{ fontWeight: 600 }}>{c.name}</span>
-            <span style={chip(c.source === 'one_off')}>{c.source === 'one_off' ? 'One-off connection' : 'Existing connection'}</span>
+            <span style={chip(c.source === 'one_off')}>{sourceLabel(c.source)}</span>
             <span style={{ ...muted, marginLeft: '10px' }}>Mirrored {formatDate(c.connected_at)}{c.connected_by_name ? ` by ${c.connected_by_name}` : ''}</span>
           </span>
           {!viewOnly && removeControls(c, false)}

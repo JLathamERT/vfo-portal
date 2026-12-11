@@ -6,6 +6,7 @@ import { MemberNameLink } from '../shared/personLinks'
 import { taxDisplayName } from '../shared/taxDisplayNames'
 import { clickableRowStyle, rowHoverProps } from '../shared/rowHover'
 import AddClientForm from '../shared/AddClientForm'
+import AutoMirrorCard from '../shared/AutoMirrorCard'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { statusPillStyle } from '../shared/statusColors'
 import TaxPlanKpiPanel from './tax/TaxPlanKpiPanel'
@@ -17,7 +18,7 @@ import SubTabs, { MiniTabs } from '../shared/SubTabs'
 import { PageHeading } from '../shared/ProfileKit'
 import { formatDate } from '../../lib/dates'
 import { listSelectStyle } from '../shared/ListTable'
-import { btnPrimary } from '../shared/buttonStyles'
+import { btnPrimary, btnSecondary } from '../shared/buttonStyles'
 
 // Client Overview — a mirror of Member Overview, but oriented around clients and
 // their program tracks. Four sub-tabs, each lazily loaded from the backend
@@ -209,7 +210,7 @@ function readView(key) {
 
 // canAddClient (member mode): the "+ Add Client" button on the Clients list, on
 // the member's tax_intake switch ("Members add clients").
-export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddClient = false }) {
+export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddClient = false, canAutoMirror = false }) {
   const navigate = useNavigate()
   const isPhone = useIsPhone()
   const memberMode = mode === 'member'
@@ -223,6 +224,28 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
   const [showAddClient, setShowAddClient] = useState(false)
   const [addedMessage, setAddedMessage] = useState('')
   const [reloadTick, setReloadTick] = useState(0)
+  // Auto-Mirror (2026-12-11, Portal Backlog #80): the button beside + Add Client
+  // opens the card in place, as + Add Client opens its form. It shows at once for a
+  // member who is not corporate (canAutoMirror); member_auto_mirrors_load, read in
+  // the background, hides it only if Auto-Mirror is off for them.
+  const [autoMirror, setAutoMirror] = useState(() => getLastSeen('memberautomirror'))
+  const [showAutoMirror, setShowAutoMirror] = useState(false)
+  const autoMirrorOn = memberMode && canAutoMirror && autoMirror?.enabled !== false
+  useEffect(() => {
+    if (!memberMode || !canAutoMirror) return
+    let alive = true
+    callApi('member_auto_mirrors_load', {})
+      .then(d => { if (alive) { const v = d?.enabled ? d : { enabled: false }; setAutoMirror(v); setLastSeen('memberautomirror', v) } })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [memberMode, canAutoMirror])
+  function autoMirrorChanged(next) {
+    const v = next?.enabled ? next : { enabled: false }
+    setAutoMirror(v); setLastSeen('memberautomirror', v)
+    // Leaving someone's Auto-Mirror takes their clients off this list.
+    freshSections.current.clients = false
+    if (activeSection === 'clients') setReloadTick(t => t + 1)
+  }
   function setActiveSection(key) {
     setActiveSectionState(key)
     try { sessionStorage.setItem(sectionKey, key) } catch { /* private mode */ }
@@ -443,12 +466,25 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
 
   return (
     <div style={wrap}>
-      <PageHeading eyebrow="Clients" title="Client Overview" action={memberMode && canAddClient && activeSection === 'clients' && !showAddClient && (
-        <button type="button" data-tour="add-client" onClick={() => { setAddedMessage(''); setShowAddClient(true) }}
-          style={btnPrimary}>
-          + Add Client
-        </button>
+      <PageHeading eyebrow="Clients" title="Client Overview" action={memberMode && activeSection === 'clients' && !showAddClient && !showAutoMirror && (canAddClient || autoMirrorOn) && (
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {autoMirrorOn && (
+            <button type="button" onClick={() => { setAddedMessage(''); setShowAutoMirror(true) }} style={btnSecondary}>
+              Auto-Mirror
+            </button>
+          )}
+          {canAddClient && (
+            <button type="button" data-tour="add-client" onClick={() => { setAddedMessage(''); setShowAddClient(true) }}
+              style={btnPrimary}>
+              + Add Client
+            </button>
+          )}
+        </div>
       )} />
+
+      {autoMirrorOn && activeSection === 'clients' && showAutoMirror && (
+        <AutoMirrorCard initial={autoMirror?.enabled ? autoMirror : null} onClose={() => setShowAutoMirror(false)} onChange={autoMirrorChanged} />
+      )}
 
       {memberMode && canAddClient && activeSection === 'clients' && showAddClient && (
         <AddClientForm onSave={addClient} onCancel={() => setShowAddClient(false)} profileBase={clientBase} />
@@ -457,7 +493,7 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
         <div style={{ padding: '10px 14px', marginBottom: '16px', background: 'rgba(27,146,84,0.10)', border: '1px solid rgba(27,146,84,0.3)', borderRadius: '8px', color: 'var(--vfo-success-text)', fontSize: '13px' }}>{addedMessage}</div>
       )}
 
-      <SubTabs tabs={sections} active={activeSection} onChange={k => { setShowAddClient(false); setActiveSection(k) }} style={{ marginBottom: '16px' }} />
+      <SubTabs tabs={sections} active={activeSection} onChange={k => { setShowAddClient(false); setShowAutoMirror(false); setActiveSection(k) }} style={{ marginBottom: '16px' }} />
 
       <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
         {/* Phone: the search takes its own row (its hint read in full), Filters + sort share the next. */}

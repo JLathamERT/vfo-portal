@@ -56,6 +56,7 @@ import MemberProfileDetails from '../shared/MemberProfileDetails'
 import StripeAccountField from '../shared/StripeAccountField'
 import { STATUS_COLORS, STANDING_COLORS, statusColor } from '../shared/statusColors'
 import PauseMemberModal from './PauseMemberModal'
+import AutoMirrorCard from '../shared/AutoMirrorCard'
 import { canSeeAdminTab } from './adminTabs'
 
 // Detail-view tab sets. Advisors/accountants get the full set; Strategic Members
@@ -955,6 +956,8 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   const activeTab = activeSection === 'profile_edit' ? 'edit' : activeSection === 'profile_history' ? 'history' : 'details'
   const [typeHistory, setTypeHistory] = useState([])
   const [contacts, setContacts] = useState([])
+  // Auto-Mirror loads with the profile, so its card draws with the page (2026-12-11).
+  const [autoMirror, setAutoMirror] = useState(null)
   // Read-only: computed by the loader from the member's qualifying tax clients
   // and the tax_direct release flag. No control — Direct is never granted here.
   const [directEligibility, setDirectEligibility] = useState(null)
@@ -1100,7 +1103,11 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   async function loadProfile(silent = false) {
     if (!silent) setLoading(true)
     try {
-      const data = await callApi('member_profile_load', { member_number: member.plugin_member_number })
+      const [data, mirror] = await Promise.all([
+        callApi('member_profile_load', { member_number: member.plugin_member_number }),
+        silent ? Promise.resolve(undefined) : callApi('member_auto_mirrors_load', { member_number: member.plugin_member_number }).catch(() => null),
+      ])
+      if (mirror !== undefined) setAutoMirror(mirror)
       loadedEmail.current = data.profile?.email || ''
       loadedStanding.current = { elite_status: data.profile?.elite_status || 'Active', discussing_until: data.profile?.discussing_until || null }
       setProfile(data.profile || { member_number: member.plugin_member_number, first_name: member.name?.split(' ')[0] || '', last_name: member.name?.split(' ').slice(1).join(' ') || '', elite_status: 'Active', member_type: '', email: '', suspended: false, paused: false, revenue_decision: 'Revenue Share', credit_note_eligible: true, stripe_account_id: '', connected_member_number: null, introduced_by_member_number: null, connection_type: '', notes: '' })
@@ -1299,6 +1306,8 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
 
             <MemberAdditionalContacts memberNumber={member.plugin_member_number} contacts={contacts} onReload={reloadContacts}
               styles={{ sectionStyle, inputStyle, labelStyle }} />
+
+            <AutoMirrorCard key={member.plugin_member_number} memberNumber={member.plugin_member_number} adminView initial={autoMirror} />
 
             {profile.notes && (
               <ProfileCard icon="note" title="Notes">
