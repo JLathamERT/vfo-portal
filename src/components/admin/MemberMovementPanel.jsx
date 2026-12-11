@@ -5,6 +5,7 @@ import { card, cardTitle, heroGradient, thStyle, num, footNote } from './KpiKit'
 import { MONTHS, selectStyle, refreshBtnStyle, toolbarStyle, errorStyle } from './accountingTable'
 import { btnPrimary, btnSecondary, btnDanger, BTN_SMALL, btnState } from '../shared/buttonStyles'
 import { MemberNameLink } from '../shared/personLinks'
+import { isGoneStatus } from '../../lib/memberDiscussing'
 
 // The Advisor / Accountant Movement sub-tab (2026-12-04): the monthly member
 // report from the team's month-end email. For the picked month (or a whole year):
@@ -16,6 +17,12 @@ import { MemberNameLink } from '../shared/personLinks'
 // member_movement_load with the renewals. A member's type on a past day is their
 // type now, with every later history row undone. The counted pool is the same as
 // the Count sub-tab's (VFO Reconciliation / Team Member stay out).
+//
+// Still discussing (2026-12-11, Jake + Paul): a Lost / Removed member the team is
+// still talking to counts as Lost / Removed as usual, and also in Still discussing
+// when their window (discussing_from to discussing_until) is open at the period's close. A member who
+// came back (returned_on, left_status) stays gone from leave_date to returned_on, so
+// the months they were away never change.
 
 // Which rows sit in which part of the table, and the ladder that says whether a
 // move between two types is an upgrade or a downgrade (lowest first, Jake
@@ -38,6 +45,7 @@ const COLS = [
   { key: 'joined', label: 'New' },
   { key: 'lost', label: 'Lost' },
   { key: 'removed', label: 'Removed' },
+  { key: 'discussing', label: 'Still discussing' },
   { key: 'moved', label: 'Up / Downgrade' },
   { key: 'closing', label: 'Closing' },
   { key: 'net', label: 'Movement' },
@@ -52,7 +60,14 @@ const dayBefore = (iso) => {
 }
 const lastDayOf = (year, month) => `${year}-${pad(month + 1)}-${pad(new Date(Date.UTC(year, month + 1, 0)).getUTCDate())}`
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : '0')
-const isGone = (m) => m.elite_status === 'Lost' || m.elite_status === 'Removed'
+const isGone = (m) => isGoneStatus(m.elite_status)
+// When a member was off the books: from their leave date (none = always) to the day
+// they came back (none = still gone), and what they left as.
+const goneSpan = (m) => {
+  if (isGone(m)) return { from: m.leave_date || null, to: null, status: m.elite_status }
+  if (m.returned_on && m.leave_date) return { from: m.leave_date, to: m.returned_on, status: m.left_status === 'Removed' ? 'Removed' : 'Lost' }
+  return null
+}
 
 function defaultPeriod() {
   const t = todayIso()
@@ -134,12 +149,20 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
       return t
     }
     const famOf = (type) => typeToFamily[type] || 'other'
-    const inAt = (m, day) => (!m.join_date || m.join_date <= day) && !(isGone(m) && (!m.leave_date || m.leave_date <= day))
+    const goneAt = (span, day) => !!span && (!span.from || span.from <= day) && (!span.to || day < span.to)
+    const inAt = (m, day) => (!m.join_date || m.join_date <= day) && !goneAt(goneSpan(m), day)
+    // Inside the discussing window on that day (opened on or before it, last sign-in
+    // day on or after it) and not back yet. A window opened and switched off on the
+    // same day never counts.
+    const discussingAt = (m, span, day) => {
+      if (!span || !m.discussing_from || !m.discussing_until) return false
+      return String(m.discussing_from).slice(0, 10) <= day && String(m.discussing_until).slice(0, 10) >= day && goneAt(span, day)
+    }
     const inPeriod = (d) => !!d && d >= start && d <= closeDay
 
     const counts = {}
     const bump = (fam, col, by = 1) => { (counts[fam] = counts[fam] || {})[col] = (counts[fam][col] || 0) + by }
-    const lists = { joined: [], lost: [], removed: [], up: [], down: [], other: [] }
+    const lists = { joined: [], lost: [], removed: [], discussing: [], up: [], down: [], other: [] }
     const rank = (fam) => layout.ladder.indexOf(fam)
 
     // On the books AND of a counted type on that day. Moving into or out of the
@@ -148,8 +171,19 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
     for (const m of countPool) {
       const was = countedAt(m, openDay)
       const is = countedAt(m, closeDay)
-      const left = isGone(m) && inPeriod(m.leave_date)
-      const leftCol = m.elite_status === 'Removed' ? 'removed' : 'lost'
+      const span = goneSpan(m)
+      const left = !!span && inPeriod(span.from)
+      const leftCol = span?.status === 'Removed' ? 'removed' : 'lost'
+      // Counted in Lost / Removed this period, and still discussing at its close.
+      const markLeft = (fam, type) => {
+        bump(fam, leftCol)
+        const talking = discussingAt(m, span, closeDay)
+        lists[leftCol].push({ m, fam, detail: `${type || '—'} · Left ${formatDate(span?.from, '—')}${talking ? ' · Still discussing' : ''}` })
+        if (talking) {
+          bump(fam, 'discussing')
+          lists.discussing.push({ m, fam, detail: `${leftCol === 'removed' ? 'Removed' : 'Lost'} ${formatDate(span?.from, '—')} · Can sign in until ${formatDate(m.discussing_until)}` })
+        }
+      }
       if (was) {
         const tOpen = typeAt(m, openDay)
         bump(famOf(tOpen), 'opening')
@@ -167,8 +201,7 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
           bump(famOf(tOpen), 'moved', -1)
           lists.other.push({ m, fam: famOf(tOpen), detail: `${tOpen || '—'} → ${typeAt(m, closeDay) || '—'} (Not counted)` })
         } else {
-          bump(famOf(tOpen), leftCol)
-          lists[leftCol].push({ m, fam: famOf(tOpen), detail: `${typeAt(m, dayBefore(m.leave_date || closeDay)) || '—'} · Left ${formatDate(m.leave_date, '—')}` })
+          markLeft(famOf(tOpen), typeAt(m, dayBefore(span?.from || closeDay)))
         }
       } else if (is) {
         const tClose = typeAt(m, closeDay)
@@ -178,14 +211,14 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
           lists.other.push({ m, fam: famOf(tClose), detail: `${typeAt(m, openDay) || '—'} (Not counted) → ${tClose || '—'}` })
         } else {
           bump(famOf(tClose), 'joined')
-          lists.joined.push({ m, fam: famOf(tClose), detail: `${tClose || '—'} · Joined ${formatDate(m.join_date, '—')}` })
+          const back = inPeriod(m.returned_on)
+          lists.joined.push({ m, fam: famOf(tClose), detail: back ? `${tClose || '—'} · Came back ${formatDate(m.returned_on)}` : `${tClose || '—'} · Joined ${formatDate(m.join_date, '—')}` })
         }
       } else if (inPeriod(m.join_date) && left && counted.has(famOf(typeAt(m, m.join_date)))) {
         const tJoin = typeAt(m, m.join_date)
         bump(famOf(tJoin), 'joined')
-        bump(famOf(tJoin), leftCol)
         lists.joined.push({ m, fam: famOf(tJoin), detail: `${tJoin || '—'} · Joined ${formatDate(m.join_date, '—')}` })
-        lists[leftCol].push({ m, fam: famOf(tJoin), detail: `${tJoin || '—'} · Left ${formatDate(m.leave_date, '—')}` })
+        markLeft(famOf(tJoin), tJoin)
       }
     }
 
@@ -289,7 +322,7 @@ function Headline({ report, renewed, openDay, closeDay, end, nounTitle }) {
   return (
     <div style={{ borderRadius: '16px', padding: '22px 26px', background: heroGradient, boxShadow: '0 14px 34px rgba(0,41,115,0.22)', color: '#ffffff', display: 'flex', gap: '40px', flexWrap: 'wrap', marginBottom: '12px' }}>
       {figure(`At close of ${formatDate(openDay)}`, g.opening, `${f.opening} Full Members`)}
-      {figure('Movement', signed(g.net), `${signed(f.net)} Full Members · ${g.joined} New · ${g.lost + g.removed} Lost or Removed · ${renewed} Renewed`)}
+      {figure('Movement', signed(g.net), `${signed(f.net)} Full Members · ${g.joined} New · ${g.lost + g.removed} Lost or Removed${g.discussing ? ` (${g.discussing} still discussing)` : ''} · ${renewed} Renewed`)}
       {figure(closeDay < end ? `Today, ${formatDate(closeDay)}` : `At close of ${formatDate(closeDay)}`, g.closing, `${f.closing} Full Members`)}
       <div style={{ alignSelf: 'flex-end', marginLeft: 'auto', fontSize: '12px', fontWeight: 600, opacity: 0.7 }}>All {nounTitle.toLowerCase()}, as counted on the Count sub-tab</div>
     </div>
@@ -304,7 +337,7 @@ function MovementTable({ report, start, closeDay, end, historyFrom }) {
   const cell = (r, key, mode) => {
     const v = r[key]
     const strong = mode !== 'row'
-    const shown = key === 'moved' || key === 'net' ? (v === 0 ? '—' : signed(v)) : key === 'opening' || key === 'closing' ? v : (v === 0 ? '—' : key === 'joined' ? `+${v}` : `-${v}`)
+    const shown = key === 'moved' || key === 'net' ? (v === 0 ? '—' : signed(v)) : key === 'opening' || key === 'closing' ? v : (v === 0 ? '—' : key === 'joined' ? `+${v}` : key === 'discussing' ? v : `-${v}`)
     const color = mode === 'grand' ? '#ffffff'
       : key === 'net' || key === 'moved' ? (v > 0 ? 'var(--vfo-success-text)' : v < 0 ? '#c0392b' : 'var(--vfo-muted)') : (strong ? 'var(--vfo-heading)' : 'var(--vfo-ink)')
     return <td key={key} style={{ ...td, ...num, ...(key === 'net' && mode === 'row' ? hl : {}), ...TOTAL_CELL[mode], color, fontWeight: strong || key === 'net' ? 800 : 500 }}>{shown}</td>
@@ -359,6 +392,7 @@ function MovementTable({ report, start, closeDay, end, historyFrom }) {
       <div style={footNote}>
         <span>Opening = members on the books at the close of the day before the period. Closing = at the close of {closeDay < end ? 'today' : 'the last day'}.</span>
         <span>New = joined in the period · Lost / Removed = left in the period (the member's status and leave date) · Up / Downgrade = moved between rows.</span>
+        <span>Still discussing = of those Lost / Removed, the ones the team is still talking to about another membership at the close (they can sign in for 15 days, then are switched off). Not added to the totals.</span>
         {historyFrom && start < historyFrom && <span>Type changes are recorded from {formatDate(historyFrom)}, so any before then are not shown.</span>}
       </div>
     </div>
@@ -371,6 +405,7 @@ function Itemised({ report, renewals, memberByNumber, pool, origin, start, close
     { key: 'joined', title: 'New members', rows: lists.joined },
     { key: 'lost', title: 'Non-renewals (Lost)', rows: lists.lost },
     { key: 'removed', title: 'Removed', rows: lists.removed },
+    ...(lists.discussing.length ? [{ key: 'discussing', title: 'Still discussing options', rows: lists.discussing }] : []),
     { key: 'up', title: 'Upgrades', rows: lists.up },
     { key: 'down', title: 'Downgrades', rows: lists.down },
     ...(lists.other.length ? [{ key: 'other', title: 'Moved into or out of the counted types', rows: lists.other }] : []),
