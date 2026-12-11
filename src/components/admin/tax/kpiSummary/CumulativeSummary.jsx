@@ -13,6 +13,9 @@ const SEG_MIN = '78px'
 const GRID = '1px solid var(--vfo-border-strong)'
 const STEP_RULE = '2px solid var(--vfo-border-mid)'
 
+// What the n beside each Avg counts: the legend line and every n= hover.
+const N_HINT = 'n = cases used in the Avg: passed cases created on or after 12 Aug 2026 (not migrated) whose deposit is paid or not required. Older, migrated and awaiting-deposit cases still count in totals and % passed.'
+
 // What each tile's big number counts (the step total, which carries into the next step).
 const PASS_HINT = {
   1: 'Submitted',
@@ -41,7 +44,7 @@ function StepTile({ step }) {
         </span>
       </div>
       <div style={{ borderTop: '1px solid var(--vfo-border-soft)', marginTop: '8px', paddingTop: '8px' }}>
-        <div style={line}><span style={{ color: 'var(--vfo-faint)' }}>Avg</span><span style={{ fontWeight: 700, color: 'var(--vfo-ink)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.avg_days.n > 0 ? `${fmtDays(step.avg_days.avg)} · n=${step.avg_days.n}` : '—'}</span></div>
+        <div style={line}><span style={{ color: 'var(--vfo-faint)' }}>Avg</span><span title={N_HINT} style={{ fontWeight: 700, color: 'var(--vfo-ink)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.avg_days.n > 0 ? `${fmtDays(step.avg_days.avg)} · n=${step.avg_days.n}` : '—'}</span></div>
         <div style={line}><span style={{ color: 'var(--vfo-faint)' }}>Cum.</span><span style={{ fontWeight: 700, color: 'var(--vfo-ink)' }}>{fmtDays(step.avg_cum_days.avg)}</span></div>
         <div style={line}><span style={{ color: 'var(--vfo-faint)' }}>Cum. %</span><span style={{ fontWeight: 700, color: 'var(--vfo-ink)' }}>{fmtPct(step.pct_step2)}</span></div>
       </div>
@@ -112,6 +115,9 @@ export default function CumulativeSummary({ data, compare }) {
         <span><span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: RAG.red.rail, marginRight: '5px' }} />below {PASS_AMBER_FROM}%</span>
         <span style={{ color: 'var(--vfo-faint)' }}>Step 1 is % of Total Cases; Steps 2-6 are % of the previous step's total</span>
       </div>
+      <div style={{ marginTop: '4px', fontSize: '11.5px', color: 'var(--vfo-faint)', lineHeight: 1.5 }}>
+        <b style={{ fontWeight: 800 }}>n</b>{N_HINT.slice(1)}
+      </div>
 
       <Timeline steps={all.steps} />
 
@@ -134,7 +140,7 @@ export default function CumulativeSummary({ data, compare }) {
             </thead>
             <tbody>
               <tr style={{ background: 'var(--vfo-accent-tint)' }}>
-                <td style={{ padding: '9px 16px', fontWeight: 800, color: 'var(--vfo-heading)' }}>Total Cases</td>
+                <td title="Plans that have passed Step 1 (Diagnostic)" style={{ padding: '9px 16px', fontWeight: 800, color: 'var(--vfo-heading)' }}>Total Cases</td>
                 {columns.map((c) => <td key={c.key} style={{ ...cellBase, borderTop: 'none', padding: '9px 12px', fontWeight: 800 }}>{c.cum.total_cases}</td>)}
                 <td style={{ borderLeft: GRID }} />
               </tr>
@@ -164,7 +170,7 @@ export default function CumulativeSummary({ data, compare }) {
                           <span style={{ ...chip, background: 'var(--vfo-accent-tint)', color: 'var(--vfo-accent-text)' }}>
                             Total <b style={{ fontWeight: 800 }}>{s.total}</b> · {fmtPct(s.pass_pct)} of {s.number === 1 ? 'cases' : `Step ${s.number - 1}`}
                           </span>
-                          <span style={chip}>Avg <b style={chipB}>{fmtDays(s.avg_days.avg)}</b> <span style={{ color: 'var(--vfo-faint)' }}>n={s.avg_days.n}</span></span>
+                          <span title={N_HINT} style={chip}>Avg <b style={chipB}>{fmtDays(s.avg_days.avg)}</b> <span style={{ color: 'var(--vfo-faint)' }}>n={s.avg_days.n}</span></span>
                           <span style={chip}>Cumulative <b style={chipB}>{fmtDays(s.avg_cum_days.avg)}</b></span>
                         </div>
                       </div>
