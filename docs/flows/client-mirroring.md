@@ -14,6 +14,8 @@ Shipped 2026-10-12 (`vfo-admin-api` v959 → v963), **dark behind the Feature Sw
 
 ## 2. Mirroring a client (owner or admin)
 
+> **Auto-Mirror (2026-12-11, Portal Backlog #80)** mirrors ALL of a member's clients at once, now and later: §2b.
+
 The **CLIENT MIRRORING** card sits at the bottom of the client's Profile tab — member view and admin view (`src/components/shared/ClientConnectedMembersCard.jsx`). It lists the active mirrors (chip **Existing connection** = one of the owner's `member_connections` partners, **One-off connection** = anyone else; "Mirrored MM/DD/YYYY by <name>"), the owner's Connections with a one-click **Mirror**, and **Mirror to a member** — a type-to-search (2+ characters) over every Active, unsuspended member by name, trading name or member number, the owner's Connections first. **Stop mirroring** (inline Yes / No) removes one.
 
 Actions — all in NO gate list, each fenced in-handler on `auth.callerMemberNumber`, never a body value:
@@ -27,11 +29,31 @@ Actions — all in NO gate list, each fenced in-handler on `auth.callerMemberNum
 
 Shared helpers: `utils/client-connections.ts` (names, active rows, the owner's partners, the notice).
 
+## 2b. Auto-Mirror — every client, now and later (2026-12-11)
+
+Sarah's request, Portal Backlog #80 (Jake's calls, plan decision 119): a member, or an admin for them, mirrors **all** of the member's clients to another member. It is Client Mirroring for every client at once — each client is an ordinary `client_member_connections` row (`source = 'auto'`, `auto_mirror_id` → the rule), so §1, §4, §5 (the reads, the money mask, the switch) are unchanged. Accountant clients (`-PFT` / `-TRA` refs) are never mirrored. Advisors who want their accountant partners' clients use the same control (the accountant, or an admin, turns it on); nothing is switched on by itself. A corporate member already sees all of their lead's clients (decision 117), so they get no Auto-Mirror (view-only: the load answers `{ enabled:false }`).
+
+- **Where.** The member: **Client Overview → Clients**, the **Auto-Mirror** button beside **+ Add Client** (shown at once for a non-corporate member; opens the card in place, as + Add Client opens its form). The admin: the card on the member's admin profile, Details, under Additional Contacts (loaded with the profile). One component, `src/components/shared/AutoMirrorCard.jsx`.
+- **The card.** Each Auto-Mirror (name · "All clients (N clients) since … by …" · **Stop auto-mirror**), the member's Connections and a search, each with **Mirror all clients** and an inline "Are you sure?". **Mirrored to you** lists the Auto-Mirrors coming TO this member, with **Leave**. On a client's own Client Mirroring card these rows show the label **Auto-Mirror**.
+- **Turning it on** (`member_auto_mirror_add`) writes the rule (`member_auto_mirrors`), mirrors every current client at once (SQL `auto_mirror_clients(owner)`), and emails the receiving member template `CLIENT_PORTAL / MEMBER_auto_mirror_on` (Send) with the owner in Cc. One email, no bell.
+- **New clients** join through the database trigger `clients_auto_mirror` (after insert, and after an update of `member_number` / `client_ref`), so every way a client is created is covered; there is **no notice** for them (Jake). A client that moves to another member, or becomes an accountant ref, loses the old owner's auto rows and picks up the new owner's. A client already mirrored by hand to that member is left as it is.
+- **Stopping** (`member_auto_mirror_remove`: the owner, an admin, or the receiving member leaving) stamps the rule and every row it made; mirrors made by hand stay. Stopping one client by hand on its own card is still allowed (the trigger only adds on insert / move).
+- **Remove prospect** ignores Auto-Mirror rows (`utils/prospect-removal.ts`): every new client of a member with Auto-Mirror on has one at once, and the delete cascades it. A mirror made by hand still blocks.
+
+| Action | Who | Notes |
+|---|---|---|
+| `member_auto_mirrors_load {member_number? (admin)}` | the member (own, `auth.callerMemberNumber`) or an admin | `{enabled, viewer, owner, rules[{member_number, name, created_at, created_by_name, client_count}], incoming[], partners[]}`; `{enabled:false}` for a corporate session or the switch off |
+| `member_auto_mirror_candidates {member_number?, q}` | same | Active, unsuspended members, the owner's Connections first; owner and current targets left out |
+| `member_auto_mirror_add {member_number?, target}` | same; corporate refused | switch off 403, self 400, target not Active 404, duplicate 409; returns `{ok, mirrored, email_result}` |
+| `member_auto_mirror_remove {owner_member_number, member_number}` | the owner, an admin, or the receiving member | not switch-gated; returns `{ok, removed}` |
+
+All four are in NO gate list (Tier 1 keeps them, decision 81); `actions/client-connections/auto-mirror.ts`.
+
 ## 3. The notice to the mirrored member
 
 `sendConnectedNotice` — fail-soft, never rolls the connection back (`email_result` records `sent | drafted | failed`):
 
-- **Email** — template `CLIENT_PORTAL / MEMBER_client_connected` (**Send** since 2026-11-02, migration `20261102150000`). To the mirrored member's `members.email`; their flagged `member_contacts` are Cc'd centrally. Subject *"[Owner Name] has mirrored [Client Name] to your portal - [Recipient Name]"* (the mirrored member's name, `withSubjectName`, since 2026-11-02), an **Open Client Overview** button to `/member?tab=client_overview`. Sandbox is read for the OWNER (`loadSandboxConfigForMember(sb, "TAX", owner)`), and the environment decides it.
+- **Email** — template `CLIENT_PORTAL / MEMBER_client_connected` (**Send** since 2026-11-02, migration `20261102150000`). To the mirrored member's `members.email`; **the client's OWNER in Cc since 2026-12-11** (Jake, Portal Backlog #92: `extraCc`, also when an admin did the mirroring); every flagged `member_contacts` of both is Cc'd centrally. Subject *"[Owner Name] has mirrored [Client Name] to your portal - [Recipient Name]"* (the mirrored member's name, `withSubjectName`, since 2026-11-02), an **Open Client Overview** button to `/member?tab=client_overview`. Sandbox is read for the OWNER (`loadSandboxConfigForMember(sb, "TAX", owner)`), and the environment decides it.
 - **Bell** — rule `MEMBER_client_connected` (FYI, `dedupe: "unread"`), title *"Client mirrored: <client> (from <owner>)"*, link `/member/client/<id>`, to the mirrored member's **`member_logins.email`** (the only address a member session's bell reads, `actions/notifications/load.ts`) — **no login, no bell**.
 
 ## 4. The member Client Overview tab (no switch)

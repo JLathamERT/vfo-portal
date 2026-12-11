@@ -124,7 +124,8 @@ Many-to-many bridge linking a `client` to a `member_enrollments` row. Allows one
 | `id` | bigserial | pk |
 | `client_id` | integer | not null. fk → `clients.id` (CASCADE). |
 | `member_number` | text | not null. fk → `members.member_number` (CASCADE). The mirrored member — never the owner (refused in-handler). |
-| `source` | text | not null, CHECK `'partner'` (one of the owner's `member_connections` partners) \| `'one_off'` (any other Active member from the search). |
+| `source` | text | not null, CHECK `'partner'` (one of the owner's `member_connections` partners) \| `'one_off'` (any other Active member from the search) \| `'auto'` (made by an Auto-Mirror, 2026-12-11). |
+| `auto_mirror_id` | bigint | fk → `member_auto_mirrors.id` (SET NULL). The rule that made an `auto` row; NULL otherwise. |
 | `connected_at` | timestamptz | not null, default `now()` |
 | `connected_by_name` | text | Who mirrored it — a NAME (`gcActorFor`), never an email. |
 | `removed_at` / `removed_by_name` | timestamptz / text | Set on removal; the row is KEPT. NULL `removed_at` = active. |
@@ -132,7 +133,24 @@ Many-to-many bridge linking a `client` to a `member_enrollments` row. Allows one
 
 **Indexes:** unique `(client_id, member_number) WHERE removed_at IS NULL` (one ACTIVE row per pair — the same member can be mirrored again after removal; it also decides a double-click race), plus `(member_number) WHERE removed_at IS NULL`. **RLS:** enabled, deny-all policy in the same migration; service role only.
 
-**Touched by:** writers `member_client_connection_add` (insert, then `email_result`) and `member_client_connection_remove` (stamps `removed_at` / `removed_by_name`). Readers `member_client_connections_load`, `member_connect_candidates` and `_add` (`activeConnections` in `utils/client-connections.ts`), `member_client_overview_load` (the caller's mirrored clients), and `memberClientAccess` in `utils/client-ownership.ts` — behind every `mirrorReadGate` read and `denyIfNotOwnOrMirroredClient`. Frontend: [ClientConnectedMembersCard.jsx](src/components/shared/ClientConnectedMembersCard.jsx).
+**Touched by:** writers `member_client_connection_add` (insert, then `email_result`) and `member_client_connection_remove` (stamps `removed_at` / `removed_by_name`). Readers `member_client_connections_load`, `member_connect_candidates` and `_add` (`activeConnections` in `utils/client-connections.ts`), `member_client_overview_load` (the caller's mirrored clients), and `memberClientAccess` in `utils/client-ownership.ts` — behind every `mirrorReadGate` read and `denyIfNotOwnOrMirroredClient`. Frontend: [ClientConnectedMembersCard.jsx](src/components/shared/ClientConnectedMembersCard.jsx). **Auto-Mirror (2026-12-11):** `auto` rows are written by the SQL function `auto_mirror_clients` (from `member_auto_mirror_add`, and from the trigger `clients_auto_mirror` on every new or moved client) and stamped removed by `member_auto_mirror_remove` or a move; Remove prospect ignores them.
+
+## `member_auto_mirrors`
+
+**Auto-Mirror** (Portal Backlog #80, 2026-12-11, migration `20261211180000_auto_mirror.sql`): one row per (owner, receiving member) — every client of `owner_member_number` is mirrored to `member_number`, now and later. Flow: [../flows/client-mirroring.md](../flows/client-mirroring.md) §2b.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigserial | pk |
+| `owner_member_number` | text | not null. fk → `members.member_number` (CASCADE). Whose clients. |
+| `member_number` | text | not null. fk → `members.member_number` (CASCADE). Who sees them. CHECK ≠ the owner. |
+| `created_at` / `created_by_name` | timestamptz / text | Who turned it on — a NAME (`gcActorFor`), never an email. |
+| `removed_at` / `removed_by_name` | timestamptz / text | Set on Stop / Leave; the row is KEPT. NULL `removed_at` = active. |
+| `email_result` | text | `'sent'` \| `'drafted'` \| `'failed'` — the `MEMBER_auto_mirror_on` email. |
+
+**Indexes:** unique `(owner_member_number, member_number) WHERE removed_at IS NULL`, plus `(member_number) WHERE removed_at IS NULL`. **RLS:** enabled, deny-all in the same migration; service role only. **Functions:** `auto_mirror_clients(p_owner, p_client_id)` (inserts the `auto` rows, skips accountant refs, inactive targets and pairs already mirrored) and the trigger function `clients_auto_mirror()`; execute revoked from `public, anon, authenticated`, granted to `service_role`. **On the test site** the Reset wipes it (`constants/staging-tables.ts`).
+
+**Touched by:** `member_auto_mirrors_load`, `member_auto_mirror_candidates`, `member_auto_mirror_add`, `member_auto_mirror_remove` (`actions/client-connections/auto-mirror.ts`).
 
 ---
 
