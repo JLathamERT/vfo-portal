@@ -8,6 +8,19 @@
 
 ---
 
+## 2026-12-10 — Tax Planning KPI Summary: only plans past Step 1 count, and what n means — by Paxton
+
+**Why.** Workbench card *KPI Summary: count only plans past Step 1 + explain what n means* (Paxton, spec of the same name; Portal Backlog #73). Total Cases counted every non-sandbox plan, so plans still in the Diagnostic or stopped there pulled every rate down (on live 119 plans, 105 past Step 1). And the `n=` beside each Avg was read as the step total, so a step reading `Avg 16.8 d · n=50` against 104 cases looked like missing data.
+
+**What changed.**
+- **Backend** (`actions/clients/tax-plan-kpi-summary.ts`, no SQL, action count unchanged at 762): a case is a plan whose Step 1 status from `tax_plan_kpis` is *Submitted* (`passed(c, 1)`). The rest are left out with no note: Total Cases, the three sub-tabs, Compare teams, the Tax team filter list (`teams_all`), `case_count_all` and the warnings. Step 1 now always reads 100%; Steps 2-6 and every day average are unchanged. The per-plan KPI tiles still show every plan.
+- **Website** (`kpiSummary/CumulativeSummary.jsx`): one `N_HINT` constant shown as a line under the % legend and as the hover on every `n=` (the step tiles and each Step N total's Avg chip); Total Cases says it counts plans past Step 1.
+- **Docs:** [flows/tax-planning.md](flows/tax-planning.md) *Tax Planning KPI Summary*; its "need the Client Overview grant" line was stale since 2026-11-25 (the action is `ADMIN_ONLY_ACTIONS` only) and now says so. The spec's own claim of a `TAB_ACTIONS.client_overview` gate was wrong in the same way.
+
+**Tested on the test site** (localhost against `vfo-admin-api-paxton` v22, Paxton): 63 cases before and after, Step 1 100%, Steps 2-6 matching staging.vfoportal.com (main); the n line and both hovers; Average Fees and Success Formula on the same 63; a new 2026 VFO Tax Planning plan on test client 10002-002 (plan 100092, kept as a still-in-Step-1 fixture) stayed out of all three tabs while main counted 64. Not exercised: a plan stopped at Step 1, a team whose only plans are in Step 1 leaving the filter list, any n above 0 (every test-site plan is without day counts), and the first look on live: Issue JLathamERT/vfo-edge-functions#749, with Jake's three open questions from the spec. No smoke gate (one isolated read handler); drift check matched on all eight kinds.
+
+---
+
 ## 2026-12-10 — Guided tour of the member and client portals; one "isn't here yet" card; the crash page restyled — by Jake
 
 **Why.** Jake wanted the Portal Backlog tutorial's look turned into a tour of the member and client portals: every member tier and client level shown the key things they can do, no Skip, and kept right whenever a later change moves the tabs. Testing it turned up the client My Progress card "Tax Priorities is not yet enabled for this client. Set C26 ... in MAP 1 first.", staff wording in a red-edged box, so the same change swept every screen like it, and restyled the crash page.
