@@ -457,7 +457,9 @@ export default function ClientVaultTab({ clientId, sectionStyle, specialists = [
           {loading ? <VaultRowsSkeleton rows={2} /> : (
             <>
               {sec.files.length === 0 && <VaultEmpty>No documents uploaded yet.</VaultEmpty>}
-              <div style={{ display: 'grid', gap: '8px' }}>
+              {/* minmax(0, 1fr): a long file name is cut short inside the card
+                  instead of widening the row past it (2026-12-11). */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' }}>
               {sec.files.map(f => {
                 const key = `${sec.bucket}|${f.path}`
                 const open = shareKey === key

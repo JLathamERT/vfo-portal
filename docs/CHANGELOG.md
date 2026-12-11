@@ -8,6 +8,20 @@
 
 ---
 
+## 2026-12-11 — Tax planning fixes: vault layout, returns received on the open plan, Client Overview next step (backlog #90) — by Jake
+
+**Why.** Three things the tax team hit on one live client at once. The client's vault rows ran past the card. The client's returns were in the vault, but the plan still read "Tax returns received" as not done and the reminder email went out, so the member and the client were told to upload what they already had. And Client Overview named a Tax 2 step (*TPOM booked*) as the next action while Tax 1 was still open.
+
+**What changed.**
+- **Vault rows (website).** The file lists in `ClientVaultTab` and `VaultSections` are grids, and a default grid column will not shrink below its longest file name, so the name never got its "…" and the row widened past the card. Both grids now set `gridTemplateColumns: 'minmax(0, 1fr)'` ([architecture/02-frontend-shell.md](architecture/02-frontend-shell.md) *VaultKit*).
+- **Returns received (backend).** `actions/vault/upload-notify.ts` stamped the client's NEWEST program-4 plan. The client had a stopped duplicate plan newer than the live one, so the upload stamped the stopped plan, the live plan stayed "not received" (and its reminder ladder kept running), and the *Allocate a team member* bell was skipped because the stamped plan was closed. All three lookups there (additional info, program 4, Holistic) now read open plans only (status not `stopped` / `completed`; the column is NOT NULL, default `live`). With no open plan an upload falls through to the generic "uploaded a tax document" FYI ([flows/tax-planning.md](flows/tax-planning.md) *Upload → received*). Live had one such client; its live plan was stamped by hand with the first upload's time.
+- **Next step (backend).** `computeTrack` names the step after the last done one. *Client risk profile complete* is last in Tax 1 but answered on the intake form, so on every intake plan it was the last done step and the next action and Phase jumped to Tax 2. `Step` gains `outOfOrder` (`overview-engine.ts`): such a step never counts as the last done one, and the next action is the first open step after the last done one. The skipped-step warnings and `currentPhase` (Client Overview's Phase column, the plan list's phase in `load-plans.ts`) read the same rule. Only the risk profile carries the flag (`utils/tax-plan-steps.ts`), so no other track changes ([flows/tax-planning.md](flows/tax-planning.md) *The risk profile never sets the next action*, gotcha #838).
+- Action count unchanged (762). No database change.
+
+**Tested on the test site** (dev server against `vfo-admin-api-jake` v210, test client 10001-002 given a live plan with the risk profile set and returns requested, plus a newer stopped plan): Client Overview showed Tax 1 / *Request Tax Returns*; an upload through the emailed link (dev-server address) stamped only the live plan and rang *Allocate a team member* linked to it; the next action moved to *Allocate Team Member / Tax Planner*; a long file name was cut short inside the card. Not exercised: a Holistic plan beside a stopped one, an additional-info upload with a stopped plan, a client whose only plan is stopped (the generic FYI path). Admin screens only, so no phone check.
+
+---
+
 ## 2026-12-11 — Lost or Removed members: a 15-day "still discussing options" window — by Jake
 
 **Why.** Member Relations asked which status to use when a member's membership has ended but the team is still talking to them about another one (a VFO Associate (Advisor) whose advisor moved to Financial Collaborator). Paul's answer: marking Lost or Removed gets two options, switch off now or still discussing options; the second still counts as lost on the monthly Movement report, with its own number. Jake added a 15-day limit, after which the portal switches them off as if the first option had been picked. Portal Backlog #89.
