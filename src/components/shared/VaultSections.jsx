@@ -218,7 +218,7 @@ Add ${files.length === 1 ? `"${files[0].name}"` : `these ${files.length} files`}
           ) : (
             <>
               {(data[sec.key] || []).length === 0 && <VaultEmpty />}
-              <div style={{ display: 'grid', gap: '8px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' }}>
                 {(data[sec.key] || []).map(f => (
                   <div
                     key={f.path}
