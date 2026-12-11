@@ -11,6 +11,7 @@ import { STANDING_COLORS, statusColor } from '../shared/statusColors'
 import { clientStatusColors, clientStatusLabel } from '../shared/clientStatus'
 import { TableSkeleton } from '../shared/Skeleton'
 import { PageHeading } from '../shared/ProfileKit'
+import { memberStatusText } from '../../lib/memberDiscussing'
 
 // Member Overview — one unified list of every member (advisor / accountant /
 // strategic) with at-a-glance columns, an expandable client drill-down, a
@@ -124,7 +125,7 @@ export default function MemberOverviewPanel({ allMembers = [], onOpenMember, onP
     { key: 'type', label: 'Type', width: '1.2fr', get: m => m.member_type, render: m => <ListText style={{ color: 'var(--vfo-muted)' }}>{m.member_type}</ListText> },
     { key: 'status', label: 'Status', width: '110px', get: m => m.elite_status || 'Active', render: m => {
       const s = m.elite_status || 'Active'
-      return <Tag color={statusColor(s, '#8a9bbd')}>{s}</Tag>
+      return <Tag color={statusColor(s, '#8a9bbd')}>{memberStatusText(m)}</Tag>
     } },
     { key: 'standing', label: 'Standing', width: '150px', get: m => standingOf(m).join(', ') || null, render: m => {
       const flags = standingOf(m)

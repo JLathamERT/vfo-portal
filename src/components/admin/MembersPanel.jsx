@@ -49,6 +49,7 @@ import vfoCertifiedSeal from '../../assets/vfo-certified-emblem.png'
 import vfoAccreditedSeal from '../../assets/vfo-accredited-emblem.png'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { cleanText, formatPersonName } from '../../lib/formatters'
+import { DISCUSSING_DAYS, isGoneStatus, isStillDiscussing, memberStatusText, switchedOffOn } from '../../lib/memberDiscussing'
 import PhoneInput from '../shared/PhoneInput'
 import MemberBrandingCard from '../shared/MemberBrandingCard'
 import MemberProfileDetails from '../shared/MemberProfileDetails'
@@ -522,7 +523,7 @@ function MemberDirectoryView({
             columns={[
               { key: 'number', label: 'Number', width: '120px', get: m => m.plugin_member_number, render: m => <ListText mono style={ONE_LINE}>{m.plugin_member_number}</ListText> },
               { key: 'name', label: 'Name', width: '1.5fr', get: m => m.name, render: m => <ListName oneLine title={m.name}>{m.name}</ListName> },
-              { key: 'status', label: 'Status', width: '100px', get: m => m.elite_status, render: m => m.elite_status ? <ListPill color={statusColor(m.elite_status, '#8a94a6')}>{m.elite_status}</ListPill> : <ListText /> },
+              { key: 'status', label: 'Status', width: '100px', get: m => m.elite_status, render: m => m.elite_status ? <ListPill color={statusColor(m.elite_status, '#8a94a6')}>{memberStatusText(m)}</ListPill> : <ListText /> },
               { key: 'type', label: 'Type', width: '1.5fr', get: m => m.member_type, render: m => <ListText style={ONE_LINE}><span title={m.member_type}>{m.member_type}</span></ListText> },
               ...(showModel ? [{ key: 'model', label: 'Model', width: '120px', get: m => m.advisor_model, render: m => <ListText style={{ ...ONE_LINE, ...(m.advisor_model === 'New Model' ? { color: 'var(--vfo-accent-text)', fontWeight: 600 } : {}) }}>{m.advisor_model}</ListText> }] : []),
               { key: 'standing', label: 'Standing', width: '200px', get: m => standingOf(m).join(', '), render: m => {
@@ -559,7 +560,7 @@ function MemberDirectoryView({
             facts={[
               { label: 'Member number', value: <span style={{ fontFamily: 'monospace' }}>{selectedMember.plugin_member_number}</span> },
               { label: 'Type', value: selectedMember.member_type ? <>{selectedMember.member_type}{heroLeadNumber && <> - <MemberNameLink memberNumber={heroLeadNumber}>{heroLeadName || heroLeadNumber}</MemberNameLink></>}</> : null },
-              { label: 'Status', value: selectedMember.elite_status ? <DotText color={statusColor(selectedMember.elite_status)}>{selectedMember.elite_status}</DotText> : null },
+              { label: 'Status', value: selectedMember.elite_status ? <DotText color={statusColor(selectedMember.elite_status)}>{memberStatusText(selectedMember)}</DotText> : null },
               { label: 'Engagement', value: engagementMeta(selectedMember.engagement_level) ? <DotText color={engagementMeta(selectedMember.engagement_level).color}>{engagementMeta(selectedMember.engagement_level).label}</DotText> : null },
             ]}
             alerts={(selectedMember.paused || selectedMember.suspended || selectedMember.membership_arrears) ? <>
@@ -880,6 +881,42 @@ function AddStrategicGroupForm({ onGroupsChange }) {
 // card (2026-10-28, any admin). Ticking needs 2/2 qualifying clients (the server
 // refuses it otherwise); unticking is always allowed and stops only NEW Direct
 // cases. Writes through member_tax_direct_set, which logs who clicked.
+// Lost / Removed: switch them off now, or keep sign-in open for 15 days while the
+// team discusses another membership (2026-12-11, Jake + Paul). The window opens
+// once; when it ends they are switched off with no further step. `value` is the
+// unsaved pick (true / false / undefined = no change); the server owns the dates.
+function DiscussingChoice({ loaded, value, onChange, labelStyle }) {
+  const wasGone = isGoneStatus(loaded.elite_status)
+  const running = wasGone && isStillDiscussing(loaded)
+  const ended = wasGone && !running && !!loaded.discussing_until
+  const hint = { fontSize: '12px', color: 'var(--vfo-muted)', lineHeight: 1.45, marginTop: '6px' }
+  if (ended) {
+    return (
+      <div style={{ marginTop: '14px' }}>
+        <label style={labelStyle}>Sign-in</label>
+        <div style={hint}>Switched off on {formatDate(switchedOffOn(loaded))}: they can no longer sign in. The still-discussing window can't be reopened.</div>
+      </div>
+    )
+  }
+  const picked = value === undefined ? running : value
+  return (
+    <div style={{ marginTop: '14px' }}>
+      <label style={labelStyle}>Sign-in</label>
+      <ChoiceButtons small value={picked} onChange={onChange}
+        options={[[false, 'Switch off now'], [true, 'Still discussing options']]} />
+      <div style={hint}>
+        {running && picked
+          ? `Still discussing options: they can sign in until ${formatDate(loaded.discussing_until)}, then the portal switches them off. They count as ${loaded.elite_status} on the Movement report.`
+          : running
+            ? 'Save to switch them off now.'
+            : picked
+              ? `They can keep signing in for ${DISCUSSING_DAYS} days from today while the team talks to them, then the portal switches them off. They still count as Lost or Removed on the Movement report.`
+              : 'They can no longer sign in.'}
+      </div>
+    </div>
+  )
+}
+
 function DirectApprovalControl({ standing, memberNumber, memberName, onChange }) {
   const [busy, setBusy] = useState(false)
   const on = !!standing?.approved
@@ -1055,6 +1092,9 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   // The work email as loaded: it can't be removed, but a record that never had one
   // (the free reconciliation rows) still saves (member_profile_save checks the same).
   const loadedEmail = useRef('')
+  // The status and discussing window as loaded: the "Still discussing" choice
+  // depends on what is saved, not on the unsaved select.
+  const loadedStanding = useRef({ elite_status: 'Active', discussing_until: null })
 
   // silent: refresh in place, without the loading placeholder (after a save).
   async function loadProfile(silent = false) {
@@ -1062,6 +1102,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
     try {
       const data = await callApi('member_profile_load', { member_number: member.plugin_member_number })
       loadedEmail.current = data.profile?.email || ''
+      loadedStanding.current = { elite_status: data.profile?.elite_status || 'Active', discussing_until: data.profile?.discussing_until || null }
       setProfile(data.profile || { member_number: member.plugin_member_number, first_name: member.name?.split(' ')[0] || '', last_name: member.name?.split(' ').slice(1).join(' ') || '', elite_status: 'Active', member_type: '', email: '', suspended: false, paused: false, revenue_decision: 'Revenue Share', credit_note_eligible: true, stripe_account_id: '', connected_member_number: null, introduced_by_member_number: null, connection_type: '', notes: '' })
       setTypeHistory(data.type_history || [])
       setContacts(data.contacts || [])
@@ -1334,6 +1375,12 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
               {/* Derived from the member's membership fee plan (Accounting → Membership Fees) — display only. */}
               <div style={{ flex: 1, minWidth: '140px' }}><label style={labelStyle}>Renewal Date</label><input type="text" readOnly value={profile.membership_renewal_date ? String(profile.membership_renewal_date).split('T')[0] : '—'} title="Set by the membership fee plan under Accounting" style={formReadOnly} /></div>
             </div>
+            {isGoneStatus(profile.elite_status) && <DiscussingChoice loaded={loadedStanding.current} value={profile.discussing} onChange={v => update('discussing', v)} labelStyle={labelStyle} />}
+            {!isGoneStatus(profile.elite_status) && profile.returned_on && (
+              <div style={{ marginTop: '12px', fontSize: '12px', color: 'var(--vfo-muted)' }}>
+                Came back {formatDate(profile.returned_on)}, after leaving {profile.leave_date ? formatDate(profile.leave_date) : ''}{profile.left_status ? ` (${profile.left_status})` : ''}.
+              </div>
+            )}
           </ProfileCard>
           <ProfileCard icon="settings" title="Standing">
             <div style={{ display: 'grid', gap: '10px' }}>
