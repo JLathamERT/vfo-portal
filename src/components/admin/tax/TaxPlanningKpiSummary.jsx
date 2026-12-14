@@ -6,15 +6,16 @@ import { Skeleton, TableSkeleton } from '../../shared/Skeleton'
 import CumulativeSummary from './kpiSummary/CumulativeSummary'
 import AverageFees from './kpiSummary/AverageFees'
 import SuccessFormula from './kpiSummary/SuccessFormula'
+import TaxSavings, { REACHED_OPTIONS } from './kpiSummary/TaxSavings'
 
 // Tax Planning KPI Summary (2026-11-23, Workbench card "General Tax Planning KPis"):
-// the Cumulative Summary, Average Fees and Success Formula sub-tabs on Tax Planner
-// KPIs. Every figure comes from tax_plan_kpi_summary_load (step statuses and days
+// the Cumulative Summary, Average Fees, Success Formula and Tax Savings (2026-12-14)
+// sub-tabs on Tax Planner KPIs. Every figure comes from tax_plan_kpi_summary_load (step statuses and days
 // from tax_plan_kpis, so they agree with the per-plan tiles); this page filters,
 // loads and lays out. The one exception is the VFO revenue card, whose split lives
 // only in clearedTaxPayments (Tax Planning Revenue), fed by tax_planning_load.
 
-const TITLES = { cumulative: 'Cumulative Summary', fees: 'Average Fees', formula: 'Success Formula' }
+const TITLES = { cumulative: 'Cumulative Summary', fees: 'Average Fees', formula: 'Success Formula', savings: 'Tax Savings' }
 const DATE_PRESETS = [
   { key: 'all', label: 'All time' },
   { key: 'month', label: 'This month' },
@@ -48,8 +49,13 @@ function Loading({ tab }) {
         </div>
       )}
       {tab === 'fees' && <Skeleton height="170px" style={{ borderRadius: '16px', marginBottom: '12px' }} />}
-      {tab === 'formula' && <Skeleton height="150px" style={{ borderRadius: '16px', marginBottom: '12px' }} />}
-      <TableSkeleton cols={tab === 'formula' ? 8 : 4} rows={8} />
+      {(tab === 'formula' || tab === 'savings') && <Skeleton height="150px" style={{ borderRadius: '16px', marginBottom: '12px' }} />}
+      {tab === 'savings' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px', marginBottom: '12px' }}>
+          {[0, 1, 2].map((i) => <Skeleton key={i} height="190px" style={{ borderRadius: '12px' }} />)}
+        </div>
+      )}
+      <TableSkeleton cols={tab === 'formula' ? 8 : tab === 'savings' ? 10 : 4} rows={8} />
     </div>
   )
 }
@@ -59,6 +65,9 @@ export default function TaxPlanningKpiSummary({ tab }) {
   const [preset, setPreset] = useState('all')
   const [custom, setCustom] = useState({ from: '', to: '' })
   const [compare, setCompare] = useState(false)
+  // Tax Savings' "Cases that reached…" picker. Every option comes with the load,
+  // so changing it needs no reload.
+  const [reached, setReached] = useState('step5')
   const [data, setData] = useState(null)
   const [teamsAll, setTeamsAll] = useState([])
   const [loading, setLoading] = useState(true)
@@ -131,7 +140,9 @@ export default function TaxPlanningKpiSummary({ tab }) {
   const filterGroups = [
     { key: 'team', label: 'Tax team', options: teamsAll, get: (c) => c.team },
   ]
-  const caseCount = data?.summary?.cumulative?.all?.total_cases ?? 0
+  const caseCount = tab === 'savings'
+    ? data?.summary?.savings?.[reached]?.headline?.cases ?? 0
+    : data?.summary?.cumulative?.all?.total_cases ?? 0
   const teamChip = teams.length === 0 ? 'All tax teams' : teams.length === 1 ? teams[0] : `${teams.length} tax teams`
   const presetLabel = DATE_PRESETS.find((p) => p.key === preset)?.label
   const chip = { padding: '5px 11px', borderRadius: '999px', background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-soft)', fontSize: '12px', fontWeight: 600, color: 'var(--vfo-muted)', whiteSpace: 'nowrap' }
@@ -159,6 +170,14 @@ export default function TaxPlanningKpiSummary({ tab }) {
             <span style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>to</span>
             <input type="date" aria-label="To" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} style={ctrl} />
           </>
+        )}
+        {tab === 'savings' && (
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--vfo-muted)' }}>
+            Cases that reached
+            <select value={reached} onChange={(e) => setReached(e.target.value)} style={ctrl} aria-label="Cases that reached">
+              {REACHED_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+            </select>
+          </label>
         )}
         <span style={chip}>{teamChip}</span>
         <span style={chip}>{presetLabel}</span>
@@ -191,6 +210,7 @@ export default function TaxPlanningKpiSummary({ tab }) {
           {tab === 'cumulative' && <CumulativeSummary data={data} compare={compare} />}
           {tab === 'fees' && <AverageFees data={data} vfo={vfo} />}
           {tab === 'formula' && <SuccessFormula data={data} />}
+          {tab === 'savings' && <TaxSavings data={data} reached={reached} />}
         </div>
       ) : null}
     </div>
