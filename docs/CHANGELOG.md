@@ -8,6 +8,19 @@
 
 ---
 
+## 2026-12-14 — Members hear when their client sends the tax team something; the member Vault's storage note (backlog #41) — by Jake
+
+**Why.** Tracy (Portal Backlog #41): members wanted a portal notification when their client acts, such as uploading tax returns or the additional information the tax team asked for. Until now only Tracy, Tray and the planner were told. While testing, Jake also found the member Vault's *The Vault is for storage* card looked like one more file section and read oddly.
+
+**What changed.**
+- **The bell (backend).** New FYI rule `MEMBER_client_upload` (area *Uploads*, migration `20261214120000_member_client_upload_bell.sql`) sent by `utils/member-client-upload-bell.ts` to the client's OWNING member's portal login (`forceRecipients`; no login, no bell; mirrored members not told). It rings when the client uploads their tax returns, sends the additional information (a file or the written reply), uploads anything else to Sensitive Documents, or answers a *Questions for the client* question. Called from `fireUploadNotification` (split into the old team half, `stampAndBellTeam`, plus the member bell in a `finally`), `vault_tax_text_submit` and the question-answer bells. The member's own upload passes `byMember` and rings nothing new. Several files close together make one bell (the #70 merge); a batch of returns stays "tax returns" for 30 minutes after the stamp. Bell only, no email. Team bells unchanged. [flows/notifications.md](flows/notifications.md) *the client's member hears*, [NOTIFICATION_AUDIT.md](NOTIFICATION_AUDIT.md).
+- **The storage note (website).** `ClientVaultTab.jsx` member mode: the `ProfileCard` became a slim blue note above the sections (info icon, bold *The Vault is for storage.*, one sentence), with new words: "Anything you add here is saved to <client>'s records. Tax returns and other confidential documents go in Sensitive Documents." (with a case), or "... It does not start tax planning. To start VFO Tax Planning for <client>, fill in the Tax Diagnostic." with its button on the right (without one). It is drawn with the page, not a second later: its first sentence shows at once and the rest joins it with the files (`has_tax_case` rides on the file list); an accountant-route client (`-PFT` / `-TRA`, now passed in as `clientRef`) never shows it. The button and the popup's button were pills and are `btnPrimary` now.
+- Action count unchanged (766).
+
+**Tested on the test site** (dev server against `vfo-admin-api-jake` v214, rule applied there): every client path run against test client 10001-002 and the database read back: two return files made one bell with an *Also:* line; a file while additional information was asked and the written reply each rang *sent the additional information*; another upload rang *uploaded a tax document*; two answers to a question made one bell; the rule switched off rang nothing. Jake's click-through passed: the bells, both member links (Vault and the tax plan), his own member upload rang no member bell, and a Premium client's portal upload (10001-001) rang the member bell beside Tracy and Tray's; the note drawn with the page, phone and desktop. Not exercised (a `/vault-upload` client upload, a file answer on `/tax-question`, a Holistic plan, a member with no login, a corporate owner) and the first live use: Issue JLathamERT/vfo-edge-functions#759. New gotcha #840 (a deploy piped into `Select-Object -First` is stopped).
+
+---
+
 ## 2026-12-14 — Tax Savings sub-tab on Tax Planner KPIs (backlog #91) — by Paxton
 
 **Why.** Workbench card *Tax savings page* (Jake via Paxton, spec *Tax Savings sub-tab (Tax Planner KPIs)*, a copy in [specs/tax-savings.md](specs/tax-savings.md)): compare how much the tax teams' plans save clients, from the figures each plan's TPOM deck already shows, by team and by planner.

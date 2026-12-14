@@ -7,8 +7,8 @@ import RequestDocsButton from '../shared/RequestDocsButton'
 import VaultDropLink from '../shared/VaultDropLink'
 import { EyeIcon, TrashIcon, IconButton } from '../shared/VaultSections'
 import { FileBadge, FileName, fileTileStyle, UploadZone, VaultEmpty, VaultSectionCard, vaultRemoveBtn, vaultShareBtn, vaultViewBtn } from '../shared/VaultKit'
-import { formInput, ProfileCard } from '../shared/ProfileKit'
-import { btnSecondary } from '../shared/buttonStyles'
+import { formInput } from '../shared/ProfileKit'
+import { btnPrimary, btnSecondary } from '../shared/buttonStyles'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import Modal from '../shared/Modal'
 
@@ -48,7 +48,7 @@ const fmtSize = (n) => n == null ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(
 // the member-mode blurbs promise exactly that and nothing more. It routes every
 // call through the three member_client_vault_* actions, which are confined
 // server-side by denyIfNotOwnClient.
-export default function ClientVaultTab({ clientId, sectionStyle, specialists = [], readOnly = false, allowUpload = false, memberMode = false, recipientName, recipientFirst }) {
+export default function ClientVaultTab({ clientId, sectionStyle, specialists = [], readOnly = false, allowUpload = false, memberMode = false, clientRef, recipientName, recipientFirst }) {
   const isPhone = useIsPhone()
   const navigate = useNavigate()
   const [sensitive, setSensitive] = useState([])
@@ -239,9 +239,18 @@ export default function ClientVaultTab({ clientId, sectionStyle, specialists = [
   // Only the client's OWNER sees it: a mirrored or Tier 1 view is read-only here
   // (no drops), and Tier 1 cannot start a Tax Diagnostic.
   const showStorageNotice = memberMode && !readOnly
+  // The note is drawn with the page, not when the file list answers has_tax_case
+  // (Jake, 2026-12-14): its first sentence holds either way, and the rest joins
+  // it with the files. An accountant-route client (-PFT / -TRA, the server's
+  // isAccountantRouteClientRef) never shows it, so it is told from the ref.
+  const accountantRoute = /-(PFT|TRA)/i.test(String(clientRef || ''))
+  const storageNoteVisible = showStorageNotice && !accountantRoute && (loading || hasTaxCase !== null)
   const clientLabel = recipientName || 'this client'
   const startDiagnostic = () => navigate(`/member?tab=tax_diagnostic&start_for=${clientId}`)
-  const storageButton = { padding: '9px 20px', borderRadius: '999px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', border: 'none', background: '#125ecc', color: '#fff', fontFamily: 'Inter, sans-serif' }
+  const storageButton = { ...btnPrimary, whiteSpace: 'nowrap' }
+  // A note above the sections, not a card: as a ProfileCard it read as one more
+  // file section (Jake, 2026-12-14).
+  const storageNote = { display: 'flex', alignItems: isPhone ? 'flex-start' : 'center', flexDirection: isPhone ? 'column' : 'row', gap: isPhone ? '10px' : '14px', background: '#eef4fd', border: '1px solid #d4e3f8', borderRadius: '10px', padding: '12px 16px', marginBottom: '16px' }
 
   // ─── Drag to move between sections ───
   // A move is a cross-bucket copy + delete server-side, so it is confirmed on
@@ -400,17 +409,23 @@ export default function ClientVaultTab({ clientId, sectionStyle, specialists = [
     <>
       {/* Admin view only: the planner (readOnly) and member views never see the drop link. */}
       {!readOnly && !memberMode && <VaultDropLink entityType="client" entityKey={clientId} />}
-      {showStorageNotice && hasTaxCase !== null && (
-        <ProfileCard icon="alert" title="The Vault is for storage">
-          <div style={{ fontSize: '13.5px', color: 'var(--vfo-ink)', lineHeight: 1.6 }}>
-            {hasTaxCase
-              ? `Documents dropped here are kept with ${clientLabel}'s file.`
-              : `Documents dropped here are kept with ${clientLabel}'s file. They do not start tax planning. If you wish to start VFO Tax Planning for ${clientLabel}, fill in the Tax Diagnostic.`}
+      {storageNoteVisible && (
+        <div style={storageNote}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1, minWidth: 0 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#125ecc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: '1px' }} aria-hidden="true">
+              <circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <div style={{ fontSize: '13.5px', color: 'var(--vfo-ink)', lineHeight: 1.55 }}>
+              <strong style={{ color: '#002973' }}>The Vault is for storage.</strong>{' '}
+              {`Anything you add here is saved to ${clientLabel}'s records.`}
+              {hasTaxCase === true && ' Tax returns and other confidential documents go in Sensitive Documents.'}
+              {hasTaxCase === false && ` It does not start tax planning. To start VFO Tax Planning for ${clientLabel}, fill in the Tax Diagnostic.`}
+            </div>
           </div>
-          {!hasTaxCase && (
-            <button type="button" onClick={startDiagnostic} style={{ ...storageButton, marginTop: '14px' }}>Start the Tax Diagnostic</button>
+          {hasTaxCase === false && (
+            <button type="button" onClick={startDiagnostic} style={storageButton}>Start the Tax Diagnostic</button>
           )}
-        </ProfileCard>
+        </div>
       )}
       {storagePopup && (
         <Modal title="The Vault is for storage" width={460} onClose={() => setStoragePopup(false)} footer={<>
