@@ -5,9 +5,9 @@ import TaxPlanningKpiSummary from './tax/TaxPlanningKpiSummary'
 
 // Tax planner analytics. Same instrument-panel language as the specialist KPI
 // page: statuses are Active / Lost / Removed only, then a leaderboard of planners
-// by the number of tax plans they are allocated to. Three more sub-tabs summarise
-// every tax plan by step, fees and team success (TaxPlanningKpiSummary,
-// 2026-11-23); the Stripe Connect card left this page then.
+// by the number of tax plans they are allocated to. The other sub-tabs summarise
+// every tax plan by step, fees, team success (TaxPlanningKpiSummary, 2026-11-23;
+// the Stripe Connect card left this page then) and tax savings (2026-12-14).
 
 const LENSES = [
   { key: 'active', label: 'Active', color: '#1b9254', desc: 'of total' },
@@ -21,6 +21,7 @@ const SUB_TABS = [
   { key: 'cumulative', label: 'Cumulative Summary' },
   { key: 'fees', label: 'Average Fees' },
   { key: 'formula', label: 'Success Formula' },
+  { key: 'savings', label: 'Tax Savings' },
 ]
 
 const statusOf = (p) => p.status || 'Active'
