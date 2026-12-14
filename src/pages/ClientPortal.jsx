@@ -237,7 +237,8 @@ export default function ClientPortal() {
             ? <OnePagePlanSkeleton />
             : plan.error
               ? <div style={{ textAlign: 'center', padding: '40px', color: '#d93025', fontSize: '14px' }}>{plan.error}</div>
-              : <OnePagePlanView plans={plan.plans} title="My One Page Plan" subtitle={plan.member_name ? `with ${plan.member_name}` : ''} emptyText="Your One Page Plan will appear here once it has been prepared with you." />}
+              : <OnePagePlanView plans={plan.plans} title="My One Page Plan" subtitle={plan.member_name ? `with ${plan.member_name}` : ''} emptyText="Your One Page Plan will appear here once it has been prepared with you."
+                  pdf={{ clientName: session.name || session.email, memberName: plan.member_name || '' }} />}
         </div>
       )}
       {tab === 'vault' && vaultAllowed && (

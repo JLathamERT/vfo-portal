@@ -123,6 +123,17 @@ Once priorities are completed, the One Page Plan view (`ciqView === 'onePagePlan
 
 No snapshots are written for progress updates (snapshots stay tied to the Prioritize step). No notifications/cron — unlike the Growth Plan accountability feature this mirrors.
 
+## Step 10 — Save as PDF (2026-12-14, Portal Backlog #44)
+
+A **Save as PDF** button (`shared/PdfExportButton.jsx`, the Export button's look; "PDF" on a phone) sits in the One Page Plan's "Latest Version" row, beside Update Progress. Admin and the owning member only: it is inside the `!readOnly` block, so a mirrored member never sees it (a UI rule, not a security line: the mirror can already read every section on screen). Tax planners and specialists never get the CIQ tab.
+
+- **The window** "Save CIQ as PDF" ticks sections in this order: Diagnostic answers, Report, Prioritization decisions, One Page Plan (latest version), One Page Plan history. The first time only One Page Plan is ticked; after that the picks are remembered per browser in `localStorage` `vfo-pdf-sections:ciq`. Download is grey with nothing ticked; an error shows in the window and it stays open.
+- **The file** is made in the browser and saved at once (no print dialog): `CIQ - {client first last} - {YYYY-MM-DD}.pdf`. Header: the client, "working with {member}", the plan date, and "Powered by VFO Services" when the CIQ is VFOS-managed. Each section starts a new page; every page has "Generated {date}" and "Page X of Y".
+- **What prints** comes from what the CIQ already loaded (`ciq_load`, `ciq_load_priorities`, `ciq_load_priority_snapshots`); nothing new on the server, nothing written. Diagnostic answers prints each question in its full wording (unanswered ones skipped); Report, the One Page Plan boxes and history match the screen. Update Progress, Move to Parked and Drop are never printed.
+- **Second copy, keep in step:** `shared/ciqPdf.js` holds a copy of the questionnaire wording and keys and of the Report rows from `MemberCIQ.jsx`. A question or Report row changed on screen must be changed there too.
+- **The client's copy** is on the client portal's My One Page Plan: see [ciq-licence.md](ciq-licence.md).
+- Builder: `src/lib/exportPdf.js` (the page writer; jsPDF loaded by a dynamic import on the first click, so it is never in the main bundle; every string goes through `pdfText()` because the PDF font draws Latin-1 only, so dashes, curly quotes and arrows become plain ones).
+
 ## Tables touched
 
 - **Read:** `client_ciqs`, `clients`, `client_contacts`, `ciq_answers`, `ciq_priorities`, `ciq_priority_snapshots`, `members` (CIQ flags incl. `ciq_enabled` start-gate).
@@ -137,7 +148,7 @@ No snapshots are written for progress updates (snapshots stay tied to the Priori
 The same `MemberCIQ.jsx` component is used by both. The `isAdmin` prop differentiates ([MemberPortal.jsx:242](src/pages/MemberPortal.jsx) passes `false`; admin-side mounts pass `true`). **Server-side, nothing about that prop is trusted — the gating is in two layers:**
 
 - **The four member-callable entry actions are `MEMBER_SCOPED`** (`constants/role-gates.ts`): `ciq_load_list`, `ciq_load_settings`, `ciq_create`, `ciq_add_client_and_create`. A member calling these has `body.member_number` **forcibly overwritten** with the caller's own session value before dispatch, so a member cannot read another member's CIQ list or create a CIQ under someone else's number.
-- **Every per-CIQ action is guarded by `denyIfNotOwnCiq`** (`actions/ciq/shared.ts`) as its first statement — `ciq_load`, `ciq_save`, `ciq_complete`, `ciq_load_priorities`, `ciq_save_priorities`, `ciq_complete_priorities`, `ciq_save_priority_snapshot`, `ciq_load_priority_snapshots`, `ciq_set_accountability`. It reads `client_ciqs.member_number` for the requested `ciq_id` and 403s a member caller unless it matches `auth.callerMemberNumber` (session-derived, never a body value). Admins are unrestricted; clients/specialists never reach these.
+- **Every per-CIQ action is guarded by `denyIfNotOwnCiq`** (`actions/ciq/shared.ts`) as its first statement, except the three reads `ciq_load`, `ciq_load_priorities` and `ciq_load_priority_snapshots`, which use `denyIfNotOwnOrMirroredCiq` and also admit a member the client is mirrored to ([client-mirroring.md](client-mirroring.md)) — `ciq_load`, `ciq_save`, `ciq_complete`, `ciq_load_priorities`, `ciq_save_priorities`, `ciq_complete_priorities`, `ciq_save_priority_snapshot`, `ciq_load_priority_snapshots`, `ciq_set_accountability`. It reads `client_ciqs.member_number` for the requested `ciq_id` and 403s a member caller unless it matches `auth.callerMemberNumber` (session-derived, never a body value). Admins are unrestricted; clients/specialists never reach these.
 
 > **The last body-trusting hole is closed (2026-09-12).** `ciq_create` takes a `client_id` from the body, and until now nothing checked whose client it was — a member could mint a CIQ against another member's client (and then read it legitimately, since the CIQ would be their own). `ciq_create` now also runs **`denyIfNotOwnClient`** on that `client_id` after the start-gate. `ciq_add_client_and_create` never had the hole: it creates the client itself under the rewritten `member_number`. Code-only — never exercised with a forged id.
 

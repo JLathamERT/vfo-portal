@@ -5,28 +5,9 @@ import { INK, MUTED, BLUE, rowRule } from './ui'
 import { ProfileCard } from '../shared/ProfileKit'
 import { Skeleton, SkeletonText, HeroSkeleton, ProfileCardSkeleton } from '../shared/Skeleton'
 import { formatDateTime, formatDate } from '../../lib/dates'
-
-const EVENT_LABEL = {
-  scored: 'Plan scored',
-  summary_updated: 'Summary score updated',
-  actions_edited: 'Possible actions edited',
-  prioritized: 'Priorities updated',
-  plan_built: 'One-page plan built',
-  parking_moved: 'Parking Garage updated',
-  progress_set: 'Progress updated',
-  accountability_on: 'Accountability Mode turned on',
-  accountability_off: 'Accountability Mode turned off',
-  due_date_set: 'Due dates set',
-}
+import { EVENT_LABEL, eventDetail } from './planLabels'
 
 function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : '—' }
-function detailSummary(h) {
-  const d = h.detail || {}
-  if (h.event === 'scored' && d.composite != null) return ` — score ${d.composite}`
-  if (d.count != null) return ` — ${d.count} ${d.count === 1 ? 'item' : 'items'}`
-  return ''
-}
-
 export default function GrowthHistory({ memberNumber, onNavigate }) {
   const [history, setHistory] = useState([])
   const [archived, setArchived] = useState([])
@@ -85,7 +66,7 @@ function HistoryRow({ h, i }) {
     <div style={{ display: 'flex', gap: '12px', padding: '11px 0', ...rowRule(i) }}>
       <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: BLUE, flexShrink: 0, marginTop: '6px' }} />
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: '13px', fontWeight: 600, color: INK }}>{EVENT_LABEL[h.event] || h.event}{detailSummary(h)}</div>
+        <div style={{ fontSize: '13px', fontWeight: 600, color: INK }}>{EVENT_LABEL[h.event] || h.event}{eventDetail(h)}</div>
         <div style={{ fontSize: '11.5px', color: MUTED, marginTop: '3px' }}>
           {formatDateTime(h.created_at)} · {h.actor_name || 'Unknown'}<RoleText role={h.actor_role} />
         </div>

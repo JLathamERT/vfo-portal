@@ -18,7 +18,7 @@ const TABS = [
   { key: 'dropped', label: 'Dropped Priorities', phoneLabel: 'Dropped' },
 ]
 
-export default function MemberGrowthPlan({ memberNumber, variant = 'advisor' }) {
+export default function MemberGrowthPlan({ memberNumber, memberName, variant = 'advisor' }) {
   const [bundle, setBundle] = useState({ score: null, actions: [], partnerships: [] })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -48,7 +48,7 @@ export default function MemberGrowthPlan({ memberNumber, variant = 'advisor' }) 
       <div style={{ marginBottom: isPhone ? '14px' : '18px' }}>
         <GrowthTabs tabs={TABS} active={view} onChange={setView} />
       </div>
-      {view === 'onepage' && <GrowthOnePage role="member" memberNumber={memberNumber} bundle={bundle} reload={reload} onNavigate={() => {}} variant={variant} />}
+      {view === 'onepage' && <GrowthOnePage role="member" memberNumber={memberNumber} memberName={memberName} bundle={bundle} reload={reload} onNavigate={() => {}} variant={variant} />}
       {view === 'dropped' && <GrowthAddPriority role="member" tab="dropped" memberNumber={memberNumber} bundle={bundle} reload={reload} variant={variant} />}
       {view === 'parking' && <GrowthAddPriority role="member" tab="parking" memberNumber={memberNumber} bundle={bundle} reload={reload} variant={variant} />}
     </div>

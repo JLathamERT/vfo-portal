@@ -16,6 +16,8 @@
 
 **2026-10-20:** the member client screen's One Page Plan card and its action `member_mirrored_ciq_plan_load` were retired — no member (owner or L5 mirrored) sees a One Page Plan card on the client Profile tab; the owner reaches the CIQs through the client page's CIQ tab. `client_ciq_plan_load` (the client's own *My One Page Plan*) is unchanged.
 
+**Save as PDF (2026-12-14, Portal Backlog #44):** *My One Page Plan* (`OnePagePlanView.jsx`) has a one-click **Save as PDF** at the right of the Latest Version / History pills ("PDF" on a phone). It saves the version on screen, the latest or the history version the client has open (grey on History until one is open), as `One Page Plan - {client} - {YYYY-MM-DD}.pdf`, built in the browser from the `client_ciq_plan_load` answer already on screen (`saveClientPlanPdf` in `shared/ciqPdf.js`). Only the plan on screen, never the answers. The member's copy with sections: [ciq.md Step 10](ciq.md#step-10--save-as-pdf-2026-12-14-portal-backlog-44).
+
 ## The member's card (member client Profile tab → CLIENT PORTAL → *Premium portal - $25/month*)
 
 `msm_load_client_home.ciq_licence` = `utils/ciq-licence.ts ciqLicenceView` (never for a mirrored viewer; admins see the card **read-only**, decision 6). States:

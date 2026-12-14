@@ -9,35 +9,13 @@ import AddActionForm from './AddActionForm'
 import GrowthAddPriority from './GrowthAddPriority'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { formatDate } from '../../lib/dates'
+import { STATUS_OPTIONS, VALUE_ROWS, EFFORT_COLS, cellBg } from './planLabels'
+import PdfExportButton from '../shared/PdfExportButton'
+import { GROWTH_PDF_SECTIONS, saveGrowthPdf, saveMemberGrowthPdf } from './growthPdf'
 
-// Accountability progress statuses + their dot colors (light dots — yellow,
-// light green — carry a `dark` flag so the matrix number stays navy/legible).
-// These keys satisfy the growth_plan_actions.accountability_status CHECK constraint.
-const STATUS_OPTIONS = [
-  { value: 'not_started', label: 'Not Started', color: '#f1c40f', dark: true },
-  { value: 'behind', label: 'Behind Expectations', color: '#e74c3c' },
-  { value: 'progressing', label: 'Progressing on Plan', color: '#86d6a0', dark: true },
-  { value: 'ahead', label: 'Ahead of Expectations', color: '#16a34a' },
-  { value: 'completed', label: 'Completed', color: BLUE },
-]
 const STATUS_COLOR = Object.fromEntries(STATUS_OPTIONS.map(o => [o.value, o.color]))
 // Light dots (yellow, light green) need dark text to stay legible.
 const STATUS_DARK = Object.fromEntries(STATUS_OPTIONS.map(o => [o.value, !!o.dark]))
-
-// Rows top→bottom = High/Medium/Low Value; cols left→right = Low/Medium/High Effort
-// (matches the legacy matrix orientation: top-left = high value / low effort).
-const VALUE_ROWS = [{ key: 'high', label: 'High Value' }, { key: 'medium', label: 'Medium Value' }, { key: 'low', label: 'Low Value' }]
-const EFFORT_COLS = [{ key: 'low', label: 'Low Effort' }, { key: 'medium', label: 'Medium Effort' }, { key: 'high', label: 'High Effort' }]
-
-// Blue gradient scale across the 9 quadrants: deepest at high-value/high-effort
-// (top-right) → lightest at low-value/low-effort (bottom-left).
-const V_WEIGHT = { high: 2, medium: 1, low: 0 }
-const E_WEIGHT = { high: 2, medium: 1, low: 0 }
-const CELL_BLUES = ['#eef2f9', '#c3d9f7', '#94bbef', '#5b93e4', '#2f6fd6']
-function cellBg(vKey, eKey) {
-  const d = (V_WEIGHT[vKey] ?? 1) + (E_WEIGHT[eKey] ?? 1)
-  return CELL_BLUES[d]
-}
 
 function seedField(bundle, field) {
   const o = {}
@@ -45,7 +23,7 @@ function seedField(bundle, field) {
   return o
 }
 
-export default function GrowthOnePage({ memberNumber, bundle, reload, onNavigate, role = 'admin', variant }) {
+export default function GrowthOnePage({ memberNumber, memberName, bundle, reload, onNavigate, role = 'admin', variant }) {
   const isAdmin = role === 'admin'
   const isPhone = useIsPhone()
   const score = bundle.score
@@ -96,6 +74,25 @@ export default function GrowthOnePage({ memberNumber, bundle, reload, onNavigate
     await callApi('growth_plan_add_action', { member_number: memberNumber, parent_action_id: parentId, ...fields })
     if (reload) await reload()
   }
+  // Save as PDF (Portal Backlog #44). The admin's Growth History section needs the
+  // audit log and every archived plan, loaded only when it is ticked.
+  async function downloadPdf(keys) {
+    const state = { bundle, statuses, dues, acct: acctMode, memberName, variant }
+    let history = []
+    let archived = []
+    if (keys.includes('history')) {
+      const [a, h] = await Promise.all([
+        callApi('growth_plan_load_audit', { member_number: memberNumber }),
+        callApi('growth_plan_load_history', { member_number: memberNumber }),
+      ])
+      history = a?.history || []
+      archived = await Promise.all((h?.scores || []).map(async s => {
+        const res = await callApi('growth_plan_load', { member_number: memberNumber, score_id: s.id })
+        return { ...s, actions: res?.actions || [] }
+      }))
+    }
+    await saveGrowthPdf(keys, { ...state, history, archived })
+  }
   async function saveField(id, patch) {
     try {
       await callApi('growth_plan_save_actions', { member_number: memberNumber, updates: [{ id, ...patch }] })
@@ -134,7 +131,10 @@ export default function GrowthOnePage({ memberNumber, bundle, reload, onNavigate
 
   return (
     <div>
-      <TrackHero eyebrow="Growth Plan" title="One Page Growth Plan" meta={<>Plan for the road ahead · <strong style={{ color: 'var(--vfo-ink-2)' }}>{dateStr}</strong></>} />
+      <TrackHero eyebrow="Growth Plan" title="One Page Growth Plan" meta={<>Plan for the road ahead · <strong style={{ color: 'var(--vfo-ink-2)' }}>{dateStr}</strong></>}
+        action={isAdmin
+          ? <PdfExportButton title="Save Growth Plan as PDF" sections={GROWTH_PDF_SECTIONS} storeKey="growth" onDownload={downloadPdf} />
+          : <PdfExportButton oneClick onDownload={() => saveMemberGrowthPdf({ bundle, statuses, dues, acct: acctMode, memberName })} />} />
 
       {/* Accountability Mode toggle (admin only) */}
       {isAdmin && (

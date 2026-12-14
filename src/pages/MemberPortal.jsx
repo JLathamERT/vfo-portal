@@ -231,7 +231,7 @@ export default function MemberPortal() {
           )}
           {!loading && activeTab === 'growthplan' && (
             (memberData?.member_category === 'advisor' || memberData?.member_category === 'accountant')
-              ? <MemberGrowthPlan memberNumber={session.member_number} variant={memberData?.member_category === 'accountant' ? 'accountant' : 'advisor'} />
+              ? <MemberGrowthPlan memberNumber={session.member_number} memberName={session.name || session.member_number} variant={memberData?.member_category === 'accountant' ? 'accountant' : 'advisor'} />
               : <ComingSoon title="Growth Plan" />
           )}
           {!loading && activeTab === 'events' && eventsEnabled && (
