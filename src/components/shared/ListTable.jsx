@@ -24,7 +24,9 @@ import { statusPillStyle } from './statusColors'
 // draggable, drag handlers, data-*); its `style` is laid over the row's own.
 // `hideHeader`: no header row, for a one-column list inside a titled column
 // (Portal Backlog's lanes, Ready to announce and Live).
-export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, rowProps, dense = false, hideHeader = false, style }) {
+// `footer`: { [column key]: content } drawn as a tinted total row under the rows,
+// in the same columns, never sorted (the Tax Planner KPI case lists, 2026-12-14).
+export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, rowProps, dense = false, hideHeader = false, footer, style }) {
   const own = useHeaderSort()
   const { sort, onSort, reset } = headerSort || own
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -65,6 +67,11 @@ export default function ListTable({ columns, rows, rowKey, onRowClick, empty = '
             </div>
           )
         })}
+        {footer && shown.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: grid, gap: '10px', padding: dense ? `8px ${pad}` : `10px ${pad}`, background: 'var(--vfo-tint)', borderTop: '2px solid var(--vfo-border-mid)', alignItems: 'center', fontSize: dense ? '12px' : '12.5px', fontWeight: 700, color: 'var(--vfo-heading)' }}>
+            {columns.map(c => <span key={c.key} style={{ minWidth: 0, ...cellAlign(c) }}>{footer[c.key] ?? null}</span>)}
+          </div>
+        )}
       </div>
     </div>
   )

@@ -8,6 +8,20 @@
 
 ---
 
+## 2026-12-14 — Tax Planner KPIs: open the cases behind every figure (backlog #96) — by Paxton
+
+**Why.** Paxton (Portal Backlog #96, Workbench card *Case drill-downs on the Tax Planner KPI sub-tabs*, spec copy [specs/tax-kpi-case-drill-downs.md](specs/tax-kpi-case-drill-downs.md)): the team could not check a KPI figure against the cases behind it. Tax Savings already opened a planner's cases; the other three sub-tabs did not.
+
+**What changed.**
+- **Backend** (`actions/clients/tax-plan-kpi-summary.ts`, no migration, no new action, same `ADMIN_ONLY_ACTIONS` fence). Each `cases[]` entry now carries its `program_id` (a third light read of `client_tax_plans`, so every plan link opens the right program) and the inputs of every figure it is in, worked out by the same helpers as the figures: per step `bucket`, `in_total` (the nested step total), `counted_in_avg`, `avg_reason`, `cum_days`; plus `speed_2_4`, `days_to_roi`, the three paid amounts, `net_paid`, `collection_pct`. Every figure a list opens from carries `plan_ids`: each cumulative step and status row (in `all` and every `by_team` entry; each row also its own `avg_days` / `avg_cum_days`), every Success Formula `metrics`, and each fee component (with `sum`). Steps are now always six per case.
+- **Website.** New `kpiSummary/CaseList.jsx` (the dense `ListTable`, name → profile, row → plan, #632) and `toggleProps` / `toggleIn` in `kpiSummary/shared.jsx`; `ListTable` gained a `footer` total row. Cumulative Summary: a status row (or its All cell) and, with Compare teams, a team's cell open their cases under the row; a step tile opens one list card under the tiles (one at a time, outlined). Success Formula: every team row ("Not allocated" included) and planner row. Average Fees: each component row (its succeeded payments). Every list ends in a total row reading the server's figure. A Refresh, a filter change or Compare teams closes every list.
+- **Decided while building.** "Counted in Avg" has four reasons, not the spec's three: `timing_eligible` is one flag (and the test site's `timing_blocked_reason` reads "Awaiting deposit" on every plan), so before 12 Aug / migrated / deposit unpaid share **No day counts**; **Not finished** was added because a Yes – Payment Pending or Agreement Pending case is in the step total but amber, so never in an Avg. A status row's total shows that row's own Avg; only a tile list equals the tile's Avg · n. Checked on live: every case counted in a step's Avg is inside that step's total (0 exceptions, Steps 2–6).
+- Action count unchanged (766).
+
+**Tested on the test site** (dev server against `vfo-admin-api-paxton` v26): Paxton's click-through passed — Step 1 and every Step 3 status list against their counts, a Compare-teams cell, the Step 2 / 3 tiles (one open at a time), Success Formula's Not allocated and a planner row, Average Fees' Initial and Final retainer (Implementation not clickable at n = 0), name and row links, and lists closing on Refresh / filter change. **Not exercised:** day figures against real day counts (3 of 66 test plans have them), the Implementation list, live payload size: Issue JLathamERT/vfo-edge-functions#761, with Jake's three questions.
+
+---
+
 ## 2026-12-14 — Members hear when their client sends the tax team something; the member Vault's storage note (backlog #41) — by Jake
 
 **Why.** Tracy (Portal Backlog #41): members wanted a portal notification when their client acts, such as uploading tax returns or the additional information the tax team asked for. Until now only Tracy, Tray and the planner were told. While testing, Jake also found the member Vault's *The Vault is for storage* card looked like one more file section and read oddly.
