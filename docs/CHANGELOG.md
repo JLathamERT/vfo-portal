@@ -21,6 +21,19 @@
 
 ---
 
+## 2026-12-14 — Tax Savings sub-tab on Tax Planner KPIs (backlog #91) — by Paxton
+
+**Why.** Workbench card *Tax savings page* (Jake via Paxton, spec *Tax Savings sub-tab (Tax Planner KPIs)*, a copy in [specs/tax-savings.md](specs/tax-savings.md)): compare how much the tax teams' plans save clients, from the figures each plan's TPOM deck already shows, by team and by planner.
+
+**What changed.**
+- **Backend** (`actions/clients/tax-plan-kpi-summary.ts`, new `utils/tax-savings.ts`, action count unchanged at 766): `tax_plan_kpi_summary_load` returns `summary.savings`, one block per "Cases that reached…" option (all, Step 3-6 totals as the Cumulative Summary counts them). Each case's figures come from its submitted new-shape Assess form (two-year forms summed, fee once, as `generate-presentation.ts`) and its plan-level risk grade (the *Client risk profile complete* progress row); groups average per case, Fee % = total fees ÷ total net. **No migration** (Paxton approved): the handler reads `client_tax_plans` and `client_tax_progress` itself instead of extending `tax_plan_kpi_summary_rows()`.
+- **Website** (`TaxPlannerKpiPanel.jsx`, `TaxPlanningKpiSummary.jsx`, new `kpiSummary/TaxSavings.jsx`): the fifth sub-tab, the picker in the toolbar (default Step 5), its skeleton, the navy headline, one tile per team (green / red against the all-teams avg net), the team → planner table. In the click-through Paxton asked for the table to fit the page and the opened cases to look like other pages: fixed column widths with wrapping headers, a planner row that opens on a click anywhere with a blue hover and open tint, and the cases in a `ListTable dense` (sortable, name → profile, row → tax plan).
+- **Docs:** [flows/tax-planning.md](flows/tax-planning.md) *Tax Savings*, the `tax_plan_kpi_summary_load` row in [architecture/05-api-action-catalog.md](architecture/05-api-action-catalog.md), HOUSE_STYLE §4 (rows that open to their cases; wide tables fit by wrapping headers), the spec copy with build notes.
+
+**Tested on the test site** (localhost against `vfo-admin-api-paxton` v23-v24, Paxton): four test plans seeded with Assess forms, planners and risk rows (900105, 900135, 900137 taken to Step 5 in three teams; 900136 a two-year plan left at Step 3, no risk grade). The click-through passed: the headline, the three tiles (+105.7% / −13.8% / −91.9%), the All row and every planner's cases matched the spec's numbers; Step 3 / All brought in the two-year case with its tag; Step 6 showed the empty state; the team filter, Refresh and the other three sub-tabs unchanged. The seeded rows stay on the test site. Admin screen only, so no phone check. No smoke gate (one isolated read handler and a helper only it uses); drift check matched on all eight kinds; no database change, so no advisor run. Jake's four open questions and the paths not exercised (a generated two-year deck, Step 6 with a case, dark mode, an old-shape form, the first look on live): Issue JLathamERT/vfo-edge-functions#757.
+
+---
+
 ## 2026-12-11 — Auto-Mirror (all of a member's clients) + the member Cc'd on the mirror and portal access emails (backlog #80, #92) — by Jake
 
 **Why.** Sarah (Portal Backlog #80): members want to mirror every client to one other member without picking them one by one, and advisors want to see their accountant partners' clients. Jake also asked that the member who acts is copied: on the email telling a member a client was mirrored to them, and on the client's portal access email (#92).
