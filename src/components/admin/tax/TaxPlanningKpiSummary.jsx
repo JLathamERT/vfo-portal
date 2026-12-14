@@ -67,7 +67,7 @@ export default function TaxPlanningKpiSummary({ tab }) {
   const [compare, setCompare] = useState(false)
   // Tax Savings' "Cases that reached…" picker. Every option comes with the load,
   // so changing it needs no reload.
-  const [reached, setReached] = useState('step5')
+  const [reached, setReached] = useState('step3')
   const [data, setData] = useState(null)
   const [teamsAll, setTeamsAll] = useState([])
   const [loading, setLoading] = useState(true)

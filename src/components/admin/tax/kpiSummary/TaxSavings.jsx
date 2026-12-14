@@ -138,6 +138,32 @@ function Row({ name, m, kind, open, onToggle }) {
   )
 }
 
+// A team's (or every team's, or an opened planner's) totals, straight under its
+// averages row (Paxton 2026-12-14). Every case has all four Assess figures, so a column's total is its
+// average × cases; the backend sends gross, net and fee totals directly. Risk and
+// Fee % are ratios, so they have no total.
+function TotalRow({ m, kind }) {
+  const tot = (avg) => (avg === null || avg === undefined ? null : avg * m.cases)
+  const td = { padding: '5px 10px', borderTop: '1px dashed var(--vfo-border-soft)', borderLeft: GRID, ...num, fontSize: '12px' }
+  const hlTot = { background: 'var(--vfo-accent-tint)', fontWeight: 800, color: 'var(--vfo-heading)' }
+  return (
+    <tr style={{ background: 'var(--vfo-tint)', color: 'var(--vfo-muted)', fontWeight: 600 }}>
+      <td style={{ padding: '5px 12px', paddingLeft: kind === 'planner' ? '28px' : '14px', borderTop: '1px dashed var(--vfo-border-soft)', fontSize: '11px', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {kind === 'all' ? 'All teams total' : kind === 'planner' ? 'Planner total' : 'Team total'}
+      </td>
+      <td style={td} />
+      <td style={td}>{money(tot(m.avg_no_plan))}</td>
+      <td style={td}>{money(tot(m.avg_with_plan))}</td>
+      <td style={td}>{money(m.total_gross)}</td>
+      <td style={{ ...td, ...hlTot, ...negStyle(m.total_net) }}>{money(m.total_net)}</td>
+      <td style={td} />
+      <td style={td}>{money(tot(m.avg_outlay))}</td>
+      <td style={td}>{money(m.total_fee)}</td>
+      <td style={{ ...td, ...hlTot, paddingRight: '14px' }} />
+    </tr>
+  )
+}
+
 // A planner's cases, opened under their row: the dense ListTable (Member Overview's
 // opened rows). Headers sort; the client's NAME opens their profile and the ROW
 // opens the tax plan (#632, Client Overview's rule).
@@ -202,7 +228,7 @@ export default function TaxSavings({ data, reached }) {
       </div>
 
       <div style={{ ...card, overflow: 'hidden' }}>
-        <div style={{ ...cardTitle, padding: '11px 16px', borderBottom: '1px solid var(--vfo-border-soft)' }}>By tax team and planner · average per case</div>
+        <div style={{ ...cardTitle, padding: '11px 16px', borderBottom: '1px solid var(--vfo-border-soft)' }}>By tax team and planner · average per case, with team totals</div>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', tableLayout: 'fixed' }}>
             <colgroup>
@@ -226,12 +252,14 @@ export default function TaxSavings({ data, reached }) {
               {s.teams.map((t) => (
                 <Fragment key={t.team}>
                   <Row name={t.team} m={t.metrics} kind="team" />
+                  <TotalRow m={t.metrics} kind="team" />
                   {t.planners.map((pl) => {
                     const key = `${t.team}|${pl.planner_id ?? 'none'}`
                     const isOpen = open.has(key)
                     return (
                       <Fragment key={key}>
                         <Row name={pl.planner_name} m={pl.metrics} kind="planner" open={isOpen} onToggle={() => toggle(key)} />
+                        {isOpen && <TotalRow m={pl.metrics} kind="planner" />}
                         {isOpen && (
                           <tr>
                             <td colSpan={COLS} style={{ padding: '8px 14px 14px 28px', background: 'var(--vfo-input)', borderTop: GRID }}>
@@ -245,11 +273,12 @@ export default function TaxSavings({ data, reached }) {
                 </Fragment>
               ))}
               <Row name="All tax teams" m={s.headline} kind="all" />
+              <TotalRow m={s.headline} kind="all" />
             </tbody>
           </table>
         </div>
         <div style={footNote}>
-          <span>Every dollar column is an average per case; rows are sorted by average net tax benefit, highest first.</span>
+          <span>Every dollar column is an average per case, except the total rows, which add up the cases (a planner's shows when their row is open); rows are sorted by average net tax benefit, highest first.</span>
           <span>Risk mindset averages the cases with a graded risk profile.</span>
           <span>The planning fee is the TPOM fee; later fee changes are not included.</span>
         </div>
