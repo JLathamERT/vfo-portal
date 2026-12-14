@@ -84,7 +84,7 @@
 > | Specialist Onboarding | 35 | 34 |
 > | Tax | **44** | **28** |
 > | **Tax Planners** | **16** | ✗ no section — see [flows/tax-planning.md](flows/tax-planning.md#thirteen-planner-notification-bells-six-new-2026-07-22-a-seventh-2026-07-23-an-eighth-2026-07-23-evening-a-ninth-and-tenth-2026-08-10-an-eleventh-and-twelfth-2026-08-11-a-thirteenth-later-the-same-day) |
-> | Uploads | 5 | ✗ no section |
+> | Uploads | **6** *(+ `MEMBER_client_upload` 2026-12-14, test site; live at release)* | ✗ no section |
 > | VFO Specialist Revenue | **16** *(test site 2026-11-25; live at release)* | **15** |
 >
 > Each section heading's own count is likewise the snapshot number, kept so the tables and the
@@ -131,6 +131,13 @@
 > (from <owner>)"*, linking to `/member/client/<id>`. Its sibling email is template `CLIENT_PORTAL` /
 > `MEMBER_client_connected` (Send since 2026-11-02; the owner in Cc since 2026-12-11). Behind `mirrored_clients` (On for all since 2026-11-02), keyed on the client's owner.
 > **2026-12-11, Auto-Mirror:** email only, no bell — template `CLIENT_PORTAL` / `MEMBER_auto_mirror_on` to the receiving member, the owner in Cc, once when it is turned on; clients mirrored later get no notice.
+>
+> **The 2026-12-14 addition (Portal Backlog #41), no section below:** `Uploads` **5 → 6** — **`MEMBER_client_upload`**
+> (sort 16, `default_recipients ["CLIENT_OWNER_MEMBER"]`, dismissible FYI, merged like the other upload bells; migration
+> `20261214120000`). To the client's OWNING member's `member_logins.email` (`forceRecipients`; no login = no bell) when the
+> client uploads their tax returns, sends the additional information (file or written reply), uploads anything else to
+> Sensitive Documents, or answers a *Questions for the client* question. Never for the member's own upload; mirrored members
+> are not told. Bell only. Full write-up: [flows/notifications.md](flows/notifications.md).
 >
 > **The 2026-10-21 additions, no section below:** `Payment Failure Alerts` **+2**, both Jake, dismissible FYI, deduped while
 > unread (migration `20261022130000`): **`FAILURE_email_delivery`** (sort 210) — raised by the delivery layer itself when a
