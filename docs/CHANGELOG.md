@@ -8,6 +8,22 @@
 
 ---
 
+## 2026-12-14 — Save the CIQ and the Growth Plan as a PDF (backlog #44) — by Paxton
+
+**Why.** Rachael (Portal Backlog #44, Workbench card *Save the CIQ as a PDF*, spec *Save CIQ and Growth Plan as PDF*): admins, members and clients wanted a clean copy of the plan to share or file outside the portal.
+
+**What changed.** Website only: no backend change, no new action, no migration, nothing written.
+- **The button and the writer.** New `shared/PdfExportButton.jsx` ("Save as PDF", "PDF" on a phone, the Export button's look; `ExportButton.jsx` now exports `exportButtonStyle` and `DownloadIcon`, the Export button unchanged): one click, or a `Modal` of sections to tick, remembered per browser in `localStorage` `vfo-pdf-sections:<ciq|growth>`. New `src/lib/exportPdf.js`, a page writer on **jsPDF** (new dependency `jspdf` ^3.0.4), loaded by a dynamic import on the first click so it is its own chunk and never in the main bundle. The file is saved at once, no print dialog.
+- **CIQ** (`MemberCIQ.jsx`, the One Page Plan's Latest Version row, admin and owning member, `!readOnly` so never a mirrored member): 5 sections (Diagnostic answers in full question wording, Report, Prioritization decisions, One Page Plan ticked the first time, One Page Plan history) → `CIQ - {client} - {date}.pdf`. New `shared/ciqPdf.js` keeps a SECOND COPY of the questionnaire wording and keys and the Report rows from `MemberCIQ.jsx` (flagged in its header and in [flows/ciq.md](flows/ciq.md) Step 10).
+- **Client** (`OnePagePlanView.jsx` on My One Page Plan): one click saves the version on screen (latest, or the open history version) → `One Page Plan - {client} - {date}.pdf`.
+- **Growth Plan** (`GrowthOnePage.jsx` header): the admin gets 6 sections in hub order (Get Started, 4 Ways, Scoring Growth, Prioritize Growth Actions, One Page Growth Plan ticked the first time, Growth History; history loads the audit log and each archived plan only when ticked) → `Growth Plan - {member} - {date}.pdf`; the member a one-click One Page Growth Plan → `One Page Growth Plan - {member} - {date}.pdf` (`MemberGrowthPlan` now passes `memberName`). The PDF draws the value / effort matrix with the screen's blues and status dots, then the action tables; no control is printed. New `growth/planLabels.js` holds the statuses, matrix rows / columns / blues, Prioritize labels and history event words the screens and the PDF share (moved out of `GrowthOnePage`, `GrowthPrioritize`, `GrowthHistory`, which look the same).
+- **Decided (Paxton, approving the plan's defaults):** jsPDF in the browser, not a server PDF; Diagnostic answers prints the full question wording; all six Growth sections, Get Started included; the client saves the version on screen and only the plan on screen; plain text with navy headings, no logo; exports are not logged. The PDF look went into [HOUSE_STYLE.md](HOUSE_STYLE.md) §7.
+- **Found while building:** jsPDF's built-in font draws Latin-1 only, and one character outside it spaces the whole line out, so every string goes through `pdfText()` (gotcha #841).
+
+**Tested on the test site** (dev server against `vfo-admin-api-paxton`, test data seeded there: a completed CIQ with two history versions on Paxton's test client, a copy mirrored to Paxton's test member, and a Growth Plan with Accountability Mode on, a sub-task, a completed item and one past plan): Paxton's two click-throughs passed: CIQ as admin, owning member (button and window), mirrored member (no button), client (one click, the History version, the grey button with no version open), remembered picks, Download grey with nothing ticked; Growth Plan as admin (all 6 sections, Accountability Mode on and off, the screens unchanged) and member (one click, colours match); the phone layout (390) for the member and client buttons. Not exercised: an accountant member's Growth Plan (the `areas` answers print from code read, not a test), and a CIQ with a large history: owed in Issue JLathamERT/vfo-edge-functions#763.
+
+---
+
 ## 2026-12-14 — Tax Planner KPIs: open the cases behind every figure (backlog #96) — by Paxton
 
 **Why.** Paxton (Portal Backlog #96, Workbench card *Case drill-downs on the Tax Planner KPI sub-tabs*, spec copy [specs/tax-kpi-case-drill-downs.md](specs/tax-kpi-case-drill-downs.md)): the team could not check a KPI figure against the cases behind it. Tax Savings already opened a planner's cases; the other three sub-tabs did not.
