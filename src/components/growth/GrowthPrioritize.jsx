@@ -2,20 +2,9 @@ import { useState } from 'react'
 import { callApi } from '../../lib/api'
 import { TrackHero } from '../shared/TrackKit'
 import { getGrowthConfig } from './constants'
-import { MUTED, GREEN, AMBER, GREY, BLUE, inputStyle, rowRule, miniLabel, NumBadge, Radios, GrowthNeed, StepNav } from './ui'
+import { G3_STATUS, G3_TYPE } from './planLabels'
+import { MUTED, GREEN, inputStyle, rowRule, miniLabel, NumBadge, Radios, GrowthNeed, StepNav } from './ui'
 import { ProfileCard } from '../shared/ProfileKit'
-
-// Left column = destination (default One Page Plan); only "one_page_plan" carries to G4.
-const G3_STATUS = [
-  { value: 'drop', label: 'Drop this Issue', color: GREY },
-  { value: 'park', label: 'Park this Issue', color: AMBER },
-  { value: 'one_page_plan', label: 'One Page Plan', color: GREEN },
-]
-// Right column = type (default New Action); used to split the One Page Plan in G5.
-const G3_TYPE = [
-  { value: 'new', label: 'New Action', color: BLUE },
-  { value: 'continuing', label: 'Continuing or Existing Action', color: BLUE },
-]
 
 export default function GrowthPrioritize({ memberNumber, bundle, reload, onNavigate, variant }) {
   const { categoryOrder: CATEGORY_ORDER, categoryLabels: CATEGORY_LABELS } = getGrowthConfig(variant)

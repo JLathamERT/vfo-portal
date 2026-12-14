@@ -13,6 +13,10 @@ import { btnPrimary, btnSecondary, btnState } from './buttonStyles'
 // row, in the group's option order (so MSM names first, Unassigned last), keeping
 // the list order inside a group. Column picks + grouping are remembered per list
 // in this browser.
+// The download button's look, shared with PdfExportButton.
+export const exportButtonStyle = (on) => ({ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-card)', color: on ? 'var(--vfo-ink)' : 'var(--vfo-muted)', fontSize: '12.5px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: on ? 'pointer' : 'default', whiteSpace: 'nowrap' })
+export const DownloadIcon = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
+
 const colKey = (c) => c.key || c.header
 const storeKey = (title) => `vfo-export-cols:${title}`
 const groupStoreKey = (title) => `vfo-export-group:${title}`
@@ -87,8 +91,8 @@ export default function ExportButton({ title, columns, rows, filterGroups = [], 
     <>
       <button type="button" disabled={count === 0} onClick={openDialog}
         title={count ? 'Choose columns and filters, then download an Excel file' : 'Nothing to export'}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-card)', color: count ? 'var(--vfo-ink)' : 'var(--vfo-muted)', fontSize: '12.5px', fontWeight: 600, fontFamily: 'Inter, sans-serif', cursor: count ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M5 21h14" /></svg>
+        style={exportButtonStyle(!!count)}>
+        <DownloadIcon />
         Export
       </button>
       {open && (

@@ -3,6 +3,8 @@ import { useIsPhone } from '../../lib/useMediaQuery'
 import { TrackHero } from './TrackKit'
 import { BackLink, DotText, ProfileCard, formInput } from './ProfileKit'
 import { formatDate } from '../../lib/dates'
+import PdfExportButton from './PdfExportButton'
+import { saveClientPlanPdf } from './ciqPdf'
 
 // Portal licensing L4 (2026-10-16, decision 41): the READ-ONLY One Page Plan —
 // what a Premium client sees on their portal's My Plan tab. (The member client
@@ -59,7 +61,9 @@ function PlanSections({ items, showCompleted }) {
   )
 }
 
-export default function OnePagePlanView({ plans, title, subtitle, emptyText }) {
+// `pdf` ({ clientName, memberName }, Portal Backlog #44): a one-click Save as PDF
+// of the version on screen - the latest, or the history version open.
+export default function OnePagePlanView({ plans, title, subtitle, emptyText, pdf = null }) {
   const [planIdx, setPlanIdx] = useState(0)
   const [subTab, setSubTab] = useState('latest')
   const [snapshot, setSnapshot] = useState(null)
@@ -88,9 +92,15 @@ export default function OnePagePlanView({ plans, title, subtitle, emptyText }) {
         </select>
       )}
 
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '18px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '18px', flexWrap: 'wrap', alignItems: 'center' }}>
         <button onClick={() => { setSubTab('latest'); setSnapshot(null) }} style={pillTab(subTab === 'latest')}>Latest Version</button>
         <button onClick={() => setSubTab('history')} style={pillTab(subTab === 'history')}>History</button>
+        {pdf && (
+          <div style={{ marginLeft: 'auto' }}>
+            <PdfExportButton oneClick disabled={subTab === 'history' && !snapshot} disabledTitle="Open a version to save it as a PDF"
+              onDownload={() => saveClientPlanPdf({ plan, version: subTab === 'history' ? snapshot : null, clientName: pdf.clientName, memberName: pdf.memberName })} />
+          </div>
+        )}
       </div>
 
       {subTab === 'latest' && (

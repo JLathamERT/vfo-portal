@@ -11,6 +11,8 @@ import { TrackHero } from './TrackKit'
 import { BackLink, DotText, ProfileCard, ProfileCardHead, SettingRow, Switch, formInput, formLabel, profileCardStyle, subLabel } from './ProfileKit'
 import { btnPrimary, btnSecondary, btnOutline, btnDanger, btnState, BTN_SMALL } from './buttonStyles'
 import ListTable, { ListName, ListText } from './ListTable'
+import PdfExportButton from './PdfExportButton'
+import { CIQ_PDF_SECTIONS, saveCiqPdf } from './ciqPdf'
 
 // The house look (2026-11-27 refresh): a sub-tab is a round pill (the Accounting
 // pills), a page's big buttons are the primary / secondary buttons at the size of
@@ -695,10 +697,14 @@ export default function MemberCIQ({ memberNumber, memberName, ciqEnabled = true,
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
                 <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Plan Completed on {formatDate(planDate)}</div>
-                {!readOnly && <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--vfo-ink)', fontWeight: 600 }}>Update Progress</span>
-                  <Switch on={!!activeCiq.accountability_mode} onClick={toggleProgressMode} label="Update Progress" />
-                </label>}
+                {!readOnly && <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                    <span style={{ fontSize: '13px', color: 'var(--vfo-ink)', fontWeight: 600 }}>Update Progress</span>
+                    <Switch on={!!activeCiq.accountability_mode} onClick={toggleProgressMode} label="Update Progress" />
+                  </label>
+                  <PdfExportButton title="Save CIQ as PDF" sections={CIQ_PDF_SECTIONS} storeKey="ciq"
+                    onDownload={(keys) => saveCiqPdf(keys, { ciq: activeCiq, answers, priorities, snapshots, memberName: memberName || memberNumber, vfosManaged: localCiqVfosManaged })} />
+                </div>}
               </div>
               <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', lineHeight: '1.8', marginBottom: '18px' }}>
                 Having completed: Client Information Questionnaire to identify areas of interest, and Prioritization Process to determine immediate / later areas of focus.
