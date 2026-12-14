@@ -21,6 +21,21 @@
 
 ---
 
+## 2026-12-14 — Tax Savings: opens on Step 3, team and planner totals in the table (backlog #91 follow-up) — by Paxton
+
+**Why.** Paxton, the same day #91 went live. On live only 4 of the 27 plans that reached Step 5 have the current Assess form: 19 have an old-style form (16 hold only a date, 3 a strategy list) and 4 have none. Of all 119 plans, 31 have an old-style form (25 date-only, 6 strategies), 68 the current form and 20 none, so the further a step, the fewer cases the tab can show. Paxton also wanted the teams' and planners' totals beside the per-case averages.
+
+**What changed** (website only, no backend change, no deploy needed for the backend).
+- `TaxPlanningKpiSummary.jsx`: the "Cases that reached…" picker starts on **Step 3** (was Step 5).
+- `kpiSummary/TaxSavings.jsx`: a smaller tinted **Team total** row under each team's averages row, an **All teams total** row under *All tax teams*, and a **Planner total** row under a planner while it is open (above their case list). They add up the cases in the six dollar columns: gross, net and fee from the backend's `total_*`; no plan, with plan and outlay as average × cases (every case has all four Assess figures). Cases, Risk and Fee % are blank on them. The table title and footnote say so. A first try put an Avg | Total grid on the team tiles; Paxton preferred it in the table, so the tiles are unchanged.
+- Docs: [specs/tax-savings.md](specs/tax-savings.md) (default Step 3 with the reason; the total rows) and [flows/tax-planning.md](flows/tax-planning.md) *Tax Savings*.
+
+**Tested on the test site** (localhost against `vfo-admin-api-paxton`, Paxton): the picker opened on Step 3 with all four seeded plans; Step 5 still showed the three; team, all-teams and planner totals matched the sums of the seeded cases (Paxton Test Group total net $561,183, all teams $776,107); the table still fits with no sideways scroll. Admin-only, so no phone check.
+
+**Not built (Paxton's choice still open):** the old-style forms stay out of the figures. The ways in are the tax team re-entering the current Assess form on those plans, reading the 6 strategy-list forms in code, or a note on the page.
+
+---
+
 ## 2026-12-14 — Tax Savings sub-tab on Tax Planner KPIs (backlog #91) — by Paxton
 
 **Why.** Workbench card *Tax savings page* (Jake via Paxton, spec *Tax Savings sub-tab (Tax Planner KPIs)*, a copy in [specs/tax-savings.md](specs/tax-savings.md)): compare how much the tax teams' plans save clients, from the figures each plan's TPOM deck already shows, by team and by planner.
