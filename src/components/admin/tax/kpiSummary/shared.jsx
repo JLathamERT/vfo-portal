@@ -27,6 +27,29 @@ export function StatusDot({ status }) {
   return <span aria-hidden="true" style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', marginRight: '8px', background: DOT[statusTone(status)], flexShrink: 0 }} />
 }
 
+// A row (or cell) that opens its cases (Tax Savings' planner rows, HOUSE_STYLE §4):
+// the pointer, the accent tint on hover and while open, and a hover title. Nothing
+// when there is nothing to open. `base` is the background it rests on.
+export function toggleProps({ count, open, onToggle, base = 'transparent' }) {
+  if (!onToggle || !(count > 0)) return { style: {} }
+  const rest = open ? 'var(--vfo-accent-tint)' : base
+  return {
+    onClick: (e) => { e.stopPropagation(); onToggle() },
+    onMouseEnter: (e) => { e.currentTarget.style.background = 'var(--vfo-accent-tint)' },
+    onMouseLeave: (e) => { e.currentTarget.style.background = rest },
+    title: open ? 'Hide cases' : `Show cases (${count})`,
+    style: { cursor: 'pointer', background: rest, transition: 'background 120ms ease' },
+  }
+}
+
+// Opened lists, keyed by what opened them; reset with the data.
+export const toggleIn = (set, key) => {
+  const next = new Set(set)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  return next
+}
+
 // The table pieces moved to KpiKit.jsx (HOUSE_STYLE §4) when the Movement page
 // became the second detailed KPI page; re-exported so these imports stay.
 export { card, cardTitle, heroGradient, thStyle, num, footNote } from '../../KpiKit'

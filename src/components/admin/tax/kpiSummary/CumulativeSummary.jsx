@@ -1,11 +1,17 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import ExpandChevron from '../../../shared/ExpandChevron'
+import { btnSecondary, BTN_SMALL } from '../../../shared/buttonStyles'
 import {
   PASS_GREEN_FROM, PASS_AMBER_FROM, RAG, ragFor, fmtPct, fmtDays, StatusDot,
-  card, cardTitle, thStyle, num, footNote,
+  card, cardTitle, thStyle, num, footNote, toggleProps, toggleIn,
 } from './shared'
+import CaseList, { COLS, avgN, totalLabel, useCasesFor } from './CaseList'
 
 // Cumulative Summary: the six step tiles, the average-days timeline, then one
 // status table (a section per step). Compare teams repeats Count · % per team.
+// A status row, a team's Count cell or a step tile opens the cases behind it
+// (2026-12-14): a row's or cell's list under the row, a tile's in a card under
+// the tiles, one tile at a time.
 
 const BAR_BLUES = ['#002973', '#0a3f9e', '#125ecc', '#0a85e8', '#4a7fd4', '#7aa3e0']
 const SEG_MIN = '78px'
@@ -26,17 +32,53 @@ const PASS_HINT = {
   6: 'Completed',
 }
 
-function StepTile({ step }) {
+// Why a case is not in a step's Avg (the server's avg_reason), for the hover.
+const REASON_HINT = {
+  'No day counts': 'Created before 12 Aug 2026, migrated, or deposit not paid: the plan has no day counts',
+  'Not passed': 'Did not pass this step',
+  'Not finished': 'In the step total, but the step is not finished (payment or agreement pending)',
+  'No day count': 'No day count for this step (a missing or out-of-order date)',
+}
+
+// The list columns for step n. `steps` is indexed 0-5 for Steps 1-6.
+function stepColumns(n) {
+  const st = (c) => c.steps[n - 1]
+  return [
+    COLS.client, COLS.team, COLS.planner, COLS.created,
+    { key: 'status', label: `Step ${n} status`, width: '1.3fr', get: (c) => st(c).status, render: (c) => (
+      <span title={st(c).status} style={{ display: 'flex', alignItems: 'center', fontSize: '12px', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' }}><StatusDot status={st(c).bucket} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{st(c).status}</span></span>
+    ) },
+    COLS.days('days', `Step ${n} days`, (c) => st(c).days),
+    { key: 'counted', label: 'Counted in Avg', width: '1.1fr', get: (c) => (st(c).counted_in_avg ? 'Yes' : `No · ${st(c).avg_reason}`), render: (c) => (
+      st(c).counted_in_avg
+        ? <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--vfo-success-text)' }}>Yes</span>
+        : <span title={REASON_HINT[st(c).avg_reason]} style={{ fontSize: '12px', color: 'var(--vfo-muted)', whiteSpace: 'nowrap' }}>No · {st(c).avg_reason}</span>
+    ) },
+    COLS.days('cum', 'Cumulative days', (c) => st(c).cum_days),
+  ]
+}
+
+// The cases behind one figure of step n, with the server's Avg / Cumulative for them.
+function StepCases({ cases, n, planIds, avg, cum }) {
+  const rows = useCasesFor(cases, planIds)
+  const footer = { client: totalLabel(rows.length), days: `Avg ${avgN(avg)}`, cum: `Avg ${fmtDays(cum?.avg)}` }
+  return <CaseList cases={rows} columns={stepColumns(n)} footer={footer} />
+}
+
+function StepTile({ step, open, onToggle }) {
   const rag = RAG[ragFor(step.denom > 0 ? step.pass_pct : null)]
   const passLabel = step.number === 1 ? 'of cases' : 'passed'
   const line = { display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: '11.5px', lineHeight: '17px', whiteSpace: 'nowrap' }
+  const t = toggleProps({ count: step.total, open, onToggle, base: 'var(--vfo-card)' })
   return (
-    <div style={{ ...card, borderRadius: '12px', borderTop: `3px solid ${rag.rail}`, padding: '12px 14px', minWidth: 0 }}>
+    <div {...t} role={t.onClick ? 'button' : undefined} aria-expanded={t.onClick ? open : undefined}
+      style={{ ...card, borderRadius: '12px', borderTop: `3px solid ${rag.rail}`, padding: '12px 14px', minWidth: 0, ...t.style, outline: open ? '2px solid var(--vfo-primary)' : 'none', outlineOffset: '-1px' }}>
       <div style={{ fontSize: '10.5px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--vfo-muted)', lineHeight: '14px', height: '14px' }}>Step {step.number}</div>
       <div title={step.name} style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--vfo-ink)', lineHeight: '16px', height: '16px', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.name}</div>
       <div title={`Cases counted: ${PASS_HINT[step.number]}`} style={{ display: 'flex', alignItems: 'baseline', gap: '6px', height: '28px', marginTop: '8px', whiteSpace: 'nowrap', overflow: 'hidden' }}>
         <span style={{ fontSize: '28px', fontWeight: 800, color: 'var(--vfo-heading)', lineHeight: '28px', fontVariantNumeric: 'tabular-nums' }}>{step.total}</span>
         <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--vfo-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.number === 1 ? 'cases submitted' : 'cases passed'}</span>
+        {t.onClick && <ExpandChevron open={open} style={{ width: '16px', height: '16px', marginLeft: 'auto' }} />}
       </div>
       <div style={{ height: '22px', marginTop: '6px' }}>
         <span style={{ display: 'inline-block', padding: '3px 8px', borderRadius: '999px', fontSize: '11.5px', fontWeight: 700, color: rag.text, background: rag.bg, whiteSpace: 'nowrap' }}>
@@ -93,22 +135,46 @@ export default function CumulativeSummary({ data, compare }) {
   const span = 2 + columns.length
   const strat = all.steps[5]?.strategies || {}
   const cellBase = { padding: '6px 12px', borderLeft: GRID, borderTop: GRID, ...num }
+  // Open lists: `${step}|${status}|${column}` in the table, one step for the tiles.
+  const [open, setOpen] = useState(() => new Set())
+  const [tile, setTile] = useState(null)
+  // A Refresh or a filter change (new data), or Compare teams, closes every list.
+  useEffect(() => { setOpen(new Set()); setTile(null) }, [data, compare])
+  const toggle = (key) => setOpen((prev) => toggleIn(prev, key))
+  const rowOf = (col, n, status) => col.cum.steps[n - 1]?.rows.find((r) => r.status === status)
+
   const countCell = (step, status, col, i) => {
-    const s = col.cum.steps[step.number - 1]
-    const row = s?.rows.find((r) => r.status === status)
+    const row = rowOf(col, step.number, status)
+    const key = `${step.number}|${status}|${col.key}`
+    const isOpen = open.has(key)
+    const t = toggleProps({ count: row?.plan_ids ? row.count : 0, open: isOpen, onToggle: () => toggle(key), base: i > 0 ? 'var(--vfo-tint)' : 'transparent' })
     return (
-      <td key={col.key} style={{ ...cellBase, background: i > 0 ? 'var(--vfo-tint)' : undefined }}>
-        <b style={{ fontWeight: 700, display: 'inline-block', minWidth: '24px' }}>{row ? row.count : 0}</b>
-        <span style={{ display: 'inline-block', minWidth: '46px', marginLeft: '6px', color: 'var(--vfo-muted)' }}>{row ? fmtPct(row.pct_prev) : '—'}</span>
+      <td key={col.key} {...t} style={{ ...cellBase, background: i > 0 ? 'var(--vfo-tint)' : undefined, ...t.style }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+          <b style={{ fontWeight: 700, display: 'inline-block', minWidth: '24px' }}>{row ? row.count : 0}</b>
+          <span style={{ display: 'inline-block', minWidth: '46px', marginLeft: '6px', color: 'var(--vfo-muted)' }}>{row ? fmtPct(row.pct_prev) : '—'}</span>
+          <span style={{ display: 'inline-flex', width: '16px' }}>{t.onClick && <ExpandChevron open={isOpen} style={{ width: '16px', height: '16px' }} />}</span>
+        </span>
       </td>
     )
   }
+  const tileStep = tile ? all.steps[tile - 1] : null
 
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '10px' }}>
-        {all.steps.map((s) => <StepTile key={s.number} step={s} />)}
+        {all.steps.map((s) => <StepTile key={s.number} step={s} open={tile === s.number} onToggle={s.plan_ids ? () => setTile((v) => (v === s.number ? null : s.number)) : null} />)}
       </div>
+      {tileStep && (
+        <div style={{ ...card, marginTop: '10px', padding: '12px 14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+            <span style={cardTitle}>Step {tileStep.number} · {tileStep.name} · the {tileStep.total} {tileStep.total === 1 ? 'case' : 'cases'} in the step total</span>
+            <div style={{ flex: '1 1 auto' }} />
+            <button onClick={() => setTile(null)} style={{ ...btnSecondary, ...BTN_SMALL }}>Close</button>
+          </div>
+          <StepCases cases={data.cases} n={tileStep.number} planIds={tileStep.plan_ids} avg={tileStep.avg_days} cum={tileStep.avg_cum_days} />
+        </div>
+      )}
       <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: '8px', fontSize: '11.5px', color: 'var(--vfo-muted)' }}>
         <span><span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: RAG.green.rail, marginRight: '5px' }} />% passed {PASS_GREEN_FROM}% or more</span>
         <span><span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', background: RAG.amber.rail, marginRight: '5px' }} />{PASS_AMBER_FROM}% to under {PASS_GREEN_FROM}%</span>
@@ -154,13 +220,34 @@ export default function CumulativeSummary({ data, compare }) {
                       </span>
                     </td>
                   </tr>
-                  {s.rows.map((r, ri) => (
-                    <tr key={r.status} style={{ color: r.count === 0 ? 'var(--vfo-faint)' : 'var(--vfo-ink)', background: ri % 2 === 1 ? 'rgba(18,94,204,0.035)' : undefined }}>
-                      <td style={{ padding: '6px 16px 6px 46px', whiteSpace: 'nowrap', borderTop: GRID }}><StatusDot status={r.status} />{s.number === 1 ? 'Total Submitted' : r.status}</td>
-                      {columns.map((c, i) => countCell(s, r.status, c, i))}
-                      <td style={{ ...cellBase, padding: '6px 16px', color: 'var(--vfo-muted)' }}>{s.number >= 2 ? fmtPct(r.pct_step2) : ''}</td>
-                    </tr>
-                  ))}
+                  {s.rows.map((r, ri) => {
+                    // The row label opens the All list, as the All cell does.
+                    const allKey = `${s.number}|${r.status}|All`
+                    const label = toggleProps({ count: r.plan_ids ? r.count : 0, open: open.has(allKey), onToggle: () => toggle(allKey) })
+                    const opened = columns.filter((c) => open.has(`${s.number}|${r.status}|${c.key}`))
+                    return (
+                      <Fragment key={r.status}>
+                        <tr style={{ color: r.count === 0 ? 'var(--vfo-faint)' : 'var(--vfo-ink)', background: ri % 2 === 1 ? 'rgba(18,94,204,0.035)' : undefined }}>
+                          <td {...label} style={{ padding: '6px 16px 6px 46px', whiteSpace: 'nowrap', borderTop: GRID, ...label.style }}><StatusDot status={r.status} />{s.number === 1 ? 'Total Submitted' : r.status}</td>
+                          {columns.map((c, i) => countCell(s, r.status, c, i))}
+                          <td style={{ ...cellBase, padding: '6px 16px', color: 'var(--vfo-muted)' }}>{s.number >= 2 ? fmtPct(r.pct_step2) : ''}</td>
+                        </tr>
+                        {opened.map((c) => {
+                          const cr = rowOf(c, s.number, r.status)
+                          return (
+                            <tr key={`list-${c.key}`}>
+                              <td colSpan={span} style={{ padding: '8px 14px 14px 46px', background: 'var(--vfo-input)', borderTop: GRID }}>
+                                <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'var(--vfo-muted)', marginBottom: '6px' }}>
+                                  Step {s.number} · {s.number === 1 ? 'Total Submitted' : r.status} · {c.key === 'All' ? 'all teams' : c.label}
+                                </div>
+                                <StepCases cases={data.cases} n={s.number} planIds={cr?.plan_ids} avg={cr?.avg_days} cum={cr?.avg_cum_days} />
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </Fragment>
+                    )
+                  })}
                   <tr style={{ background: 'var(--vfo-tint)' }}>
                     <td colSpan={span} style={{ padding: '7px 16px 9px 46px', borderTop: GRID }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>

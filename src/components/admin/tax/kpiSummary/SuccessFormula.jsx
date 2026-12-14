@@ -1,11 +1,15 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { fmtKpiMoney } from '../kpiFormat'
-import { LOW_N, fmtPct, fmtDays, card, cardTitle, heroGradient, thStyle, num } from './shared'
+import ExpandChevron from '../../../shared/ExpandChevron'
+import { ListText } from '../../../shared/ListTable'
+import { LOW_N, fmtPct, fmtDays, card, cardTitle, heroGradient, thStyle, num, toggleProps, toggleIn } from './shared'
+import CaseList, { COLS, avgN, totalLabel, useCasesFor, money as moneyCell } from './CaseList'
 
 // Success Formula: the three headline figures (emphasised equally), then one
 // table: a subtotal row per tax team, its planners under it, and an All row.
 // Sorted by ROI success $, highest first (server side). The spec's VFOS / Direct
-// split is left out for now (Paxton 2026-11-23).
+// split is left out for now (Paxton 2026-11-23). A team or planner row opens its
+// cases with the inputs of each figure (2026-12-14), "Not allocated" included.
 
 const money = (v) => (v === null || v === undefined ? '—' : fmtKpiMoney(Math.round(v)))
 const days = (a) => (a && a.n > 0 ? fmtDays(a.avg) : '—')
@@ -45,15 +49,49 @@ function Headline({ m }) {
 const GRID = '1px solid var(--vfo-border-strong)'
 const hl = { background: 'var(--vfo-accent-tint)', fontSize: '14px', fontWeight: 800, color: 'var(--vfo-heading)' }
 
-function Row({ name, m, kind }) {
+const COLS_N = 8
+const yes = (v) => <ListText>{v ? 'Yes' : null}</ListText>
+const stepStatus = (n) => ({ key: `s${n}`, label: `Step ${n} status`, width: '1.2fr', get: (c) => c.steps[n - 1].status, render: (c) => <ListText style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }}>{c.steps[n - 1].status}</ListText> })
+
+// A team's or planner's cases: the inputs of ROI %, the fee, speed and days to ROI.
+function RowCases({ cases, m, withPlanner }) {
+  const rows = useCasesFor(cases, m.plan_ids)
+  const columns = [
+    COLS.client,
+    ...(withPlanner ? [COLS.planner] : []),
+    stepStatus(2), stepStatus(3),
+    { key: 'in2', label: 'In Step 2 total', width: '0.8fr', align: 'center', get: (c) => (c.steps[1].in_total ? 1 : 0), render: (c) => yes(c.steps[1].in_total) },
+    { key: 'in3', label: 'In Step 3 total', width: '0.8fr', align: 'center', get: (c) => (c.steps[2].in_total ? 1 : 0), render: (c) => yes(c.steps[2].in_total) },
+    COLS.money('fee', 'Anticipated fee', (c) => (c.anticipated_fee > 0 ? c.anticipated_fee : null)),
+    COLS.days('speed', 'Speed steps 2–4', (c) => c.speed_2_4),
+    COLS.days('roi', 'Days to ROI Yes', (c) => c.days_to_roi),
+  ]
+  const footer = {
+    client: totalLabel(rows.length),
+    in2: m.step2_total,
+    in3: `${m.step3_total} · ROI ${fmtPct(m.roi_pct)}`,
+    fee: `Avg ${avgN(m.avg_fee, moneyCell)}`,
+    speed: `Avg ${avgN(m.speed_2_4)}`,
+    roi: `Avg ${avgN(m.days_to_roi)}`,
+  }
+  return <CaseList cases={rows} columns={columns} footer={footer} />
+}
+
+function Row({ name, m, kind, open, onToggle }) {
   const low = m.cases < LOW_N
   const sub = kind === 'team' || kind === 'all'
   const td = { padding: '7px 10px', borderTop: GRID, borderLeft: GRID, ...num }
   const lowColor = low ? { color: 'var(--vfo-faint)' } : {}
+  const t = toggleProps({ count: m.plan_ids ? m.cases : 0, open, onToggle, base: sub ? 'var(--vfo-tint)' : 'var(--vfo-card)' })
   return (
-    <tr title={low ? `Low n: fewer than ${LOW_N} cases` : undefined} style={{ color: low ? 'var(--vfo-faint)' : 'var(--vfo-ink)', background: sub ? 'var(--vfo-tint)' : undefined, fontWeight: sub ? 700 : 400 }}>
+    <tr {...t} title={t.title || (low ? `Low n: fewer than ${LOW_N} cases` : undefined)} style={{ color: low ? 'var(--vfo-faint)' : 'var(--vfo-ink)', background: sub ? 'var(--vfo-tint)' : undefined, fontWeight: sub ? 700 : 400, ...t.style }}>
       <td style={{ padding: '7px 16px', borderTop: kind === 'all' ? '2px solid var(--vfo-border-mid)' : GRID, paddingLeft: kind === 'planner' ? '34px' : '16px', fontWeight: kind === 'planner' ? 500 : 800, color: low ? undefined : kind === 'planner' ? 'var(--vfo-ink)' : 'var(--vfo-heading)', whiteSpace: 'nowrap' }}>{name}</td>
-      <td style={td}>{m.cases}</td>
+      <td style={td}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '2px' }}>
+          {m.cases}
+          {t.onClick && <ExpandChevron open={open} style={{ width: '18px', height: '18px' }} />}
+        </span>
+      </td>
       <td style={td}>{days(m.speed_2_4)}</td>
       <td style={td}>{money(m.avg_fee.n > 0 ? m.avg_fee.avg : null)}</td>
       <td style={{ ...td, ...hl, ...lowColor, padding: '7px 12px' }}>{fmtPct(m.roi_pct)}</td>
@@ -64,8 +102,23 @@ function Row({ name, m, kind }) {
   )
 }
 
+// The opened list, a full-width row under the row it came from.
+function ListRow({ cases, m, withPlanner }) {
+  return (
+    <tr>
+      <td colSpan={COLS_N} style={{ padding: '8px 14px 14px 34px', background: 'var(--vfo-input)', borderTop: GRID }}>
+        <RowCases cases={cases} m={m} withPlanner={withPlanner} />
+      </td>
+    </tr>
+  )
+}
+
 export default function SuccessFormula({ data }) {
   const s = data.summary.success
+  const [open, setOpen] = useState(() => new Set())
+  // A Refresh or a filter change starts with every list closed.
+  useEffect(() => { setOpen(new Set()) }, [data])
+  const toggle = (key) => setOpen((prev) => toggleIn(prev, key))
   const hlHead = { background: 'var(--vfo-accent-tint)', color: 'var(--vfo-accent-text)' }
   const th = { ...thStyle, borderLeft: GRID, borderBottom: '2px solid var(--vfo-border-mid)' }
   return (
@@ -91,12 +144,24 @@ export default function SuccessFormula({ data }) {
               </tr>
             </thead>
             <tbody>
-              {s.teams.map((t) => (
-                <Fragment key={t.team}>
-                  <Row name={t.team} m={t.metrics} kind="team" />
-                  {t.team !== 'Not allocated' && t.planners.map((pl) => <Row key={pl.planner_id ?? 'none'} name={pl.planner_name} m={pl.metrics} kind="planner" />)}
-                </Fragment>
-              ))}
+              {s.teams.map((t) => {
+                const teamKey = `team|${t.team}`
+                return (
+                  <Fragment key={t.team}>
+                    <Row name={t.team} m={t.metrics} kind="team" open={open.has(teamKey)} onToggle={() => toggle(teamKey)} />
+                    {open.has(teamKey) && <ListRow cases={data.cases} m={t.metrics} withPlanner />}
+                    {t.team !== 'Not allocated' && t.planners.map((pl) => {
+                      const key = `${t.team}|${pl.planner_id ?? 'none'}`
+                      return (
+                        <Fragment key={key}>
+                          <Row name={pl.planner_name} m={pl.metrics} kind="planner" open={open.has(key)} onToggle={() => toggle(key)} />
+                          {open.has(key) && <ListRow cases={data.cases} m={pl.metrics} />}
+                        </Fragment>
+                      )
+                    })}
+                  </Fragment>
+                )
+              })}
               <Row name="All tax teams" m={s.headline} kind="all" />
             </tbody>
           </table>
