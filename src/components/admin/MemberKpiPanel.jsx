@@ -4,6 +4,7 @@ import { STANDING_COLORS } from '../shared/statusColors'
 import SubTabs from '../shared/SubTabs'
 import { MemberNameLink } from '../shared/personLinks'
 import MemberMovementPanel from './MemberMovementPanel'
+import { memberTypeLabel } from '../shared/memberTypes'
 
 // ── Member-type families ──────────────────────────────────────────────
 // A "family" is a headline product grouped with its constituent member_types.
@@ -176,7 +177,7 @@ export default function MemberKpiPanel({ allMembers, category }) {
         key: f.key,
         label: f.label,
         count: counts[f.key],
-        sub: Object.entries(subs[f.key]).map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
+        sub: Object.entries(subs[f.key]).map(([type, count]) => ({ label: memberTypeLabel(type), count })).sort((a, b) => b.count - a.count),
       }))
       // Advisor/accountant: render in the curated source-array order (the manual
       // KPI layout). Strategic groups are built dynamically, so they keep the
@@ -344,7 +345,7 @@ function StandingView({ nounTitle, standing, setStanding, lists }) {
                 <span style={{ flex: 1, minWidth: '160px' }}>
                   <MemberNameLink memberNumber={m.plugin_member_number} style={{ fontSize: '14px', fontWeight: 600 }}>{m.name}</MemberNameLink>
                 </span>
-                <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', width: '200px', flexShrink: 0 }}>{m.member_type || '—'}</span>
+                <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', width: '200px', flexShrink: 0 }}>{memberTypeLabel(m.member_type) || '—'}</span>
                 <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: '12px', flexShrink: 0 }}>
                   {m.suspended && <span style={{ fontSize: '12px', fontWeight: 700, color: STANDING.suspended.color }}>Suspended</span>}
                   {m.paused && <span style={{ fontSize: '12px', fontWeight: 700, color: STANDING.paused.color }}>Paused</span>}

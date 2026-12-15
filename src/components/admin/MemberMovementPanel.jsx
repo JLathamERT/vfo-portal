@@ -6,6 +6,7 @@ import { MONTHS, selectStyle, refreshBtnStyle, toolbarStyle, errorStyle } from '
 import { btnPrimary, btnSecondary, btnDanger, BTN_SMALL, btnState } from '../shared/buttonStyles'
 import { MemberNameLink } from '../shared/personLinks'
 import { isGoneStatus } from '../../lib/memberDiscussing'
+import { memberTypeLabel } from '../shared/memberTypes'
 
 // The Advisor / Accountant Movement sub-tab (2026-12-04): the monthly member
 // report from the team's month-end email. For the picked month (or a whole year):
@@ -178,7 +179,7 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
       const markLeft = (fam, type) => {
         bump(fam, leftCol)
         const talking = discussingAt(m, span, closeDay)
-        lists[leftCol].push({ m, fam, detail: `${type || '—'} · Left ${formatDate(span?.from, '—')}${talking ? ' · Still discussing' : ''}` })
+        lists[leftCol].push({ m, fam, detail: `${memberTypeLabel(type) || '—'} · Left ${formatDate(span?.from, '—')}${talking ? ' · Still discussing' : ''}` })
         if (talking) {
           bump(fam, 'discussing')
           lists.discussing.push({ m, fam, detail: `${leftCol === 'removed' ? 'Removed' : 'Lost'} ${formatDate(span?.from, '—')} · Can sign in until ${formatDate(m.discussing_until)}` })
@@ -195,11 +196,11 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
             bump(famOf(tClose), 'moved', 1)
             const a = rank(famOf(tOpen)); const b = rank(famOf(tClose))
             const kind = a < 0 || b < 0 ? 'other' : b > a ? 'up' : 'down'
-            lists[kind].push({ m, fam: famOf(tOpen), detail: `${tOpen || '—'} → ${tClose || '—'}` })
+            lists[kind].push({ m, fam: famOf(tOpen), detail: `${memberTypeLabel(tOpen) || '—'} → ${memberTypeLabel(tClose) || '—'}` })
           }
         } else if (inAt(m, closeDay)) {
           bump(famOf(tOpen), 'moved', -1)
-          lists.other.push({ m, fam: famOf(tOpen), detail: `${tOpen || '—'} → ${typeAt(m, closeDay) || '—'} (Not counted)` })
+          lists.other.push({ m, fam: famOf(tOpen), detail: `${memberTypeLabel(tOpen) || '—'} → ${memberTypeLabel(typeAt(m, closeDay)) || '—'} (Not counted)` })
         } else {
           markLeft(famOf(tOpen), typeAt(m, dayBefore(span?.from || closeDay)))
         }
@@ -208,11 +209,11 @@ export default function MemberMovementPanel({ pool: countPool, families, typeToF
         bump(famOf(tClose), 'closing')
         if (inAt(m, openDay)) {
           bump(famOf(tClose), 'moved', 1)
-          lists.other.push({ m, fam: famOf(tClose), detail: `${typeAt(m, openDay) || '—'} (Not counted) → ${tClose || '—'}` })
+          lists.other.push({ m, fam: famOf(tClose), detail: `${memberTypeLabel(typeAt(m, openDay)) || '—'} (Not counted) → ${memberTypeLabel(tClose) || '—'}` })
         } else {
           bump(famOf(tClose), 'joined')
           const back = inPeriod(m.returned_on)
-          lists.joined.push({ m, fam: famOf(tClose), detail: back ? `${tClose || '—'} · Came back ${formatDate(m.returned_on)}` : `${tClose || '—'} · Joined ${formatDate(m.join_date, '—')}` })
+          lists.joined.push({ m, fam: famOf(tClose), detail: back ? `${memberTypeLabel(tClose) || '—'} · Came back ${formatDate(m.returned_on)}` : `${memberTypeLabel(tClose) || '—'} · Joined ${formatDate(m.join_date, '—')}` })
         }
       } else if (inPeriod(m.join_date) && left && counted.has(famOf(typeAt(m, m.join_date)))) {
         const tJoin = typeAt(m, m.join_date)

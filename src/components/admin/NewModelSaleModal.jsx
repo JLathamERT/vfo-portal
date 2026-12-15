@@ -32,7 +32,7 @@ function buildPlans(ob, isAcct) {
   const labels = []
   if (isAcct) {
     const p = ob.accountant_partnership === 'Accountant Partnership'
-    if (ob.selected_vfo_ft) labels.push(p ? 'VFO Fast Track (Partnership)' : 'VFO Fast Track')
+    if (ob.selected_vfo_ft) labels.push(p ? 'VFO Fast Track (Advisor Partnership)' : 'VFO Fast Track (Direct)')
     if (ob.selected_corporate) labels.push('Corporate Membership')
   } else {
     if (ob.selected_vfo_ft) labels.push('VFO Fast Track')
@@ -83,9 +83,9 @@ export default function NewModelSaleModal({ ob, kind, submitting, onClose, onCon
 
   const memberName = `${ob.first_name || ''} ${ob.last_name || ''}`.trim() || 'n/a'
   const agreementName = tier1
-    ? (!isAcct ? 'Financial Collaborator Agreement' : connected ? 'VFO Associate Agreement (Connected)' : 'VFO Associate Agreement (Direct)')
+    ? (!isAcct ? 'Financial Collaborator Agreement' : connected ? 'VFO Associate Agreement (Advisor Partnership)' : 'VFO Associate Agreement (Direct)')
     : isAcct
-    ? (ob.accountant_partnership === 'Accountant Partnership' ? 'Accountant Implementation Agreement (Advisor)' : 'Accountant Implementation Agreement (Direct)')
+    ? (ob.accountant_partnership === 'Accountant Partnership' ? 'Accountant Implementation Agreement (Advisor Partnership)' : 'Accountant Implementation Agreement (Direct)')
     : 'Advisor Implementation Agreement'
   const selectedPlans = !tier1 ? buildPlans(ob, isAcct)
     : connected

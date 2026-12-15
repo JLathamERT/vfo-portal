@@ -10,6 +10,7 @@ import { btnPrimary, btnSecondary, btnOutline, BTN_SMALL, btnState } from '../sh
 import { statusColor, AMBER } from '../shared/statusColors'
 import { formatDateTime } from '../../lib/dates'
 import { canSeeAdminTab } from './adminTabs'
+import { memberTypeLabel } from '../shared/memberTypes'
 
 // Member Profile > Introductions (admin view, 2026-12-07, backlog #79): the members
 // this member introduced (their profile's "Introduced By" names this member) and the
@@ -77,7 +78,7 @@ export default function MemberIntroductionsTab({ member }) {
               <ExpandChevron open={!!open[r.member_number]} onToggle={() => setOpen(o => ({ ...o, [r.member_number]: !o[r.member_number] }))} />
               <span style={{ minWidth: 0 }}>
                 <ListText style={{ fontWeight: 600 }}><MemberNameLink memberNumber={r.member_number}>{r.name}</MemberNameLink></ListText>
-                <span style={{ display: 'block', fontSize: '11px', color: 'var(--vfo-faint)' }}>{r.member_number}{r.member_type ? ` · ${r.member_type}` : ''}</span>
+                <span style={{ display: 'block', fontSize: '11px', color: 'var(--vfo-faint)' }}>{r.member_number}{r.member_type ? ` · ${memberTypeLabel(r.member_type)}` : ''}</span>
               </span>
             </span>
           ) },

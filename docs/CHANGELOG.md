@@ -8,6 +8,25 @@
 
 ---
 
+## 2026-12-15 — One wording for accountants: Direct or Advisor Partnership (backlog #98) — by Jake
+
+**Why.** An accountant who joins with an advisor was called *Advisor*, *Partnership*, *Connected*, *Partner* or *Advisor Partnership* depending on the screen, email or agreement, so one person could be "VFO Associate (Advisor)" as a member type and "VFO Associate (Connected)" on a payment.
+
+**Decided (Jake).** Two terms everywhere: **Direct** and **Advisor Partnership**, always written in full ("Partnership" alone reads as Partnership Fast Track, "Advisor" alone as an advisor member). The advisor is the **Advisor Partner**. The agreements for a direct accountant keep plain "Accountant Member". Wording only: no rule, price or recipient changed.
+
+**What changed.**
+- **Saved values did not move.** `members.member_type` still holds "(Advisor)" and `accountant_onboarding.accountant_partnership` still holds "Accountant Partnership" / "No accountant partnership": tiers, sign-in, KPI families and the template pick match them exactly. Screens show a type through the new `memberTypeLabel()` (`shared/memberTypes.js`, mirrored in the edge repo's `constants/member-types.ts`): lists, filters, exports, pickers, profile and type history, KPIs, Movement, Implementation, Membership Fees, Introductions, Tax Diagnostics, the member's own Home and the planner's member view.
+- **Accountant Onboarding:** the dropdown reads Direct / Advisor Partnership, and the step *CC Connected Advisor* is now *Advisor Partner* (screen, lock hints and the server's refusals).
+- **Emails built in code:** New Model Sale and the countersign email say (Direct) or (Advisor Partnership) every time; a direct VFO FT used to carry no word at all. Stripe's text for an Associate's first month does too. A later monthly charge knows only the price, so it says "(Advisor Partnership)" on the $25 plan and plain "VFO Associate" otherwise, never a guessed "(Direct)".
+- **Data** (`20261215120000_advisor_partnership_wording.sql`): the title of agreement 11, the title and Exhibit A heading of agreement 36, and one phrase in `ACCOUNTANT_payment_link|tier1_advisor_pays`. The two matching sample PDFs in `accountant-onboarding-agreements` were re-made and replaced under their old file names.
+- **Also:** the Advisor Partner search list was cut off at the bottom of its phase card; an open phase card in Accountant Onboarding now lets it through.
+
+**Found while checking.** The re-made PDFs wrap some untouched paragraphs differently from the old samples: the PDF service's renderer had moved on (gotcha #842). Every signature, date and tick box was drawn from `field_map` onto the new PDFs and still lands on its line.
+
+**Tested on the test site** (Jake, dev server against `vfo-admin-api-jake`): the accountant list, filter, profile and pickers, KPIs, the onboarding dropdown and Advisor Partner step, the search list, and a sandbox signing page for the Accountant agreement with every box in place. **Not exercised:** the New Model Sale and countersign emails, the Stripe text, the advisor-pays payment email, and a signing page for the VFO Associate agreement (Issue JLathamERT/vfo-edge-functions#764).
+
+---
+
 ## 2026-12-14 — Save the CIQ and the Growth Plan as a PDF (backlog #44) — by Paxton
 
 **Why.** Rachael (Portal Backlog #44, Workbench card *Save the CIQ as a PDF*, spec *Save CIQ and Growth Plan as PDF*): admins, members and clients wanted a clean copy of the plan to share or file outside the portal.

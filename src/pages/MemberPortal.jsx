@@ -41,6 +41,7 @@ import MemberProfileDetails, { PayoutStatusLine } from '../components/shared/Mem
 import ImageCropModal from '../components/admin/ImageCropModal'
 import PasswordInput from '../components/shared/PasswordInput'
 import { isGoneStatus, MEMBER_ENDED_COLOR, memberFacingStatus } from '../lib/memberDiscussing'
+import { memberTypeLabel } from '../components/shared/memberTypes'
 
 export default function MemberPortal() {
   const navigate = useNavigate()
@@ -463,7 +464,7 @@ function MemberProfile({ member, allMembers = [], memberConnections = [] }) {
         avatar={<HeroAvatar src={headshotSrc} name={member.name} size={isPhone ? 56 : 72} />}
         facts={[
           { label: 'Member number', value: <span style={{ fontFamily: 'monospace' }}>{member.member_number}</span> },
-          { label: 'Type', value: member.member_type ? `${member.member_type}${leadNumber ? ` - ${leadName || leadNumber}` : ''}` : null },
+          { label: 'Type', value: member.member_type ? `${memberTypeLabel(member.member_type)}${leadNumber ? ` - ${leadName || leadNumber}` : ''}` : null },
           { label: 'Status', value: member.elite_status ? <DotText color={isGoneStatus(member.elite_status) ? MEMBER_ENDED_COLOR : statusColor(member.elite_status)}>{memberFacingStatus(member.elite_status)}</DotText> : null },
         ]}
       />

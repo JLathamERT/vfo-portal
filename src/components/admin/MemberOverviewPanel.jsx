@@ -12,6 +12,7 @@ import { clientStatusColors, clientStatusLabel } from '../shared/clientStatus'
 import { TableSkeleton } from '../shared/Skeleton'
 import { PageHeading } from '../shared/ProfileKit'
 import { memberStatusText } from '../../lib/memberDiscussing'
+import { memberTypeLabel } from '../shared/memberTypes'
 
 // Member Overview — one unified list of every member (advisor / accountant /
 // strategic) with at-a-glance columns, an expandable client drill-down, a
@@ -80,7 +81,7 @@ export default function MemberOverviewPanel({ allMembers = [], onOpenMember, onP
   const basePool = useMemo(() => allMembers.filter(m => !EXCLUDED_TYPES.has(m.member_type)), [allMembers])
 
   // Filter option pools (derived from the data present).
-  const typeOptions = useMemo(() => [...new Set(basePool.map(m => m.member_type).filter(Boolean))].sort(), [basePool])
+  const typeOptions = useMemo(() => [...new Set(basePool.map(m => memberTypeLabel(m.member_type)).filter(Boolean))].sort(), [basePool])
   const programOptions = useMemo(() => {
     const s = new Set()
     Object.values(programsByMember).forEach(list => (list || []).forEach(p => s.add(p)))
@@ -103,7 +104,7 @@ export default function MemberOverviewPanel({ allMembers = [], onOpenMember, onP
     { key: 'category', label: 'Category', options: ['Advisor', 'Accountant', 'Strategic'], get: m => catLabel(m) },
     { key: 'status', label: 'Status', options: ['Active', 'Lost', 'Removed'], get: m => m.elite_status || 'Active' },
     { key: 'standing', label: 'Standing', options: ['Suspended', 'Paused', 'In Arrears'], get: m => { const f = []; if (m.suspended) f.push('Suspended'); if (m.paused) f.push('Paused'); if (m.membership_arrears) f.push('In Arrears'); return f } },
-    ...(typeOptions.length ? [{ key: 'type', label: 'Member Type', options: typeOptions, get: m => m.member_type || '' }] : []),
+    ...(typeOptions.length ? [{ key: 'type', label: 'Member Type', options: typeOptions, get: m => memberTypeLabel(m.member_type) }] : []),
     ...(programOptions.length ? [{ key: 'programs', label: 'Programs', options: programOptions, get: m => programsByMember[m.plugin_member_number] || [] }] : []),
     ...(msmOptions.length ? [{ key: 'msm', label: 'MSM', options: msmOptions, get: m => (m.assigned_msm || '').trim() || UNASSIGNED_MSM }] : []),
     { key: 'engagement', label: 'Engagement', options: ENGAGEMENT_LABELS, get: m => { const meta = engMeta(engOf(m)); return meta ? meta.label : '(none)' } },
@@ -122,7 +123,7 @@ export default function MemberOverviewPanel({ allMembers = [], onOpenMember, onP
       render: m => <ListText mono style={{ color: 'var(--vfo-muted)' }}>{m.plugin_member_number}</ListText> },
     { key: 'name', label: 'Name', width: '1.6fr', get: m => m.name, render: m => <ListName>{m.name}</ListName> },
     { key: 'category', label: 'Category', width: '110px', get: m => catLabel(m), render: m => <ListText>{catLabel(m)}</ListText> },
-    { key: 'type', label: 'Type', width: '1.2fr', get: m => m.member_type, render: m => <ListText style={{ color: 'var(--vfo-muted)' }}>{m.member_type}</ListText> },
+    { key: 'type', label: 'Type', width: '1.2fr', get: m => memberTypeLabel(m.member_type), render: m => <ListText style={{ color: 'var(--vfo-muted)' }}>{memberTypeLabel(m.member_type)}</ListText> },
     { key: 'status', label: 'Status', width: '110px', get: m => m.elite_status || 'Active', render: m => {
       const s = m.elite_status || 'Active'
       return <Tag color={statusColor(s, '#8a9bbd')}>{memberStatusText(m)}</Tag>
