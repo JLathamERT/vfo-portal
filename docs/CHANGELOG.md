@@ -8,6 +8,23 @@
 
 ---
 
+## 2026-12-15 — Corporate members get their own portal, and the lead chooses what they share — by Jake
+
+**Why.** A proactive facilitator asked how a corporate member can set up clients for their lead, with the clients belonging to the lead. Corporate members could only look at their lead's portal, so they could not add anything, and any client they did own showed to nobody in the portal. Portal Backlog #100 and #47, plan decision 120 (supersedes 117).
+
+**What changed.**
+- **Their own portal.** A corporate member acts as themselves on their lead's tier, with their own clients, CIQs, tax cases, vault, credits and Growth Plan. Middleware gate 6b2's view-only fence is gone; only the lead's event registration and checkout stay refused for them. `auth.callerOwnMemberNumber` no longer exists (gotcha #807 rewritten).
+- **The lead sees their corporate members' clients**, view only, worked out from the member numbers on every read: no rows, no trigger.
+- **The lead's two switches per corporate member** (card *Corporate member access*, Client Overview and the admin member profile): see my clients, and add clients and upload files for me. Table `corporate_member_access` (migration `20261215190000`), actions `corporate_access_load` / `corporate_access_set` (769 to 771). + Add Client asks whose client it is and picks nothing for them.
+- **An "i" beside the card title** (`ProfileCard` `info`) says what is shared, on this card, Auto-Mirror and Client Mirroring. The last two used to say the other member "never sees fees or payments"; the vault's agreements and invoices show them, so that line went.
+- **Tours:** *This portal is yours* and *Your corporate members*. + Add Client and Specialists steps now reach corporate members.
+
+**Decided on the way (Jake).** First built with an agreement to click before a switch turned on, its words kept on the row; replaced by the "i" the same day, and the column dropped before release. One row per person on the card. A lead and their corporate members are kept out of each other's Auto-Mirror, so the switches are the only way in.
+
+**Tested on the test site** (dev server against `vfo-admin-api-jake` v220 to v224): 161 scripted access checks on six throwaway members (both directions, siblings, strangers, accountant clients, a Tier 1 lead, fee masking, every write, both switches on and off), run twice, the second time on the final code before main was merged in; Jake's click-through as lead, corporate member, admin and on the phone preview. `deno check` 0, security advisor at its baseline on both projects, an anon probe of the new table read `*/0`, drift check identical apart from the new table. **Not exercised:** a revenue share on a corporate member's client, a Direct tax case or a purchase by a corporate member, a Tier 1 lead on screen. Issue JLathamERT/vfo-edge-functions#771.
+
+---
+
 ## 2026-12-15 — "Cases that reached…" on every Tax Planner KPI sub-tab, and three table fixes — by Paxton
 
 **Why.** Paxton asked for the Tax Savings "Cases that reached…" drop-down on the other Tax Planner KPI sub-tabs too, so Cumulative Summary, Average Fees and Success Formula can be read for only the cases that got to Step 3, 4, 5 or 6 (Portal Backlog #101). Three look fixes came up in the same click-through.

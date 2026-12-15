@@ -114,6 +114,22 @@ Both implementations of this derivation must stay in step, because they answer t
 
 ---
 
+## `corporate_member_access`
+
+What a lead member lets each of their corporate members do with the lead's clients (migration `20261215190000_corporate_member_access.sql`, [../flows/corporate-members.md](../flows/corporate-members.md)). One row per switch-on; switching off stamps it, never deletes it. RLS deny-all.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | bigint | pk |
+| `lead_member_number` / `corporate_member_number` | text | fk → `members.member_number` (CASCADE), never equal (CHECK) |
+| `kind` | text | `view` (sees every client) or `manage` (adds clients for the lead, uploads files; counts only with an active `view`) |
+| `turned_on_at`, `turned_on_by_name`, `turned_on_by_role` | | a name, never an email; role `member` or `admin` |
+| `turned_off_at`, `turned_off_by_name` | | NULL while on. Unique index: one active row per (lead, corporate member, kind) |
+
+**Touched by:** `corporate_access_load`, `corporate_access_set`; read by `utils/corporate-access.ts` on every client read a non-owner makes.
+
+---
+
 ## `member_number_baselines`
 
 Admin-controlled starting member numbers per (`member_category` × `advisor_model`) bucket. Added 2026-05-29 (gotcha #48). Read by the `nextMemberNumber()` helper (`utils/member-number.ts`) ONLY when a bucket has no existing integer-numbered members — the baseline becomes the first number assigned. An empty bucket with no baseline row is a hard-block: the helper returns an actionable error rather than guessing a start range. Whatever number it lands on, it then steps past one already used by any member or plugin row (2026-11-20, #772).

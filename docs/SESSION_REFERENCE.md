@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-15 → 8 + 761 = **769**; past values in CHANGELOG)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-15 → 8 + 763 = **771**; past values in CHANGELOG)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -120,7 +120,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 - **#385** — an allowlist entry is NOT the grant: **before widening any allowlist, grep the target handler for a second in-handler gate** (`isTaxAdmin`, `isSuperadmin`, a bare email compare). Inverse of #309.
 - **#256** — a gate entry matching no dispatched action protects nothing; grep `dispatch.ts` for the EXACT registered name. **#167** — a new action behind a tab-gated surface must join `TAB_ACTIONS[...]` or granted admins 403 (only four tabs are gated; the rest: `ADMIN_ONLY_ACTIONS`, **#795**).
 - **#338** — the `accounting` grant is the WHOLE boundary for every control in the tab, money included. **#353** — the add-member restriction is FRONTEND-ONLY:
-- **#807** — a corporate session acts as its LEAD and refuses unlisted actions: name a read like a read; acting as the person = `CORPORATE_OWN_ACTIONS`.
+- **#807** — a corporate member acts as THEMSELF: tier via `memberPortalTier`, client access via `memberClientAccessDetail`.
 - **#815 / #816** — a PUBLIC chain target needs `SERVER_OR_ADMIN_PUBLIC_ACTIONS` (or `serviceRoleRefusal`); a new body path key, `PATH_KEYS`. **#144** — new login-type actions must join `LOGIN_ACTIONS`. **#817** — admin / planner sessions only after the emailed code or a trusted device; passcode writers call `endSessionsFor`. **#259** — a new restricted role that allowlists the bell must scope BOTH load and mark-read to email, or admin broadcasts leak.
 - **#425 / #426** — **a session's role comes from `admin_sessions.login_type`, the portal that minted it, re-verified against that login table (row gone ⇒ 401, never a …**
 - **#448** — **a predicate is only as good as the SELECT feeding it.** **#451 is the defensive half:** when you add an optional column to a SHARED RESOLVER's input type, make it `T | null | undefined` and branch on all three — `undefined` …
@@ -175,7 +175,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | **Owed work:** what is open in an area, filing or closing a job | GitHub Issues on `vfo-edge-functions` (LIVE STATE above) · [TEAM_RULES.md](TEAM_RULES.md) §6 |
 | **Building or changing ANY screen** (page type, model to copy) | [HOUSE_STYLE.md](HOUSE_STYLE.md) |
 | Routes, pages, components, loading UX · **the client page** (the single client profile — every program on one strip, name → profile / row → plan, #632, *v: 2026-10-19*; its in-profile **CIQ** tab … | [architecture/02-frontend-shell.md](architecture/02-frontend-shell.md) · plan [plans/single-client-profile/README.md](plans/single-client-profile/README.md) |
-| Logins, sessions, roles, gates · **member portal tiers** (Tier 1 / 2 / 3 positive lists, a type on none cannot sign in, `MEMBER_TIER2_ACTIONS`, gate 6d, L6) · **corporate members** (lead's portal, view only, 6b2, *v: 2026-11-30*) · **two-step sign-in**, session ending (*v: 2026-12-02*) | [architecture/04-auth-and-sessions.md](architecture/04-auth-and-sessions.md) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L6 |
+| Logins, sessions, roles, gates · **member portal tiers** (Tier 1 / 2 / 3 positive lists, a type on none cannot sign in, `MEMBER_TIER2_ACTIONS`, gate 6d, L6) · **corporate members**, own portal → [flows/corporate-members.md](flows/corporate-members.md) · **two-step sign-in**, session ending (*v: 2026-12-02*) | [architecture/04-auth-and-sessions.md](architecture/04-auth-and-sessions.md) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L6 |
 | **Feature switches** (`portal_feature_flags`): every key, what it gates, how it is flipped | [flows/feature-switches.md](flows/feature-switches.md) |
 | `api.js`, orchestration, caching, timeouts | [architecture/06-orchestration-files.md](architecture/06-orchestration-files.md) |
 | Tax pipeline (**any** step, incl. the **Rapid Route**, the **Feature Switches** `portal_licensing` / `tpom_additional_benefits` / `tax_reminders` … | [flows/tax-planning.md](flows/tax-planning.md) · plan status, Re-engage, form picker: [flows/tax-plan-status.md](flows/tax-plan-status.md) |

@@ -4,6 +4,7 @@ import { formatDate } from '../../lib/dates'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { btnPrimary, btnSecondary, btnDanger } from './buttonStyles'
 import { formInput, ProfileCard } from './ProfileKit'
+import { mirrorInfo, mirroredToYouInfo } from './sharingInfo'
 
 // Portal licensing L5: the CLIENT MIRRORING card on a client (member Profile tab
 // and the admin client Profile tab). member_client_connections_load decides what
@@ -126,7 +127,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
   if (state.viewer === 'connected') {
     const mine = state.connections?.[0]
     if (isPhone) return (
-      <ProfileCard icon="link" title="Client Mirroring">
+      <ProfileCard icon="link" title="Client Mirroring" info={mirroredToYouInfo}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <span style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: 1.5 }}>
             {state.owner?.name || 'This client\'s member'} has mirrored this client to you{mine?.connected_at ? ` since ${formatDate(mine.connected_at)}` : ''}. You can view this client's case, but not change it.
@@ -138,7 +139,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
       </ProfileCard>
     )
     return (
-      <ProfileCard icon="link" title="Client Mirroring">
+      <ProfileCard icon="link" title="Client Mirroring" info={mirroredToYouInfo}>
         <div style={row}>
           <span style={{ fontSize: '13px', color: 'var(--vfo-ink)' }}>
             {state.owner?.name || 'This client\'s member'} has mirrored this client to you{mine?.connected_at ? ` since ${formatDate(mine.connected_at)}` : ''}. You can view this client's case, but not change it.
@@ -158,7 +159,7 @@ export default function ClientConnectedMembersCard({ clientId, sectionStyle, onL
   const viewOnly = state.viewer === 'planner'
 
   return (
-    <ProfileCard icon="link" title="Client Mirroring" sub="Mirroring lets another member view this client's case on their own portal. They cannot change anything and never see fees or payments.">
+    <ProfileCard icon="link" title="Client Mirroring" info={mirrorInfo} sub="Mirroring lets another member view this client's case on their own portal. They cannot change anything.">
 
       {connections.length === 0 && <div style={{ ...muted, fontSize: '13px', padding: '8px 0' }}>This client is not mirrored to any member.</div>}
       {connections.map(c => isPhone ? (

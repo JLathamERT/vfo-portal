@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import PhoneInput from './PhoneInput'
 import { cleanText, contactNameProblem, formatPersonName, nameHasTwoPeople, nameProblem, phoneIncomplete } from '../../lib/formatters'
-import { cardBox, formInput, ProfileCard } from './ProfileKit'
+import { cardBox, ChoiceButtons, formInput, ProfileCard } from './ProfileKit'
 import { btnPrimary, btnState } from './buttonStyles'
 
 // The "Add New Client" form - the admin MSM Clients tab's layout (First / Last /
@@ -15,10 +15,15 @@ import { btnPrimary, btnState } from './buttonStyles'
 // additional contact needs both names; a 409 duplicate reply (the server's
 // utils/client-duplicates.ts) shows the clash - an email clash blocks, a name clash
 // offers "Add anyway" (re-sent with allow_duplicate_name).
+//
+// ownerChoices (2026-12-15): [[value, label], ...] when the client could belong to
+// more than one member (a corporate member adding for their lead). Nothing is picked
+// for them: whose client it is decides who is paid, so they must choose. Sent as `owner`.
 export default function AddClientForm({
   title = 'Add New Client', onSave, onCancel, cancelLabel = 'Back', saveLabel = 'Save',
-  showPhone = true, profileBase = null,
+  showPhone = true, profileBase = null, ownerChoices = null,
 }) {
+  const [owner, setOwner] = useState(null)
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -37,6 +42,7 @@ export default function AddClientForm({
     const af = formatPersonName(addFirstName), al = formatPersonName(addLastName), ae = cleanText(addEmail)
     setAddFirstName(af); setAddLastName(al); setAddEmail(ae)
     setDuplicate(null)
+    if (ownerChoices && !owner) { setStatus('Choose whose client this is.'); return }
     if (!f || !l || !em) { setStatus('First name, last name, and email are required.'); return }
     const badName = nameProblem(f, l)
     if (badName) { if (nameHasTwoPeople(f) || nameHasTwoPeople(l)) setShowAdditional(true); setStatus(badName); return }
@@ -53,6 +59,7 @@ export default function AddClientForm({
         ...(showPhone ? { phone: cleanText(phone) } : {}),
         additional_contact: withContact ? { first_name: af, last_name: al, email: ae } : undefined,
         ...(allowDuplicateName ? { allow_duplicate_name: true } : {}),
+        ...(ownerChoices ? { owner } : {}),
       })
     } catch (err) {
       if (err?.status === 409 && err?.data?.duplicate) setDuplicate({ ...err.data.duplicate, message: err.message })
@@ -72,6 +79,12 @@ export default function AddClientForm({
 
   return (
     <ProfileCard icon="user" title={title}>
+      {ownerChoices && (
+        <div style={{ marginBottom: '16px' }}>
+          <label style={labelStyle}>Whose client is this? *</label>
+          <ChoiceButtons options={ownerChoices} value={owner} onChange={v => { setOwner(v); setStatus('') }} />
+        </div>
+      )}
       <div style={{ display: 'flex', gap: '12px', marginBottom: '12px', flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: '140px' }}><label style={labelStyle}>First Name *</label>{nameBox(firstName, setFirstName)}</div>
         <div style={{ flex: 1, minWidth: '140px' }}><label style={labelStyle}>Last Name *</label>{nameBox(lastName, setLastName)}</div>

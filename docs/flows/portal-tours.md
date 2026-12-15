@@ -19,13 +19,15 @@ Shipped 2026-12-10 (Jake), behind the Feature Switch **`portal_tours`** (card *P
 
 | Step | Points at | Who gets it |
 |---|---|---|
-| Welcome to your VFO portal | middle of the screen | everyone (a corporate member gets a line saying they see their lead member's portal) |
+| Welcome to your VFO portal | middle of the screen | everyone |
+| This portal is yours | middle of the screen | corporate members (2026-12-15) |
 | Client Overview | the tab (mentions Send portal access on a client's page) | every tier |
-| Add a client | the + Add Client button | not corporate (`tax_intake` on and not corporate) |
+| Add a client | the + Add Client button | while `tax_intake` is on |
+| Your corporate members | the Corporate members button | a member with an active corporate member (2026-12-15) |
 | Tax Diagnostic | the tab | Tier 2 / 3 |
 | Programs | the Programs tab | Tier 2 / 3 |
 | Your Showroom | the tab | every tier |
-| Choose your clients' specialists | the whole Specialists list (bubble beside it) | Tier 2 / 3, not corporate |
+| Choose your clients' specialists | the whole Specialists list (bubble beside it) | Tier 2 / 3 |
 | Edit your profile | the Profile menu, on Edit Profile | every tier |
 | Your Vault | the tab | Tier 2 / 3 |
 | Events | the tab | while `events` is On |
@@ -55,7 +57,7 @@ A client's introduction request emails their member (Tracy Bcc'd, the member's c
 
 - **Website.** `src/components/tours/`: `PortalTour.jsx` (the bubble, shared with the Portal Backlog tutorial since 2026-12-10; a selector may be a list, the first one shown wins, so a tab folded into the phone's Menu falls back to the Menu button; a target taller than 40% of the window is lit whole with the bubble beside it, and the lit area never covers the sticky top bar), `GuidedTour.jsx` (the runner, mounted in `MemberPortal.jsx` and `ClientPortal.jsx`), the two step files, `tourBus.js` (Help's link to the running tour). Steps find their element by `data-tour`: `tab-<key>` on every member / client tab (Profile ▾ = `tab-profile_edit`, Programs ▾ = `tab-msm_home`, Showroom ▾ = `tab-showroom`), `menu` (the phone Menu button), `bell`, `help`, `add-client`, `specialist-picker`, `specialist-card`.
 - **Edit Profile opens filled in.** It and its Branding card draw from the Profile page's last `member_profile_load` (`memberportalprofile:<n>`) and refresh behind it; the tour fetches that as it starts.
-- **Backend.** `portal_tour_load` → `{ on, steps_seen }` and `portal_tour_done { steps }` (`actions/portal-tours/tours.ts`), keyed on the SESSION only: a member on their own number (`callerOwnMemberNumber`, so a corporate member is themselves; both actions are in `CORPORATE_OWN_ACTIONS`), a client on `callerClientId` (both in `CLIENT_ALLOWED_ACTIONS`). Any other caller: `{ on: false }` / 403. Not in `MEMBER_TIER2_ACTIONS`. Table `portal_tours_seen` ([../tables/members.md](../tables/members.md)).
+- **Backend.** `portal_tour_load` → `{ on, steps_seen }` and `portal_tour_done { steps }` (`actions/portal-tours/tours.ts`), keyed on the SESSION only: a member on their own number, a client on `callerClientId` (both in `CLIENT_ALLOWED_ACTIONS`). Any other caller: `{ on: false }` / 403. Not in `MEMBER_TIER2_ACTIONS`. Table `portal_tours_seen` ([../tables/members.md](../tables/members.md)).
 - **To show someone the tour again:** delete their `portal_tours_seen` row (`portal` = `member` / `client`, `subject` = their member number / client id).
 
 ## The build check

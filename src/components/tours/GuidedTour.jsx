@@ -93,12 +93,11 @@ export default function GuidedTour({ steps, ctx, tabs, ready, openTab, prefetch 
     setRun(null)
     callApi('portal_tour_done', { steps: ids }).catch(() => {})
   }
-  const text = (ctx?.corporate && step.corporateText) || step.text
   return (
     <PortalTour key={`${run.isNew}-${step.id}`} selector={selectorFor(step)} block
       step={run.i + 1} total={run.list.length}
       eyebrow={run.isNew ? `New in your portal - ${run.i + 1} of ${run.list.length}` : undefined}
-      title={step.title} text={text}
+      title={step.title} text={step.text}
       primary={last
         ? { label: step.next || 'Done', onClick: finish }
         : { label: step.next || 'Next', onClick: () => setRun((r) => ({ ...r, i: r.i + 1 })) }} />
