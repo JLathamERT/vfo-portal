@@ -8,6 +8,29 @@
 
 ---
 
+## 2026-12-15 — Suspending a member emails them, behind a switch that ships Off — by Paxton
+
+**Why.** Jake's VFO Workbench card *Email members when their membership is suspended* (Portal Backlog #94) and its spec: a member switched to Suspended was never told, so they didn't know their revenue shares were being held or how to fix it. Jake asked for a warning before suspending, friendly wording like the missed-payment email, and a switch kept Off until he has checked it.
+
+**What changed.**
+- **The email** (`utils/membership-suspension-email.ts`, sent by `member_profile_save`): when an admin's save turns Suspended from off to on and the switch is on, the member gets **`MEMBERSHIP_suspended`** (in arrears on a payable plan: the *Update payment method & pay now* button, and the link's 30-day window renewed) or **`MEMBERSHIP_suspended|no_arrears`** (no button, "the team will be in touch"). Send mode, To the member, Cc tvaldes@, Bcc platham@ + aanderson@, copied from 192 (migration `20261215210000_member_suspension_email.sql`, which also seeds the switch Off). A re-save never resends, switching it off sends nothing, and a failed email never undoes the suspension; the save answers `suspension_email`.
+- **The pay button and the link renewal** moved into `utils/membership-pay-link.ts`, shared with the missed-payment email (its output is unchanged).
+- **Members > profile:** with the switch on, Save opens a warning before a save that suspends (*Suspend & send email* / *Cancel*, which switches it back off), the result shows by the Save button, and the Suspended hint says it emails the member. `member_profile_load` sends `suspension_email_on` (admin callers only) so the profile knows to warn.
+- **More ▾ → Feature Switches:** a seventh card, *Member suspension email* (`member_suspension_email`). The two templates are described on Email Templates (`templateMeta.js`).
+- No new action (count stays 778), no schema change, no new bell: a Gmail refusal rings the existing `FAILURE_email_delivery`.
+
+**Decided (Paxton, 2026-12-15).**
+- The work comes from the VFO Workbench card and spec.
+- **The warning fires at Save, not on the switch**: the profile only writes on Save Changes, so a warning on the switch would promise an email that might never go.
+- The two email texts as the spec drafted them.
+- Until Jake answers the spec's open questions: no "suspension lifted" email; a Tier 1 member whose advisor pays gets the email themselves; a member in arrears with no portal plan gets the no-arrears version.
+
+**Tested on the test site** (Paxton's own backend copy `vfo-admin-api-paxton`). Paxton clicked through: with the switch Off, suspending shows no warning and sends nothing; with it On, the warning, Cancel, the no-arrears email with its recipients, a re-save that doesn't resend, and switching it off. For the arrears path he set up a real monthly test membership for member 10002 and paid it; one month was then marked missed, the member set in arrears and the pay link's expiry put in the past. Suspending sent `MEMBERSHIP_suspended` with the button, the link opened (renewed) and asked for the overdue month, and paying it with a test card lifted the suspension by itself, with the *Suspension lifted* bell. Not tested: the "member has no email" message, which the profile can't reach. Test deploys: `vfo-admin-api-paxton` v31 (reads v33 after secret writes, same build, #485). The drift check at wrap-up matched except six meeting-scheduling tables on the test site from an unreleased branch, not this change.
+
+**Owed.** JLathamERT/vfo-edge-functions#776: Jake's answers to the spec's open questions, then the switch On on live. JLathamERT/vfo-edge-functions#777: the no-email path.
+
+---
+
 ## 2026-12-15 — VFO Certified Nominations: the nomination form, the reviewer, the executives' private vote — by Paxton
 
 **Why.** Jake's VFO Workbench card *VFO Certification Nomination Form* (Portal Backlog #93) and its spec: MSMs put a member forward for VFO Certified on paper and chased approvals by hand. Now an admin fills in one form, Jena approves or denies it, and Anton and Paul each vote privately, in the portal or straight from an email.

@@ -270,6 +270,8 @@ export const TEMPLATE_META = {
     ['MEMBERSHIP_transfer_setup_link', 'Member moving over from the old billing mid-year — same setup link, but explains the transfer and where they are in their year', 'To: Member'],
     ['MEMBERSHIP_payment_failed', 'A monthly membership charge failed — asks the member to update their payment method and pay the arrears now at their /membership-pay link', 'To: Member'],
     ['MEMBERSHIP_payment_failed|tier1_advisor_pays', 'VFO Associate (Advisor Partnership) whose advisor pays — the monthly $25 VFO Portal licence charge failed; asks the advisor to update the payment method and pay now', 'To: Advisor Partner · Cc: Member'],
+    ['MEMBERSHIP_suspended', 'An admin suspended a member who is in arrears — explains revenue shares are held until it lifts, with the button to update their payment method and pay what is overdue (feature switch: Member suspension email)', 'To: Member · Cc: Tray · Bcc: Paul, Anton'],
+    ['MEMBERSHIP_suspended|no_arrears', 'An admin suspended a member who owes nothing — explains revenue shares are held until it lifts; the team will be in touch (feature switch: Member suspension email)', 'To: Member · Cc: Tray · Bcc: Paul, Anton'],
     ['MEMBERSHIP_arrears_digest', 'Friday-morning digest listing every member currently in arrears on membership fees (member number, name, amount, months) — sends "no one in arrears" when the list is empty', 'To: Paul'],
     ['MEMBERSHIP_update_link', 'Admin-sent fresh update-payment-method link for an active plan (links expire after 30 days)', 'To: Member'],
     ['MEMBERSHIP_confirmation|card', 'First sign-up on card — immediate acknowledgement that the payment went through; invoice and receipt follow moments later', 'To: Member · Cc: Tray · Bcc: Paul, Anton'],

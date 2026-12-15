@@ -230,6 +230,31 @@ A **collapsed, superadmin-only "Move plans to ERT Stripe"** section at the botto
   `MEMBERSHIP_arrears_digest` to platham@ — one bullet per member in arrears (number, name, amount, months),
   or "No members are currently in arrears" (user decision: still sent when empty; on Send since
   2026-11-04, Jake).
+- **Suspended by an admin: the suspension email** *(v: 2026-12-15, Portal Backlog #94; switch
+  `member_suspension_email`, ships Off)*: when an admin's save on Members > profile turns **Suspended** on,
+  the member is emailed what it means: they can still use their portal, and any revenue share they earn is
+  held until the suspension is lifted. The profile asks first: Save opens a warning (*Suspend & send email* /
+  *Cancel*; Cancel switches Suspended back off and saves nothing). It fires at **Save**, not on the switch,
+  because the profile only writes on Save Changes. Then:
+  - **In arrears with a payable plan** (an `active`, non-`tracking_only` plan with a `setup_token`,
+    preferring the one holding the missed rows): **`MEMBERSHIP_suspended`**, with the same *Update payment
+    method & pay now* button as `MEMBERSHIP_payment_failed` (shared `utils/membership-pay-link.ts`), and the
+    link's 30-day `setup_link_expires_at` window renewed, or the page would refuse a card-on-file plan.
+  - **Otherwise** (nothing owed, or in arrears with no portal plan): **`MEMBERSHIP_suspended|no_arrears`**,
+    no button, "a member of our team will be in touch".
+  - Both are Send mode, To the member, Cc tvaldes@, Bcc platham@ + aanderson@ (copied from 192).
+  - Sent by `member_profile_save` (`utils/membership-suspension-email.ts`) only when the row's `suspended`
+    went **false → true** (the before-read and a re-read of the saved row, #427), the caller is an admin
+    and the switch is on. Arrears come from the saved row. A re-save never resends, switching it off sends
+    nothing, and a failed send never undoes the suspension: the save answers `suspension_email` (`sent` /
+    `skipped_flag_off` / `skipped_no_email` / `failed`) and the profile says so. A Gmail refusal rings the
+    delivery layer's existing `FAILURE_email_delivery` bell.
+  - Paying through the button is the existing arrears path: `clearMembershipArrearsIfCaughtUp` →
+    `liftSuspensionOnArrearsClear` switches Suspended off and the held legs are released (unchanged).
+  - Open for Jake (defaults until he answers): no "suspension lifted" email; a Tier 1 member whose
+    advisor pays gets the email themselves; the wording and subject. Owed: Issue
+    JLathamERT/vfo-edge-functions#776 (his answers, then the switch On on live) and #777 (the no-email
+    path, not yet tested).
 - **Termination**: "Terminate member" (replaces cancel on active plans) → admin enters a fee →
   charged to the saved method immediately (whole dollars; New Model card gross-up), remaining
   scheduled rows voided, plan `terminated`. $0 fee just terminates. A failed fee charge still
