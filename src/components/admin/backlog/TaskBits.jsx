@@ -1,13 +1,16 @@
-import { isOverdue, fmtDue, isTask, kindLabel } from './backlogModel'
+import { isOverdue, fmtDue, isNonPortal, isTask, kindLabel } from './backlogModel'
 
 // What an item is, before its title (Jake 2026-12-03): "Team request" (filed by
-// anyone on the team) or "Dev task" (Jake's or Paxton's own work). Small
-// capitals, not a tag; a Dev task in blue so the two read apart on the board.
+// anyone on the team), "Dev task" (Jake's or Paxton's own work) or "Non-portal
+// task" (their work off the portal, 2026-12-15). Small capitals, not a tag; a Dev
+// task in blue so they read apart on the board.
 export function KindLabel({ request: r, size = 'sm' }) {
   return (
     <span style={{
       fontSize: size === 'md' ? '11.5px' : '11px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase',
-      color: isTask(r) ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', whiteSpace: 'nowrap', verticalAlign: 'middle',
+      color: isTask(r) && !isNonPortal(r) ? 'var(--vfo-accent-text)' : 'var(--vfo-muted)', verticalAlign: 'middle',
+      // The longest label wraps: a lane column is only ~130px wide at 1280.
+      whiteSpace: isNonPortal(r) ? 'normal' : 'nowrap',
     }}>
       {kindLabel(r)}
     </span>

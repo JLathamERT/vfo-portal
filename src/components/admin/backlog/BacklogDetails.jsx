@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { useIsPhone } from '../../../lib/useMediaQuery'
 import { btnDanger, btnPrimary, btnSecondary, btnState } from '../../shared/buttonStyles'
 import { departmentsText } from './portalDepartments'
-import { PROGRESS_LABELS, RELEASE_IMPORTANCE, columnName, isPool, isTask, likedByText, parseColumn, placeLabel, releaseImportanceLabel } from './backlogModel'
+import { PROGRESS_LABELS, RELEASE_IMPORTANCE, columnName, isNonPortal, isPool, isTask, likedByText, parseColumn, placeLabel, releaseImportanceLabel } from './backlogModel'
 import LikeButton from './LikeButton'
 import { alsoTellText } from './AlsoTellPicker'
 import ScorePill from './ScorePill'
@@ -20,7 +20,7 @@ import { formatDate, formatDateTime } from '../../../lib/dates'
 // card (Backlog 5a / 5b) carries the Release importance at every stage, then
 // Mark as announced (Ready to announce), Archive (Live) or Restore (archived).
 // It is drawer-only: a Requests row dropdown leaves it out (Paxton 2026-11-24).
-export default function BacklogDetails({ request: r, people, assignees, canManage, canReview = canManage, me, busy, layout = 'stack', onEdit, onWithdraw, onApprove, onDeny, onReopen, onMove, onAnnounce, onArchive, onRestore, onSaveWriteup, onSetImportance, like }) {
+export default function BacklogDetails({ request: r, people, assignees, canManage, canReview = canManage, me, busy, layout = 'stack', onEdit, onWithdraw, onApprove, onDeny, onReopen, onMove, onAnnounce, onArchive, onRestore, onComplete, onPutBack, onSaveWriteup, onSetImportance, like }) {
   const uid = useId()
   const isPhone = useIsPhone()
   const flat = layout === 'grid' && isPhone
@@ -34,6 +34,9 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
   useEffect(() => { setImportanceState('') }, [r.id, r.release_importance])
 
   const task = isTask(r)
+  // A non-portal task (Jake 2026-12-15) has no write-up or announcement: it ends
+  // with Complete, and Put back undoes that.
+  const nonPortal = isNonPortal(r)
   const own = me && r.requester_admin_id === me.admin_id
   const pending = r.review_status === 'pending'
   const onBoard = r.review_status === 'approved' && !r.archived_at
@@ -42,10 +45,9 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
   // A task is edited by a superadmin only, with the task form (Backlog 4b).
   const canEdit = !r.archived_at && r.review_status !== 'withdrawn' && (canManage || (!task && own && pending))
 
-  // Live is reached from Review or Ready to announce only (Backlog 5a), so the
-  // Move to list offers it there and on a Live card.
-  const moveOptions = Object.entries(PROGRESS_LABELS)
-    .filter(([k]) => k !== 'live' || ['done', 'ready_to_announce', 'live'].includes(r.progress))
+  // Any column from any column (Jake 2026-12-15; Live was offered from Review and
+  // Ready to announce only until then). A non-portal task stays in the lanes.
+  const moveOptions = Object.entries(PROGRESS_LABELS).filter(([k]) => !nonPortal || !isPool(k))
   const moveAssignee = isPool(moveTo) ? (r.assignee_admin_id ?? null) : (assignTo === '' ? null : Number(assignTo))
   const moveValid = moveTo === 'todo' || isPool(moveTo) || moveAssignee != null
   const moveChanged = moveTo !== r.progress || (!isPool(moveTo) && moveAssignee !== (r.assignee_admin_id ?? null))
@@ -94,10 +96,10 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
   const cards = (
     <>
       <Card flat={flat} title="Description">
-        <div style={{ fontSize: '14px', color: 'var(--vfo-ink)', lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.request_text}</div>
+        <div style={{ fontSize: '14px', color: 'var(--vfo-ink)', lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.request_text || <span style={{ color: 'var(--vfo-faint)' }}>No description.</span>}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px', marginTop: '14px' }}>
           {/* Text fields, not chips (Jake 2026-12-03). A phone's row card above already shows them. */}
-          {!flat && <Field label="Department" value={departmentsText(r.departments) || '–'} />}
+          {!flat && !nonPortal && <Field label="Department" value={departmentsText(r.departments) || '–'} />}
           {!flat && !task && <Field label="Urgency" value={<ScorePill label="Urgency" value={r.urgency} size="md" numberOnly />} />}
           {!flat && !task && <Field label="Importance" value={<ScorePill label="Importance" value={r.importance} size="md" numberOnly />} />}
           {!flat && task && <Field label="Due" value={r.due_on ? <DueChip request={r} size="md" /> : '–'} />}
@@ -131,7 +133,7 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
       </Card>
 
       {/* The write-up is for work that was approved: not on a new, denied or withdrawn request. */}
-      {r.review_status === 'approved' && (
+      {r.review_status === 'approved' && !nonPortal && (
         <Card flat={flat} title="What it does (for the announcement)">
           {r.archived_at || !canManage ? (
             <div style={{ fontSize: '13.5px', color: 'var(--vfo-ink)', lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.announcement || (r.archived_at ? 'No write-up was saved.' : 'No write-up yet.')}</div>
@@ -182,7 +184,23 @@ export default function BacklogDetails({ request: r, people, assignees, canManag
         </Card>
       )}
 
-      {r.review_status !== 'withdrawn' && layout !== 'grid' && (
+      {nonPortal && (r.archived_at || canManage) && (
+        <Card flat={flat} title="Complete">
+          {r.archived_at ? (
+            <>
+              <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: 1.55 }}>Completed by {people[r.archived_by_admin_id] || 'a former admin'}, {formatDateTime(r.archived_at, '–')}</div>
+              {canManage && <button style={{ ...btnState(btnSecondary, busy), marginTop: '10px' }} disabled={busy} onClick={onPutBack}>Put back on the board</button>}
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', lineHeight: 1.5 }}>Takes it off the board. After that only Jake and Paxton can see it, in Completed work.</div>
+              <button style={{ ...btnState(btnPrimary, busy), marginTop: '10px' }} disabled={busy} onClick={onComplete}>Complete</button>
+            </>
+          )}
+        </Card>
+      )}
+
+      {r.review_status !== 'withdrawn' && layout !== 'grid' && !nonPortal && (
         <Card flat={flat} title="Announcement">
           <div style={{ marginBottom: (isReady || isLive || r.archived_at) ? '12px' : 0 }}>
             {canManage ? (
@@ -302,9 +320,11 @@ const EVENT_LABEL = {
   announced: 'Marked as announced',
   went_live: 'Went Live',
   release_importance: 'Set the release importance',
+  completed: 'Completed',
+  put_back: 'Put back on the board',
 }
 
-const FIELD_NAMES = { title: 'title', request_text: 'description', departments: 'departments', urgency: 'urgency', importance: 'importance', requested_assignee_admin_id: 'assign to', due_on: 'due date', notify_admin_ids: 'also tell', requested_on: 'date requested' }
+const FIELD_NAMES = { type: 'type', title: 'title', request_text: 'description', departments: 'departments', urgency: 'urgency', importance: 'importance', requested_assignee_admin_id: 'assign to', due_on: 'due date', notify_admin_ids: 'also tell', requested_on: 'date requested' }
 
 // Written by scripts/portal-backlog-title-fix.sql (edge repo), with no actor.
 const TITLE_FIX_NOTE = 'Title replaced (imported title was cut off)'
