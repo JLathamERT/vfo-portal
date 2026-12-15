@@ -18,6 +18,7 @@ import GuidedTour from '../components/tours/GuidedTour'
 import NotReadyCard from '../components/shared/NotReadyCard'
 import { MEMBER_TOUR_STEPS } from '../components/tours/memberTourSteps'
 import AppearanceCard from '../components/shared/AppearanceCard'
+import CalendarCard from '../components/shared/CalendarCard'
 import { HeroAvatar } from '../components/shared/TrackKit'
 import { cardBox, DotText, Field, FormGrid, formInput, formLabel, formReadOnly, PersonName, ProfileCard, ProfileHero, SaveBar, SETTINGS_WIDTH, SettingsHeader, useSettingsReturn } from '../components/shared/ProfileKit'
 import { btnPrimary, btnSecondary } from '../components/shared/buttonStyles'
@@ -42,8 +43,10 @@ import ImageCropModal from '../components/admin/ImageCropModal'
 import PasswordInput from '../components/shared/PasswordInput'
 import { isGoneStatus, MEMBER_ENDED_COLOR, memberFacingStatus } from '../lib/memberDiscussing'
 import { memberTypeLabel } from '../components/shared/memberTypes'
+import { usePreloadMyCalendar } from '../lib/calendarConnect'
 
 export default function MemberPortal() {
+  usePreloadMyCalendar()
   const navigate = useNavigate()
   const session = getSession()
   usePortalTheme()
@@ -534,6 +537,7 @@ function MemberSettings({ session, onBack }) {
           </div>
         </form>
       </ProfileCard>
+      <CalendarCard />
       <AppearanceCard />
     </div>
   )

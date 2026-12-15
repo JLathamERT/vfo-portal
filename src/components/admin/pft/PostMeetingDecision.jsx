@@ -24,7 +24,7 @@ export const DECISION_STEP_NAME = 'Post Meeting Decision Email'
 export const AWAITING = 'Decision email sent - awaiting accountant'
 
 export const DECISION_EMAILS = [
-  { name: 'TRA_decision', when: 'The decision email - your text in the middle, the buttons you ticked, the matching agreements attached' },
+  { name: 'TRA_decision', when: 'The decision email - your text in the middle, the buttons you checked, the matching agreements attached' },
   { name: 'TRA_decision_reminder', when: 'Automatic reminder if the accountant has not answered (2 business days)' },
   { name: 'TRA_question_reply', when: 'Your reply when the accountant clicks "I have questions"' },
   { name: 'TRA_decision_no', when: 'After the accountant picks No' },
@@ -49,7 +49,7 @@ const DECISION_FIXED_TEXT = [
   'VFO Services - Proactive Coordinator Team',
   'Which options should the accountant see?',
   '"I have questions" and "No" are always on the email.',
-  'Tick at least one option to see the buttons',
+  'Check at least one option to see the buttons',
 ]
 
 export const decisionStatusColors = { [AWAITING]: '#e06717', 'VFO FT confirmed': '#1b9254', 'VFO Associate confirmed': '#1b9254', 'No confirmed': '#e74c3c', 'Undecided - awaiting client': '#e06717' }
@@ -203,14 +203,14 @@ function DecisionStep({ task, displayName, p, readOnly, client, onSend }) {
             <p style={{ margin: '0 0 12px' }}>Please let us know how you'd like to move forward by clicking one of the buttons below. <b>Once clicked, please allow a moment for the page to load - this confirms your choice has been received.</b></p>
             {(ft || associate)
               ? <ButtonPreview ft={ft} associate={associate} />
-              : <p style={{ margin: '0 0 12px', fontStyle: 'italic', color: 'var(--vfo-muted)' }}>[Tick at least one option to see the buttons]</p>}
+              : <p style={{ margin: '0 0 12px', fontStyle: 'italic', color: 'var(--vfo-muted)' }}>[Check at least one option to see the buttons]</p>}
             <p style={{ margin: 0 }}>Regards,</p>
             <p style={{ color: '#00488d', marginTop: '24px', borderTop: '1px solid #00488d', paddingTop: '16px', marginBottom: 0 }}>
               <strong style={{ fontSize: '18px', letterSpacing: '0.5px' }}>VFO Services - Proactive Coordinator Team</strong>
             </p>
           </div>
           <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '12px' }}>
-            Attached: {attachments.length ? attachments.join(', ') : 'none until an option is ticked'}
+            Attached: {attachments.length ? attachments.join(', ') : 'none until an option is checked'}
           </div>
           {error && <div style={{ color: '#d93025', fontSize: '12px', marginTop: '10px' }}>{error}</div>}
           <div style={{ marginTop: '14px', display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>

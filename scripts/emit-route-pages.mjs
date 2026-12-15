@@ -28,6 +28,10 @@ const ROUTES = [
   'decide',
   'forgot-password',
   'map4-form',
+  // Choosing the times of a scheduled meeting (2026-12-15).
+  'meeting-times',
+  // Where Google sends someone back after connecting their calendar.
+  'calendar-connected',
   'member-setup',
   'membership-meeting',
   'membership-pay',

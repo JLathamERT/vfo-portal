@@ -65,7 +65,7 @@ export default function StagingHome() {
       <Section title="If test emails land in spam" points={[
         'Open one in Spam and note the From address.',
         'In Gmail, go to Settings, then Filters and Blocked Addresses, and create a filter for that address.',
-        'Tick Never send it to Spam and save. You only do this once.',
+        'Check Never send it to Spam and save. You only do this once.',
       ]} />
 
       <Section title="Payments and agreements" points={[

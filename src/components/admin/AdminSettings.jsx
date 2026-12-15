@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { callApi } from '../../lib/api'
 import AppearanceCard from '../shared/AppearanceCard'
+import CalendarCard from '../shared/CalendarCard'
 import PasswordInput from '../shared/PasswordInput'
 import { FormGrid, formInput, formLabel, formReadOnly, ProfileCard, SettingsHeader, SETTINGS_WIDTH } from '../shared/ProfileKit'
 import { btnPrimary } from '../shared/buttonStyles'
@@ -52,6 +53,7 @@ export default function AdminSettings({ onBack, session }) {
           </div>
         </form>
       </ProfileCard>
+      <CalendarCard />
       <AppearanceCard />
     </div>
   )

@@ -304,7 +304,7 @@ function AddClientCard({ onCancel, onCreated }) {
       {caseGroupId !== '' && (
         <div style={{ marginBottom: '16px' }}>
           <label style={labelStyle}>Cc on client emails</label>
-          <p style={{ fontSize: '12px', color: 'var(--vfo-muted)', margin: '0 0 8px' }}>Everyone ticked is Cc'd on every email to this client. You can change this later on the client's page.</p>
+          <p style={{ fontSize: '12px', color: 'var(--vfo-muted)', margin: '0 0 8px' }}>Everyone checked is Cc'd on every email to this client. You can change this later on the client's page.</p>
           <CcPicker people={ccPeople} value={cc} onChange={setCc} disabled={busy} />
         </div>
       )}
@@ -353,7 +353,7 @@ function CcCard({ c, people, busy, act, open, onToggle }) {
       </div>
       {open && (
         <div style={{ marginTop: '12px' }}>
-          <p style={{ fontSize: '12px', color: 'var(--vfo-muted)', margin: '0 0 10px' }}>Everyone ticked is Cc'd on every email to this client, from the next one sent. The member is always Cc'd.</p>
+          <p style={{ fontSize: '12px', color: 'var(--vfo-muted)', margin: '0 0 10px' }}>Everyone checked is Cc'd on every email to this client, from the next one sent. The member is always Cc'd.</p>
           <CcPicker people={people} value={picked} onChange={setPicked} disabled={!!busy} />
           {changed && (
             <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>

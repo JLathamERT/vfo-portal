@@ -58,6 +58,17 @@ const CARDS = [
     offConfirm: 'OFF: the Events tab and the public page disappear.',
   },
   {
+    id: 'meetings',
+    keys: ['meetings'],
+    title: 'Meetings',
+    on: [
+      [null, 'Every admin can set up a meeting in More > Meetings with any mix of team, members, tax planners, specialists and clients. Everyone except the client says which times suit them, then the client picks from the times that suit everyone else, and all of them get a calendar invite.'],
+    ],
+    off: 'Nobody can set up a meeting, and the links already sent stop working. Meetings already booked stay in everyone\'s calendar.',
+    onConfirm: 'ON for every admin, starting immediately.',
+    offConfirm: 'OFF: no new meetings, and the links already sent stop working.',
+  },
+  {
     id: 'gc_black_friday',
     keys: ['gc_black_friday'],
     title: 'Black Friday sale',

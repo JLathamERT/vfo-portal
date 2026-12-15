@@ -300,7 +300,7 @@ export const TEMPLATE_META = {
     ['PFT_decision_vfo_ft_reminder', 'Retired 2026-12-01, no longer sent — reminder on the Fast Track follow-up', 'To: Accountant'],
     ['PFT_decision_vfo_associate', 'Retired 2026-12-01, no longer sent — the follow-up after VFO Associate (confirm / another meeting)', 'To: Accountant'],
     ['PFT_decision_vfo_associate_reminder', 'Retired 2026-12-01, no longer sent — reminder on the VFO Associate follow-up', 'To: Accountant'],
-    ['TRA_decision', 'Tailored Route + Partnership Fast Track: the Post Meeting Decision Email — the team’s typed message, each ticked path as No Meeting Needed / Meeting Requested, No, I have questions, the matching sample agreements attached', 'To: Accountant'],
+    ['TRA_decision', 'Tailored Route + Partnership Fast Track: the Post Meeting Decision Email — the team’s typed message, each checked path as No Meeting Needed / Meeting Requested, No, I have questions, the matching sample agreements attached', 'To: Accountant'],
     ['TRA_decision_reminder', 'Tailored Route + PFT: 2-business-day reminder — the decision email is still unanswered (paused while a question awaits our reply)', 'To: Accountant'],
     ['TRA_question_reply', 'Tailored Route + PFT: our reply to the accountant’s “I have questions”, with the same buttons again', 'To: Accountant'],
     ['TRA_decision_no', 'Tailored Route + PFT: the accountant picked No — close-out', 'To: Accountant'],
@@ -327,6 +327,11 @@ export const TEMPLATE_META = {
     ['EVENT_ticket_invoicereceipt', 'Tickets bought — confirmation with the invoice and receipt PDFs (card straight away, bank transfer once it clears)', 'To: Buyer'],
     ['EVENT_registration_confirmation', 'Complimentary registration saved or changed', 'To: Member'],
     ['EVENT_refund_confirmation', 'Tickets refunded', 'To: Buyer'],
+  ],
+  // Meeting scheduling (2026-12-15): More > Meetings.
+  'MEETINGS': [
+    ['MEETINGS_choose_times', 'Which times suit you? Sent to everyone in the meeting except the client and the team', 'To: the member, tax planner, specialist or other guest'],
+    ['MEETINGS_client_times', 'The client chooses one of the times that suit everyone else', 'To: Client'],
   ],
   // VFO Certified Nominations (2026-12-15): the one team email, sent to each executive voter.
   'VFO_CERTIFIED': [

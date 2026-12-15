@@ -8,14 +8,17 @@ import CollapsibleNavBar from '../components/shared/CollapsibleNavBar'
 import { TopTab, SPECIALIST_TABS } from '../components/shared/topBarTabs'
 import PortalHeader from '../components/shared/PortalHeader'
 import AppearanceCard from '../components/shared/AppearanceCard'
+import CalendarCard from '../components/shared/CalendarCard'
 import { SettingsHeader, SETTINGS_WIDTH, useSettingsReturn } from '../components/shared/ProfileKit'
 import { usePortalTheme } from '../lib/theme'
 import MemberShowroom from '../components/member/MemberShowroom'
 import { ShowroomSkeleton } from '../components/shared/Skeleton'
+import { usePreloadMyCalendar } from '../lib/calendarConnect'
 
 // The specialist portal: two content tabs — their own document vault, and
 // "Shared with Me" (client documents the VFO team shared with them to review).
 export default function SpecialistPortal() {
+  usePreloadMyCalendar()
   const navigate = useNavigate()
   // Settings' Back returns to the tab it was opened from (or the page that sent you).
   const settingsReturn = useSettingsReturn(navigate)
@@ -129,6 +132,7 @@ export default function SpecialistPortal() {
         <div style={{ maxWidth: SETTINGS_WIDTH, margin: '0 auto', padding: '28px var(--vfo-gutter)' }}>
           <SettingsHeader name={getSession()?.name} email={getSession()?.email} onBack={closeSettings} />
           <ChangePasswordCard action="specialist_update_login" />
+          <CalendarCard />
           <AppearanceCard />
         </div>
       )}

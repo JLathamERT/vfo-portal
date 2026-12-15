@@ -141,7 +141,7 @@ export default function ExportButton({ title, columns, rows, filterGroups = [], 
                       ))}
                     </div>
                   ))}
-                  <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Nothing ticked in a group = all of them.</div>
+                  <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Nothing checked in a group = all of them.</div>
                 </div>
               )}
             </div>

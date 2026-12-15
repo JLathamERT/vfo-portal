@@ -20,7 +20,7 @@ export function planPickBody(choice, plans, replace) {
 export function planPickProblem(choice, plans, replace) {
   if (!choice) return 'Pick the plan this form is for.'
   const plan = plans.find(p => String(p.id) === String(choice))
-  if (plan?.has_form && !replace) return 'That plan already has a form. Tick Replace its form, or pick another plan.'
+  if (plan?.has_form && !replace) return 'That plan already has a form. Check Replace its form, or pick another plan.'
   return null
 }
 

@@ -94,7 +94,7 @@ export default function AdminEditor({ onBack }) {
 
       <ProfileCard icon="users" title="Current Admins">
         <p style={{ fontSize: '12px', color: 'var(--vfo-faint)', margin: '0 0 16px' }}>
-          Every tab is open to every admin, except the four below. Tick a box to turn one on for an admin. They see it the next time they sign in.
+          Every tab is open to every admin, except the four below. Check a box to turn one on for an admin. They see it the next time they sign in.
         </p>
         {loading && [0, 1, 2].map(i => <div key={i} style={{ padding: '14px 0', borderTop: '1px solid var(--vfo-border-soft)' }}><Skeleton width={150} height={14} /><Skeleton width={210} height={11} style={{ margin: '7px 0 12px' }} /><Skeleton width="80%" height={22} /></div>)}
         {admins.map(admin => {
