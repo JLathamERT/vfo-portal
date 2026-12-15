@@ -1,5 +1,5 @@
 <!-- CANONICAL COPY of the VFO session wrap-up prompt. Run it with `/wrapup` (the command file in both repos reads THIS file), or paste it,
-     once when the work is SHIPPING (not at the end of every chat). Edit here only, in a worktree, through a PR. Last updated: 2026-12-04 (Part 6: the Portal Backlog write-up, last); 2026-11-20 (Part 2: no phone check for admin-only changes); 2026-11-05 (owed work is in GitHub Issues; the hub is capped by size); 2026-11-05 (Part 2: job commands no longer hold keys); 2026-11-04 (Part 4C: test site first, migrations reach live at release); 2026-11-04 (Part 2: the drift check is required; Part 4C-4E: releases and tags through the deploy button, staging updates itself); 2026-11-03 (Part 4E: after every release, staging is brought up to main on the person's "deploy"); 2026-11-01 (phase 2: the smoke gate = every check PASS, run by a superadmin; two-person workflow: releases only from up-to-date main in the MAIN folders, ONE PR per repo — no post-release hub re-stamp, clash-safe live-N tags, CHANGELOG entries say who did the work, one step at a time after "deploy", the dev server stopped by port; 2026-10-31: the deploy re-runs the HEAD..origin/main = 0 check first, #702; 2026-10-28: frontend gate checks phone + desktop width). -->
+     once when the work is SHIPPING (not at the end of every chat). Edit here only, in a worktree, through a PR. Last updated: 2026-12-15 (Part 6: the box is the write-up alone, and no word on where to move the card); 2026-12-04 (Part 6: the Portal Backlog write-up, last); 2026-11-20 (Part 2: no phone check for admin-only changes); 2026-11-05 (owed work is in GitHub Issues; the hub is capped by size); 2026-11-05 (Part 2: job commands no longer hold keys); 2026-11-04 (Part 4C: test site first, migrations reach live at release); 2026-11-04 (Part 2: the drift check is required; Part 4C-4E: releases and tags through the deploy button, staging updates itself); 2026-11-03 (Part 4E: after every release, staging is brought up to main on the person's "deploy"); 2026-11-01 (phase 2: the smoke gate = every check PASS, run by a superadmin; two-person workflow: releases only from up-to-date main in the MAIN folders, ONE PR per repo — no post-release hub re-stamp, clash-safe live-N tags, CHANGELOG entries say who did the work, one step at a time after "deploy", the dev server stopped by port; 2026-10-31: the deploy re-runs the HEAD..origin/main = 0 check first, #702; 2026-10-28: frontend gate checks phone + desktop width). -->
 
 # SESSION WRAP-UP — HUB UPDATE + STALENESS AUDIT + COMMIT (run once at session end)
 
@@ -122,16 +122,18 @@ Staging (https://staging.vfoportal.com/, project `yxolcioazczlhruprmrb`) updates
 3. Verify cleanup with `git worktree list` in both repos.
 
 ## PART 6 — THE PORTAL BACKLOG WRITE-UP (the last thing the person gets)
-Every wrap-up ends with the plain-English write-up for this work's Portal Backlog item (Jake 2026-12-04), after Part 5, or after Part 4B when the release is held. The item is the one the starter named (or the handoff's `Backlog item:` line); if neither did, read live's open items as the starter does and name the one that fits, or say there is none and give the starter's Add dev task block first.
+Every wrap-up ends with the plain-English write-up for this work's Portal Backlog item (Jake 2026-12-04), after Part 5, or after Part 4B when the release is held. The item is the one the starter named (or the handoff's `Backlog item:` line); if neither did, read live's open items as the starter does and name the one that fits, or say there is none and give the starter's three Dev task boxes first. Give it in exactly this shape (Jake 2026-12-15):
+
+**What it does**, for "<the item's title>":
 ```
-Backlog item:        #<id> <title>
-What it does:        <two to four plain sentences>
-Release importance:  <Big news | Normal | Minor> — <why, in a few words>
-Next on the board:   <where to move it>
+<two to four plain sentences>
 ```
+Suggested release importance: <Big news | Normal | Minor>, <why, in a few words>.
+
+- **The box holds only the text to paste:** no label, item number, release importance or anything else in it.
 - **What it does** is pasted into the item's *What it does (for the announcement)* box, and the team reads it on What's new to tell members, so write it for them: start with who it is for ("Members can now…", "Admins now see…", "The tax team no longer has to…"), then what changed and where to find it. Everyday words; no file, table, action, version or PR names; no "fixed a bug in"; describe what the person sees or does now.
 - **Release importance:** Big news when members, clients or the whole team will notice it or need telling; Normal for a change one team will notice; Minor for a fix or tidy-up nobody needs telling about.
-- **Next on the board:** Big news or Normal → Ready to announce (it needs the write-up there, and Big news always needs one); Minor → Review, then straight to Live. Not live yet (merged but held, or not merged) → say so: it stays in Review until the release.
+- **Never say where to move the card,** and never steer it to Review or Ready to announce: the person decides, and most items go straight to Live (Jake 2026-12-15). Ready to announce is only for the big things they want to announce. If the work is not live yet (merged but held, or not merged), say that in one line.
 
 ## SAFETY GUARDRAILS
 - Never git add -A/. (stage by path) - Never --amend a pushed commit (new commit instead)
