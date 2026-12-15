@@ -56,6 +56,7 @@ import MemberProfileDetails from '../shared/MemberProfileDetails'
 import StripeAccountField from '../shared/StripeAccountField'
 import { STATUS_COLORS, STANDING_COLORS, statusColor } from '../shared/statusColors'
 import PauseMemberModal from './PauseMemberModal'
+import Modal from '../shared/Modal'
 import AutoMirrorCard from '../shared/AutoMirrorCard'
 import CorporateAccessCard from '../shared/CorporateAccessCard'
 import { canSeeAdminTab } from './adminTabs'
@@ -967,6 +968,11 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   // holds payouts. From member_profile_load's membership_pause.
   const [pauseStanding, setPauseStanding] = useState(null)
   const [showPauseModal, setShowPauseModal] = useState(false)
+  // The suspension email (member_suspension_email switch, from member_profile_load):
+  // a save that turns Suspended on asks first, because the server then emails the member.
+  const [suspensionEmailOn, setSuspensionEmailOn] = useState(false)
+  const [confirmSuspend, setConfirmSuspend] = useState(false)
+  const loadedSuspended = useRef(false)
   const [corporateMembers, setCorporateMembers] = useState([])
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState('')
@@ -1116,6 +1122,8 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
       setContacts(data.contacts || [])
       setDirectEligibility(data.direct_eligibility || null)
       setPauseStanding(data.membership_pause || null)
+      setSuspensionEmailOn(!!data.suspension_email_on)
+      loadedSuspended.current = !!data.profile?.suspended
       setCorporateMembers(allMembers.filter(m => m.plugin_member_number?.startsWith(member.plugin_member_number + '-C') || m.plugin_member_number?.startsWith(member.plugin_member_number + '-FC')))
     } catch (err) { console.error(err) }
     finally { setLoading(false) }
@@ -1123,12 +1131,19 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
 
   function update(key, val) { setProfile(p => ({ ...p, [key]: val })); setDirty(true) }
 
-  async function save() {
+  // `suspendConfirmed` is true only from the suspension warning's button (the Save
+  // button passes its click event).
+  async function save(suspendConfirmed) {
     // Required, as on the Add forms (2026-11-27).
     const missing = [['first_name', 'First name'], ['last_name', 'Last name'], ['member_type', 'Member type']]
       .filter(([k]) => !String(profile[k] || '').trim()).map(([, label]) => label)
     if (!String(profile.email || '').trim() && loadedEmail.current.trim()) missing.push('Work email')
     if (missing.length) { setStatusType('error'); setStatus(`${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} required.`); return }
+    if (suspendConfirmed !== true && suspensionEmailOn && profile.suspended && !loadedSuspended.current) {
+      setConfirmSuspend(true)
+      return
+    }
+    setConfirmSuspend(false)
     setSaving(true)
     try {
       let toSave = profile
@@ -1146,11 +1161,20 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
         toSave = { ...profile, headshot_image: filename }
         setProfile(toSave)
       }
-      await callApi('member_profile_save', { profile: toSave })
+      const res = await callApi('member_profile_save', { profile: toSave })
       setPhotoFile(null); setPhotoPreview(null)
       setDirty(false)
-      setStatusType('success'); setStatus('Saved!')
-      setTimeout(() => setStatus(''), 4000)
+      const emailed = res?.suspension_email
+      if (emailed === 'failed' || emailed === 'skipped_no_email') {
+        setStatusType('error')
+        setStatus(emailed === 'failed'
+          ? 'Member suspended, but the email could not be sent.'
+          : 'Member suspended, but they have no email address, so no email was sent.')
+        setTimeout(() => setStatus(''), 10000)
+      } else {
+        setStatusType('success'); setStatus(emailed === 'sent' ? 'Saved! The member has been suspended and emailed.' : 'Saved!')
+        setTimeout(() => setStatus(''), emailed === 'sent' ? 6000 : 4000)
+      }
       setBrandingKey(k => k + 1)
       // Saved: straight back to the profile itself (2026-11-27); it already holds
       // the saved values, and the re-reads below refresh it in place.
@@ -1396,7 +1420,9 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
           </ProfileCard>
           <ProfileCard icon="settings" title="Standing">
             <div style={{ display: 'grid', gap: '10px' }}>
-              <SettingRow title="Suspended" hint="Holds revenue share payouts; they release automatically when this is switched off. It does not stop membership payments.">
+              <SettingRow title="Suspended" hint={suspensionEmailOn
+                ? "Holds revenue share payouts and emails the member. They release automatically when this is switched off or the member pays what's overdue."
+                : 'Holds revenue share payouts; they release automatically when this is switched off. It does not stop membership payments.'}>
                 <Switch on={!!profile.suspended} color={STANDING_COLORS.Suspended} label="Suspended" onClick={() => update('suspended', !profile.suspended)} />
               </SettingRow>
               {profile.membership_arrears && (
@@ -1449,6 +1475,23 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                   }}
                 />
               )}
+              {confirmSuspend && (() => {
+                const fullName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || member.name || 'this member'
+                const close = () => { if (!saving) setConfirmSuspend(false) }
+                return (
+                  <Modal title={`Suspend ${fullName}?`} onClose={close} width={480}
+                    footer={<>
+                      <button type="button" style={btnSecondary} disabled={saving}
+                        onClick={() => { setConfirmSuspend(false); update('suspended', false) }}>Cancel</button>
+                      <button type="button" style={btnState(btnPrimary, saving)} disabled={saving}
+                        onClick={() => save(true)}>{saving ? 'Saving…' : 'Suspend & send email'}</button>
+                    </>}>
+                    <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.55, color: 'var(--vfo-ink)' }}>
+                      Suspending {fullName} will email them straight away to explain that their revenue shares are held until the suspension is lifted{profile.membership_arrears ? ', and ask them to pay their overdue membership' : ''}.
+                    </p>
+                  </Modal>
+                )
+              })()}
             </div>
           </ProfileCard>
           <ProfileCard icon="dollar" tone="green" title="Revenue">

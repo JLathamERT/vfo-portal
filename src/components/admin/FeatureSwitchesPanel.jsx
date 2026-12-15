@@ -93,6 +93,18 @@ const CARDS = [
     onConfirm: 'ON: every member and client gets the tour the next time they open their portal.',
     offConfirm: 'OFF: the tour stops showing.',
   },
+  {
+    id: 'member_suspension_email',
+    keys: ['member_suspension_email'],
+    title: 'Member suspension email',
+    on: [
+      [null, 'When an admin switches a member to Suspended in Members > profile and saves, a warning asks first ("Suspend & send email" or Cancel). The member is then emailed straight away: they can still use their portal, and any revenue share they earn is held until the suspension is lifted.'],
+      [null, 'A member in arrears gets a button to update their payment method and pay what is overdue; paying lifts the suspension and releases the held shares by itself. A member who owes nothing is told the team will be in touch. Re-saving a suspended member never sends it again, and switching Suspended off sends nothing.'],
+    ],
+    off: 'No warning and no email. The Suspended switch holds revenue shares exactly as before.',
+    onConfirm: 'ON: suspending a member emails them from now on.',
+    offConfirm: 'OFF: suspending a member sends no email.',
+  },
 ]
 
 // Switches that are permanently ON and must not be flipped from this tab (Jake):
