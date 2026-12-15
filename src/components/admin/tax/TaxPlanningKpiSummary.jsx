@@ -6,7 +6,8 @@ import { Skeleton, TableSkeleton } from '../../shared/Skeleton'
 import CumulativeSummary from './kpiSummary/CumulativeSummary'
 import AverageFees from './kpiSummary/AverageFees'
 import SuccessFormula from './kpiSummary/SuccessFormula'
-import TaxSavings, { REACHED_OPTIONS } from './kpiSummary/TaxSavings'
+import TaxSavings from './kpiSummary/TaxSavings'
+import { reachedOptionsFor } from './kpiSummary/shared'
 
 // Tax Planning KPI Summary (2026-11-23, Workbench card "General Tax Planning KPis"):
 // the Cumulative Summary, Average Fees, Success Formula and Tax Savings (2026-12-14)
@@ -65,9 +66,16 @@ export default function TaxPlanningKpiSummary({ tab }) {
   const [preset, setPreset] = useState('all')
   const [custom, setCustom] = useState({ from: '', to: '' })
   const [compare, setCompare] = useState(false)
-  // Tax Savings' "Cases that reached…" picker. Every option comes with the load,
-  // so changing it needs no reload.
-  const [reached, setReached] = useState('step3')
+  // "Cases that reached…", one choice per sub-tab (Portal Backlog #101). Tax
+  // Savings gets every option with the load, so its picker needs no reload; the
+  // other three send theirs as `reached` and the handler narrows their cases.
+  // serverReached is the last of those three choices, so opening Tax Savings
+  // does not reload.
+  const [reachedByTab, setReachedByTab] = useState({ cumulative: 'all', fees: 'all', formula: 'all', savings: 'step3' })
+  const reached = reachedByTab[tab] || 'all'
+  const setReached = (v) => setReachedByTab((m) => ({ ...m, [tab]: v }))
+  const [serverReached, setServerReached] = useState('all')
+  useEffect(() => { if (tab !== 'savings') setServerReached(reached) }, [tab, reached])
   const [data, setData] = useState(null)
   const [teamsAll, setTeamsAll] = useState([])
   const [loading, setLoading] = useState(true)
@@ -80,7 +88,7 @@ export default function TaxPlanningKpiSummary({ tab }) {
 
   const { from, to } = rangeFor(preset, custom)
   const teams = listFilter.team
-  const query = useMemo(() => ({ from, to, teams }), [from, to, JSON.stringify(teams)])
+  const query = useMemo(() => ({ from, to, teams, reached: serverReached }), [from, to, JSON.stringify(teams), serverReached])
 
   useEffect(() => {
     if (preset === 'custom' && custom.from && custom.to && custom.from > custom.to) return
@@ -91,6 +99,12 @@ export default function TaxPlanningKpiSummary({ tab }) {
       .then((res) => {
         if (id !== reqId.current) return
         if (res?.error) { setError(res.error); return }
+        // A backend from before #101 ignores `reached` and would show every case
+        // under a step label.
+        if ((res?.filter?.reached ?? 'all') !== query.reached) {
+          setError('the server has not been updated for the "Cases that reached" filter yet')
+          return
+        }
         setData(res)
         if (Array.isArray(res.teams_all) && res.teams_all.length) setTeamsAll(res.teams_all)
         for (const w of res.warnings || []) console.warn(`Tax KPI: ${w}`)
@@ -171,14 +185,12 @@ export default function TaxPlanningKpiSummary({ tab }) {
             <input type="date" aria-label="To" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} style={ctrl} />
           </>
         )}
-        {tab === 'savings' && (
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--vfo-muted)' }}>
-            Cases that reached
-            <select value={reached} onChange={(e) => setReached(e.target.value)} style={ctrl} aria-label="Cases that reached">
-              {REACHED_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-            </select>
-          </label>
-        )}
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 600, color: 'var(--vfo-muted)' }}>
+          Cases that reached
+          <select value={reached} onChange={(e) => setReached(e.target.value)} style={ctrl} aria-label="Cases that reached">
+            {reachedOptionsFor(tab).map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+          </select>
+        </label>
         <span style={chip}>{teamChip}</span>
         <span style={chip}>{presetLabel}</span>
         <div style={{ flex: '1 1 auto' }} />

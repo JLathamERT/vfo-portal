@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { ClientNameLink, clientPagePath } from '../../../shared/personLinks'
 import ListTable, { ListText, ONE_LINE } from '../../../shared/ListTable'
 import Tag from '../../../shared/Tag'
-import { LOW_N, RAG, fmtPct, card, cardTitle, heroGradient, thStyle, num, footNote } from './shared'
+import { RAG, REACHED_OPTIONS, fmtPct, card, cardTitle, heroGradient, thStyle, num, footNote } from './shared'
 
 // Tax Savings (2026-12-14, Workbench card "Tax savings page"): each case's TPOM
 // "What You Keep" figures, averaged per case. Headline (Success Formula's), one
@@ -13,14 +13,6 @@ import { LOW_N, RAG, fmtPct, card, cardTitle, heroGradient, thStyle, num, footNo
 // table, where a planner's Cases count opens their cases (Member Overview's
 // pattern). Every figure is computed by tax_plan_kpi_summary_load
 // (summary.savings, one block per "Cases that reached…" option).
-
-export const REACHED_OPTIONS = [
-  { key: 'all', label: 'All cases with a TPOM', phrase: 'have a TPOM' },
-  { key: 'step3', label: 'Step 3: went to Step 3 (Pay)', phrase: 'reached Step 3' },
-  { key: 'step4', label: 'Step 4: paid retainer at 3 and moved to 4 (G-tee refund offered)', phrase: 'reached Step 4' },
-  { key: 'step5', label: 'Step 5: moved to education (No refund)', phrase: 'reached Step 5' },
-  { key: 'step6', label: 'Step 6: moved to implementation', phrase: 'reached Step 6' },
-]
 
 const RED = RAG.red.text
 const money = (v) => {
@@ -102,11 +94,10 @@ const hl = { background: 'var(--vfo-accent-tint)', fontSize: '14px', fontWeight:
 const COL_WIDTHS = [null, '74px', '96px', '96px', '96px', '116px', '76px', '92px', '86px', '80px']
 const COLS = COL_WIDTHS.length
 
+// Every row reads alike whatever its case count: no low-n greying here (Paxton 2026-12-15).
 function Row({ name, m, kind, open, onToggle }) {
-  const low = m.cases < LOW_N
   const sub = kind === 'team' || kind === 'all'
   const td = { padding: '8px 10px', borderTop: GRID, borderLeft: GRID, ...num }
-  const lowColor = low ? { color: 'var(--vfo-faint)' } : {}
   const base = open ? 'var(--vfo-accent-tint)' : sub ? 'var(--vfo-tint)' : 'var(--vfo-card)'
   // A planner row opens its cases: the whole row is the target and lifts on hover
   // (Member Overview's opened rows), the ▼ beside the count shows the state.
@@ -117,9 +108,9 @@ function Row({ name, m, kind, open, onToggle }) {
     onMouseLeave: (e) => { e.currentTarget.style.background = base },
   } : {}
   return (
-    <tr {...hover} title={clickable ? (open ? 'Hide cases' : `Show cases (${m.cases})`) : low ? `Low n: fewer than ${LOW_N} cases` : undefined}
-      style={{ color: low ? 'var(--vfo-faint)' : 'var(--vfo-ink)', background: base, fontWeight: sub ? 700 : 400, cursor: clickable ? 'pointer' : undefined, transition: 'background 120ms ease' }}>
-      <td title={name} style={{ padding: '8px 12px', borderTop: kind === 'all' ? '2px solid var(--vfo-border-mid)' : GRID, paddingLeft: kind === 'planner' ? '28px' : '14px', fontWeight: kind === 'planner' ? 600 : 800, color: low ? undefined : kind === 'planner' ? 'var(--vfo-ink)' : 'var(--vfo-heading)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</td>
+    <tr {...hover} title={clickable ? (open ? 'Hide cases' : `Show cases (${m.cases})`) : undefined}
+      style={{ color: 'var(--vfo-ink)', background: base, fontWeight: sub ? 700 : 400, cursor: clickable ? 'pointer' : undefined, transition: 'background 120ms ease' }}>
+      <td title={name} style={{ padding: '8px 12px', borderTop: kind === 'all' ? '2px solid var(--vfo-border-mid)' : GRID, paddingLeft: kind === 'planner' ? '28px' : '14px', fontWeight: kind === 'planner' ? 600 : 800, color: kind === 'planner' ? 'var(--vfo-ink)' : 'var(--vfo-heading)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</td>
       <td style={td}>
         <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '2px' }}>
           {m.cases}
@@ -129,11 +120,11 @@ function Row({ name, m, kind, open, onToggle }) {
       <td style={td}>{money(m.avg_no_plan)}</td>
       <td style={td}>{money(m.avg_with_plan)}</td>
       <td style={td}>{money(m.avg_gross)}</td>
-      <td style={{ ...td, ...hl, ...lowColor, ...negStyle(m.avg_net) }}>{money(m.avg_net)}</td>
+      <td style={{ ...td, ...hl, ...negStyle(m.avg_net) }}>{money(m.avg_net)}</td>
       <td style={td}>{risk(m.avg_risk)}</td>
       <td style={td}>{money(m.avg_outlay)}</td>
       <td style={td}>{money(m.avg_fee)}</td>
-      <td style={{ ...td, ...hl, ...lowColor, paddingRight: '14px' }}>{fmtPct(m.fee_pct)}</td>
+      <td style={{ ...td, ...hl, paddingRight: '14px' }}>{fmtPct(m.fee_pct)}</td>
     </tr>
   )
 }
@@ -141,11 +132,11 @@ function Row({ name, m, kind, open, onToggle }) {
 // A team's (or every team's, or an opened planner's) totals, straight under its
 // averages row (Paxton 2026-12-14). Every case has all four Assess figures, so a column's total is its
 // average × cases; the backend sends gross, net and fee totals directly. Risk and
-// Fee % are ratios, so they have no total.
+// Fee % are ratios, so they have no total. The row is one even grey, the shaded
+// columns included (Paxton 2026-12-15).
 function TotalRow({ m, kind }) {
   const tot = (avg) => (avg === null || avg === undefined ? null : avg * m.cases)
   const td = { padding: '5px 10px', borderTop: '1px dashed var(--vfo-border-soft)', borderLeft: GRID, ...num, fontSize: '12px' }
-  const hlTot = { background: 'var(--vfo-accent-tint)', fontWeight: 800, color: 'var(--vfo-heading)' }
   return (
     <tr style={{ background: 'var(--vfo-tint)', color: 'var(--vfo-muted)', fontWeight: 600 }}>
       <td style={{ padding: '5px 12px', paddingLeft: kind === 'planner' ? '28px' : '14px', borderTop: '1px dashed var(--vfo-border-soft)', fontSize: '11px', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -155,11 +146,11 @@ function TotalRow({ m, kind }) {
       <td style={td}>{money(tot(m.avg_no_plan))}</td>
       <td style={td}>{money(tot(m.avg_with_plan))}</td>
       <td style={td}>{money(m.total_gross)}</td>
-      <td style={{ ...td, ...hlTot, ...negStyle(m.total_net) }}>{money(m.total_net)}</td>
+      <td style={{ ...td, ...negStyle(m.total_net) }}>{money(m.total_net)}</td>
       <td style={td} />
       <td style={td}>{money(tot(m.avg_outlay))}</td>
       <td style={td}>{money(m.total_fee)}</td>
-      <td style={{ ...td, ...hlTot, paddingRight: '14px' }} />
+      <td style={{ ...td, paddingRight: '14px' }} />
     </tr>
   )
 }
@@ -215,7 +206,7 @@ export default function TaxSavings({ data, reached }) {
     <div>
       <Headline m={s.headline} option={option} excluded={s.excluded_no_tpom} />
       <div style={{ background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', padding: '10px 14px', fontSize: '12.5px', color: 'var(--vfo-muted)', marginBottom: '12px', lineHeight: 1.5 }}>
-        Figures are each plan's TPOM <b style={{ color: 'var(--vfo-ink)' }}>What You Keep</b> numbers from its Assess form. <b style={{ color: 'var(--vfo-ink)' }}>Net tax benefit</b> = total tax benefit − cash outlay − planning fee (the TPOM fee). <b style={{ color: 'var(--vfo-ink)' }}>Fee % of net</b> = total fees ÷ total net, over cases with a positive net. Two-year plans add Year 1 and Year 2, with the fee counted once. Rows with fewer than {LOW_N} cases are greyed out.
+        Figures are each plan's TPOM <b style={{ color: 'var(--vfo-ink)' }}>What You Keep</b> numbers from its Assess form. <b style={{ color: 'var(--vfo-ink)' }}>Net tax benefit</b> = total tax benefit − cash outlay − planning fee (the TPOM fee). <b style={{ color: 'var(--vfo-ink)' }}>Fee % of net</b> = total fees ÷ total net, over cases with a positive net. Two-year plans add Year 1 and Year 2, with the fee counted once.
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '10px' }}>

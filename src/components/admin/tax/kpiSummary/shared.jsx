@@ -9,6 +9,21 @@ export const PASS_AMBER_FROM = 40
 // A Success Formula row with fewer cases than this is muted ("low n").
 export const LOW_N = 3
 
+// The "Cases that reached…" picker (Tax Savings 2026-12-14; on every summary
+// sub-tab since 2026-12-15, Portal Backlog #101). A step option is that step's
+// total on the Cumulative Summary; the handler applies it.
+export const REACHED_OPTIONS = [
+  { key: 'all', label: 'All cases with a TPOM', phrase: 'have a TPOM' },
+  { key: 'step3', label: 'Step 3: went to Step 3 (Pay)', phrase: 'reached Step 3' },
+  { key: 'step4', label: 'Step 4: paid retainer at 3 and moved to 4 (G-tee refund offered)', phrase: 'reached Step 4' },
+  { key: 'step5', label: 'Step 5: moved to education (No refund)', phrase: 'reached Step 5' },
+  { key: 'step6', label: 'Step 6: moved to implementation', phrase: 'reached Step 6' },
+]
+// Off Tax Savings, "All" is every case in the filter, TPOM or not.
+export const reachedOptionsFor = (tab) => (tab === 'savings'
+  ? REACHED_OPTIONS
+  : REACHED_OPTIONS.map((o) => (o.key === 'all' ? { ...o, label: 'All cases' } : o)))
+
 export const RAG = KPI_TONES
 export const ragFor = (p) => (p === null || p === undefined ? 'none' : p >= PASS_GREEN_FROM ? 'green' : p >= PASS_AMBER_FROM ? 'amber' : 'red')
 
