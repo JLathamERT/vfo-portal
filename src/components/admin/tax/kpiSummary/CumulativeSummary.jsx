@@ -75,9 +75,10 @@ function StepTile({ step, open, onToggle }) {
       style={{ ...card, borderRadius: '12px', borderTop: `3px solid ${rag.rail}`, padding: '12px 14px', minWidth: 0, ...t.style, outline: open ? '2px solid var(--vfo-primary)' : 'none', outlineOffset: '-1px' }}>
       <div style={{ fontSize: '10.5px', fontWeight: 800, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--vfo-muted)', lineHeight: '14px', height: '14px' }}>Step {step.number}</div>
       <div title={step.name} style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--vfo-ink)', lineHeight: '16px', height: '16px', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.name}</div>
-      <div title={`Cases counted: ${PASS_HINT[step.number]}`} style={{ display: 'flex', alignItems: 'baseline', gap: '6px', height: '28px', marginTop: '8px', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-        <span style={{ fontSize: '28px', fontWeight: 800, color: 'var(--vfo-heading)', lineHeight: '28px', fontVariantNumeric: 'tabular-nums' }}>{step.total}</span>
-        <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--vfo-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.number === 1 ? 'cases submitted' : 'cases passed'}</span>
+      {/* The label wraps to a second line beside a wide number instead of being cut off. */}
+      <div title={`Cases counted: ${PASS_HINT[step.number]}`} style={{ display: 'flex', alignItems: 'flex-end', gap: '6px', height: '28px', marginTop: '8px', overflow: 'hidden' }}>
+        <span style={{ fontSize: '28px', fontWeight: 800, color: 'var(--vfo-heading)', lineHeight: '28px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{step.total}</span>
+        <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--vfo-muted)', lineHeight: '13px', paddingBottom: '3px' }}>{step.number === 1 ? 'cases submitted' : 'cases passed'}</span>
         {t.onClick && <ExpandChevron open={open} style={{ width: '16px', height: '16px', marginLeft: 'auto' }} />}
       </div>
       <div style={{ height: '22px', marginTop: '6px' }}>

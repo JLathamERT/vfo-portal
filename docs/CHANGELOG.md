@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-12-15 — "Cases that reached…" on every Tax Planner KPI sub-tab, and three table fixes — by Paxton
+
+**Why.** Paxton asked for the Tax Savings "Cases that reached…" drop-down on the other Tax Planner KPI sub-tabs too, so Cumulative Summary, Average Fees and Success Formula can be read for only the cases that got to Step 3, 4, 5 or 6 (Portal Backlog #101). Three look fixes came up in the same click-through.
+
+**What changed.**
+- **Backend** (`actions/clients/tax-plan-kpi-summary.ts`, no new action, no migration): `tax_plan_kpi_summary_load` takes an optional `reached` (`all` default, `step3`-`step6`; anything else 400). It narrows `cases[]`, the Cumulative Summary (Compare teams included), Average Fees and Success Formula to that step's total, the same `stepSets` the Tax Savings options use, so the counts agree across tabs. `summary.savings` is unchanged. `filter` echoes `reached`. `SAVINGS_OPTIONS` was renamed `REACHED_STEPS`. Leaving `reached` out gives exactly the old answer, so the published page keeps working against the new backend.
+- **Website:** the picker is on all four sub-tabs, **one choice per sub-tab** (Paxton): Tax Savings still opens on Step 3, the other three on *All cases* (the Tax Savings option *All cases with a TPOM* reads *All cases* there). Those three send their choice and reload on a change; opening Tax Savings never reloads. The options moved to `kpiSummary/shared.jsx` (`REACHED_OPTIONS`, `reachedOptionsFor`). The page shows an error instead of figures if the answer does not echo `filter.reached`, so the new page against an older backend can never show every case under a step label (#564): **release the backend first**.
+- **Step tiles** (Cumulative Summary): *cases passed* / *cases submitted* wraps to a second line beside a wide number instead of being cut off; the tiles keep their fixed heights.
+- **Success Formula:** the *Not allocated* team row is always first; the rest keep the server's ROI $ order (a page-side sort).
+- **Tax Savings:** the Team / Planner / All teams total rows are one even grey, with no highlight under Net Tax Benefit and Fee % of Net; rows under 3 cases are no longer greyed (an exception to the KPI table rule, written into `HOUSE_STYLE.md`).
+
+**Tested.** `deno check` 0 errors; action count 769 (unchanged); build exit 0, 57 route pages. Test deploy: `vfo-admin-api-paxton` **v27** on the test site. Paxton's click-through on the dev server passed: the picker on each sub-tab with its own default and memory, Step 3 / Step 4 / Step 6 on Cumulative Summary (totals, 100% up to the chosen step, drill-downs, Compare teams), Average Fees and Success Formula narrowed, Tax Savings unchanged with no reload, team and date filters combined, Refresh; the tile labels; *Not allocated* first; the total rows and low-n rows on Tax Savings. **Not exercised:** the older-backend error, a bad `reached` value (400), and Step 6 with a case in it (no test plan reaches Step 6); the pipeline smoke gate was not run on the branch build (a single-handler change), so the release's own run is the first. All of these are Issue JLathamERT/vfo-edge-functions#769; #757's Step 4 / Step 5 question now applies to all four sub-tabs.
+
+---
+
 ## 2026-12-15 — The VFO Services logo at the top of every PDF — by Paxton
 
 **Why.** Paxton asked for the VFO Services logo in place of the small grey "VFO" text at the top of the CIQ and Growth Plan PDFs (follow-up to Portal Backlog #44, released the day before as `live-409-save-as-pdf`).

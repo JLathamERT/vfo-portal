@@ -119,13 +119,15 @@ export default function SuccessFormula({ data }) {
   // A Refresh or a filter change starts with every list closed.
   useEffect(() => { setOpen(new Set()) }, [data])
   const toggle = (key) => setOpen((prev) => toggleIn(prev, key))
+  // Not allocated leads the table (Paxton 2026-12-15); the rest keep the server's ROI $ order.
+  const teams = [...s.teams].sort((a, b) => (b.team === 'Not allocated') - (a.team === 'Not allocated'))
   const hlHead = { background: 'var(--vfo-accent-tint)', color: 'var(--vfo-accent-text)' }
   const th = { ...thStyle, borderLeft: GRID, borderBottom: '2px solid var(--vfo-border-mid)' }
   return (
     <div>
       <Headline m={s.headline} />
       <div style={{ background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', padding: '10px 14px', fontSize: '12.5px', color: 'var(--vfo-muted)', marginBottom: '12px', lineHeight: 1.5 }}>
-        <b style={{ color: 'var(--vfo-ink)' }}>ROI success $</b> = avg anticipated fee × ROI % success (a Yes at Step 3 ÷ the Step 2 total). <b style={{ color: 'var(--vfo-ink)' }}>ROI $ per day</b> = ROI success $ ÷ days to ROI Yes, so quicker teams score higher. Rows are sorted by ROI success $, highest first. Rows with fewer than {LOW_N} cases are greyed out.
+        <b style={{ color: 'var(--vfo-ink)' }}>ROI success $</b> = avg anticipated fee × ROI % success (a Yes at Step 3 ÷ the Step 2 total). <b style={{ color: 'var(--vfo-ink)' }}>ROI $ per day</b> = ROI success $ ÷ days to ROI Yes, so quicker teams score higher. Rows are sorted by ROI success $, highest first, with Not allocated always at the top. Rows with fewer than {LOW_N} cases are greyed out.
       </div>
       <div style={{ ...card, overflow: 'hidden' }}>
         <div style={{ ...cardTitle, padding: '11px 16px', borderBottom: '1px solid var(--vfo-border-soft)' }}>By tax team and planner</div>
@@ -144,7 +146,7 @@ export default function SuccessFormula({ data }) {
               </tr>
             </thead>
             <tbody>
-              {s.teams.map((t) => {
+              {teams.map((t) => {
                 const teamKey = `team|${t.team}`
                 return (
                   <Fragment key={t.team}>
