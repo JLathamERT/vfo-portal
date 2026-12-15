@@ -8,6 +8,28 @@
 
 ---
 
+## 2026-12-15 — VFO Certified Nominations: the nomination form, the reviewer, the executives' private vote — by Paxton
+
+**Why.** Jake's VFO Workbench card *VFO Certification Nomination Form* (Portal Backlog #93) and its spec: MSMs put a member forward for VFO Certified on paper and chased approvals by hand. Now an admin fills in one form, Jena approves or denies it, and Anton and Paul each vote privately, in the portal or straight from an email.
+
+**What changed.**
+- **More ▾ → VFO Certified Nominations** (`VfoCertifiedNominations.jsx`, `vfoCertified/`), between Tax Diagnostics and FAQ Editor, open to every admin: the Start Nomination form (member type-ahead over current advisors and accountants, MSM, dates, both Growth Plan % ratings, meetings, strikes with the 2+ reason, notes), the list (Member · Type · MSM · Nomination Date · Status · Started by), and the nomination with the reviewer's Approve / Deny and the executives' Vote Yes / Vote No. Bells open it with `?tab=vfo_certified&nomination=<id>`.
+- **Seven actions** (`actions/vfo-certified/`, action count 771 → **778**): six AUTH in `ADMIN_ONLY_ACTIONS`, and the PUBLIC `vfo_certified_vote_by_token` behind the new **`/vfo-certified-vote`** page (route pages 57 → **58**, in `robots.txt`). Who reviews and votes is `constants/vfo-certified.ts`, checked on the server; `vfo_certified_load` sends each person only what they may see, and the list carries no votes.
+- **Tables** `vfo_certified_nominations` and `vfo_certified_nomination_votes` (migration `20261215220000_vfo_certified_nominations.sql`, RLS deny-all, one open nomination per member) and five `VFOCERT_*` bell rules, area VFO Certified.
+- **The vote email** (`VFO_CERTIFIED` / `VFOCERT_vote_request`, migration `20261215230000_vfo_certified_vote_email.sql`, sent not drafted), listed in Email Templates under a new VFO Certified Nominations section.
+
+**Decided (Paxton, 2026-12-15).**
+- The work comes from the VFO Workbench card and spec, not the Portal Backlog entry.
+- **The vote email is a named exception to "team notifications are bells only"** (TEAM_RULES §8).
+- **One-click email votes, as the spec wrote it:** opening the link records the vote with no sign-in and no confirm. The plan had recommended a Confirm click because a link scanner opening the link would cast a vote that can't be undone (#665); Paxton kept the spec's design knowing that.
+- The subject ends with the voter's full name (#679): "VFO Certified Nomination - Vote Required: <member> - <voter>". Wording approved by Paxton before the template was created.
+- On the test site the reviewer is Paxton and the voters are Paxton and Jake (`isStagingEnvironment()`), as nobody can sign in there as Jena, Anton or Paul.
+- Jake's open questions 2-6 take the spec's defaults: votes are final, the team sees each status, no reminders, the rating is typed in, any admin may nominate. Approval never sets `vfo_certified_date`; the MSM's bell asks for it.
+
+**Tested on the test site** (Paxton's own backend copy `vfo-admin-api-paxton`). Both migrations applied; the security advisor showed nothing new; with the publishable key, reads of both tables return nothing, an insert is refused by RLS (42501) and an update changes no rows; the admin actions refuse a caller with no session and a made-up vote link answers `invalid`. Paxton clicked through the form, the open-nomination block, approve and deny, the portal vote, both test emails, the email vote, the already-voted and closed pages and the outcome: all passed. The vote page checked at 390, 360 and 1280 wide. Branch backend deployed to the test copy `vfo-admin-api-paxton` as **v29** (no backend change after it); `deno check` 0 errors; action count 778; the drift check matched once this change's two tables were left out; the pipeline smoke gate passed 25 / 25 against v29.
+
+---
+
 ## 2026-12-15 — Tax Planner KPIs: a Yes counts once the client has confirmed it — by Paxton
 
 **Why.** Jake answered the KPI Summary's first open question (Issue JLathamERT/vfo-edge-functions#625, the same answer on #757): count a client once they have said yes and confirmed it, even if they have not paid. At Step 3 the confirmation is the client's signature, so *Yes – Agreement Pending* leaves the total and *Yes – Payment Pending* stays. At Step 5 only the client's own decision counts.
