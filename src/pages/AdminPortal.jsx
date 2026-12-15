@@ -16,6 +16,7 @@ import { IS_STAGING } from '../lib/environment'
 import TaxDiagnosticsPanel from '../components/admin/TaxDiagnosticsPanel'
 import SdpAtsgPanel from '../components/sdp-atsg/SdpAtsgPanel'
 import PortalBacklogPanel from '../components/admin/PortalBacklogPanel'
+import VfoCertifiedNominations from '../components/admin/VfoCertifiedNominations'
 import AdminEditor from '../components/admin/AdminEditor'
 import AdminSettings from '../components/admin/AdminSettings'
 import AutomationPanel from '../components/admin/AutomationPanel'
@@ -126,6 +127,8 @@ export default function AdminPortal() {
   const [initialAtsgCaseId, setInitialAtsgCaseId] = useState(null)
   // A Portal Backlog bell (?tab=portal_backlog&request=): the request to open, stamped so a second click reopens it.
   const [backlogLink, setBacklogLink] = useState(null)
+  // A VFO Certified bell (?tab=vfo_certified&nomination=): the nomination to open, stamped the same way.
+  const [certLink, setCertLink] = useState(null)
   const [showEditor, setShowEditor] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [allExperts, setAllExperts] = useState([])
@@ -206,6 +209,9 @@ export default function AdminPortal() {
     }
     if (tab === 'portal_backlog' && params.get('request')) {
       setBacklogLink({ id: Number(params.get('request')), at: Date.now() })
+    }
+    if (tab === 'vfo_certified' && params.get('nomination')) {
+      setCertLink({ id: Number(params.get('nomination')), at: Date.now() })
     }
     setActiveTab(tab)
     sessionStorage.setItem('adminActiveTab', tab)
@@ -466,6 +472,14 @@ export default function AdminPortal() {
     setShowSettings(false)
   }
 
+  function selectVfoCertified() {
+    setActiveTab('vfo_certified')
+    sessionStorage.setItem('adminActiveTab', 'vfo_certified')
+    setNavClickCount(c => c + 1)
+    setShowEditor(false)
+    setShowSettings(false)
+  }
+
   function selectPortalBacklog() {
     setActiveTab('portal_backlog')
     sessionStorage.setItem('adminActiveTab', 'portal_backlog')
@@ -558,6 +572,7 @@ export default function AdminPortal() {
     if (tab === 'tax_diagnostics') return selectTaxDiagnostics()
     if (tab === 'sdp_atsg') return selectSdpAtsg()
     if (tab === 'portal_backlog') return selectPortalBacklog()
+    if (tab === 'vfo_certified') return selectVfoCertified()
     if (tab === 'leaderboards') return selectLeaderboards()
     if (tab === 'feature_switches') return selectFeatureSwitches()
     if (tab === 'staging') return selectStaging()
@@ -664,6 +679,9 @@ export default function AdminPortal() {
 
           {activeTab === 'leaderboards' && (
             <LeaderboardsPanel allMembers={allMembers} />
+          )}
+          {activeTab === 'vfo_certified' && (
+            <VfoCertifiedNominations key={`cert-${navClickCount}`} session={session} link={certLink} onLinkUsed={() => setCertLink(null)} />
           )}
           {activeTab === 'portal_backlog' && (
             <PortalBacklogPanel link={backlogLink} onLinkUsed={() => setBacklogLink(null)} />

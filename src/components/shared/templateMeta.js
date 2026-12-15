@@ -326,6 +326,10 @@ export const TEMPLATE_META = {
     ['EVENT_registration_confirmation', 'Complimentary registration saved or changed', 'To: Member'],
     ['EVENT_refund_confirmation', 'Tickets refunded', 'To: Buyer'],
   ],
+  // VFO Certified Nominations (2026-12-15): the one team email, sent to each executive voter.
+  'VFO_CERTIFIED': [
+    ['VFOCERT_vote_request', 'Vote needed on a VFO Certified nomination, with one-click Vote Yes / Vote No buttons', 'To: Each executive voter (Anton, Paul)'],
+  ],
   'GROWTH_CREDITS': [
     ['GC_purchase_ach_confirmation', 'Credits bought by bank transfer (ACH) — confirmation while the payment clears', 'To: Member'],
     ['GC_purchase_invoicereceipt', 'Credits bought — invoice and receipt PDFs (card straight away, bank transfer once it clears)', 'To: Member'],
