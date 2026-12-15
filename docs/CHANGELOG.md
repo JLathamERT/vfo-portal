@@ -8,6 +8,24 @@
 
 ---
 
+## 2026-12-15 — Refund and chargeback notifications name the person — by Jake
+
+**Why.** Two refund notifications reached Jake with only Stripe's charge and customer ids, so someone had to look up whose money it was. The last 12 refunds on live could all be matched to a person in the portal; the notification simply never looked.
+
+**What changed** (backend only: no new action, no migration).
+- **Refund issued, refund failed, chargeback opened and chargeback closed** name the client, member, specialist or buyer, say what the payment was, name the client's member, and open that record. With no match they say so and give the payer's name and email as Stripe has them. New `utils/stripe-money-bells.ts` (the wording) and `utils/stripe-payment-owner.ts` (the lookup, read-only, never throws): [flows/stripe-webhook.md](flows/stripe-webhook.md).
+- **A second part refund** shows its own amount. It showed the running total until now, because Stripe's `amount_refunded` is cumulative (gotcha #844).
+- **SDP ATSG refunds** raise the notification. The SDP branch used to stop the event first, so nobody was told.
+- **Two equal refunds to one person** no longer risk being folded into one: `notifyByRule` takes an optional `dedupeText`, here the Stripe id.
+- `clearJakeFailuresContaining` became `clearChargebackOpened`, since the charge id moved from the title to the message.
+- Jake's two unread notifications on live were reworded to the new style the same day (data only).
+
+**Decided (Jake).** All four notifications change together; no Portal Backlog item for this one.
+
+**Tested.** On the test site, `vfo-admin-api` v227 (this branch, then put back to main): two part refunds of one tax retainer in the Stripe sandbox. The handlers also ran against an in-memory database and a fake Stripe (41 checks: every payment kind, no match, a redelivery, part refunds, the database or Stripe down, a dispute opening and closing). **Not exercised with a real Stripe event:** a chargeback, a refund matching nobody, a member's or an SDP refund, a failed refund (Issue JLathamERT/vfo-edge-functions#767).
+
+---
+
 ## 2026-12-15 — Portal Backlog: non-portal tasks, and cards straight to Live (backlog #99) — by Jake
 
 **Why.** Jake's list after three weeks of using the board: the team could not see work that isn't on the portal; Live opened only from Review or Ready to announce, although most changes need no announcement; going straight to Live turned an item Minor by itself; a row at the bottom of a long list could not be dragged up to a lane; and the chats handed over boxes that had to be picked apart before pasting.
