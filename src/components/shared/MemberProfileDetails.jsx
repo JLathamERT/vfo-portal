@@ -4,6 +4,7 @@ import { formatDate } from '../../lib/dates'
 import { logoUrl } from './logoPng'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { Field, FieldGrid, Initials, ProfileCard, subLabel } from './ProfileKit'
+import { memberTypeLabel } from './memberTypes'
 
 // The member profile's read-only body, shared by the admin member profile
 // (Details tab) and the member's own Profile tab so the two always mirror.
@@ -50,7 +51,7 @@ function Person({ person, chip, onOpenMember }) {
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: '13.5px', fontWeight: 700, color: clickable ? 'var(--vfo-accent-text)' : 'var(--vfo-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{person.name}</div>
         <div style={{ fontSize: '11.5px', color: 'var(--vfo-muted)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <span style={{ fontFamily: 'monospace' }}>{person.number}</span>{person.member_type ? <> · {person.member_type}</> : null}
+          <span style={{ fontFamily: 'monospace' }}>{person.number}</span>{person.member_type ? <> · {memberTypeLabel(person.member_type)}</> : null}
         </div>
         {chip && <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#0095ff', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{chip}</div>}
       </div>

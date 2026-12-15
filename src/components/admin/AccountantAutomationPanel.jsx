@@ -109,8 +109,8 @@ function AccountantPipelineRow({ row, expanded, onToggle, onReload }) {
           <StepCard title="Decision" status={decisionStatus}>
             <Detail l="Decision" v={<Badge text={row.final_decision || row.prelim_meeting_decision} />} showEmpty />
             <Detail l="Via extra meeting" v={row.via_extra_meeting ? 'Yes' : null} />
-            <Detail l="Direct/Advisor" v={row.accountant_partnership === 'Accountant Partnership' ? 'Advisor' : row.accountant_partnership === 'No accountant partnership' ? 'Direct' : row.accountant_partnership} />
-            {row.accountant_partnership === 'Accountant Partnership' && <Detail l="CC Connected Advisor" v={row.cc_advisor_name ? `${row.cc_advisor_name} · ${row.cc_advisor_email}` : null} />}
+            <Detail l="Direct or Advisor Partnership" v={row.accountant_partnership === 'Accountant Partnership' ? 'Advisor Partnership' : row.accountant_partnership === 'No accountant partnership' ? 'Direct' : row.accountant_partnership} />
+            {row.accountant_partnership === 'Accountant Partnership' && <Detail l="Advisor Partner" v={row.cc_advisor_name ? `${row.cc_advisor_name} · ${row.cc_advisor_email}` : null} />}
             <Detail l="Undecided email sent" v={formatDate(row.decision_email_sent_at)} />
             <Detail l="2-business-day reminder sent" v={formatDate(row.decision_reminder_sent_at)} />
             <Detail l="4-business-day PF notified" v={formatDate(row.decision_pf_notified_at)} />

@@ -29,7 +29,7 @@ import ImageCropModal from './ImageCropModal'
 import { MemberNameLink } from '../shared/personLinks'
 import { canOpenMember } from './reconciliationAccess'
 import { CORPORATE_TYPES, isCorporateMember, leadMemberNumberOf, findLeadMember } from '../shared/corporateMember'
-import { MEMBER_TYPES, ACCOUNTANT_TYPES } from '../shared/memberTypes'
+import { MEMBER_TYPES, ACCOUNTANT_TYPES, memberTypeLabel } from '../shared/memberTypes'
 import { GCServicesView, GCTransactionHistory } from '../shared/GCMarketplaceViews'
 import GCRecurringView from '../shared/GCRecurringView'
 import { HEADSHOTS_URL } from '../../lib/environment'
@@ -204,7 +204,7 @@ function AddMemberCards({ heading, v, set, typeOptions, typePlaceholder = '-- Se
           {field('Member Type *', (
             <select value={v.memberType} onChange={e => set.memberType(e.target.value)} style={formInput} disabled={typeDisabled}>
               <option value="">{typePlaceholder}</option>
-              {typeOptions.map(t => <option key={t} value={t}>{t}</option>)}
+              {typeOptions.map(t => <option key={t} value={t}>{memberTypeLabel(t)}</option>)}
             </select>
           ))}
           {connectedField && <div style={{ gridColumn: '1 / -1', position: 'relative' }}>{connectedField}</div>}
@@ -345,7 +345,7 @@ const MEMBER_EXPORT_COLUMNS = [
   { header: 'Last Name', value: m => memberFirstLast(m)[1] },
   { header: 'Status', value: m => m.elite_status || 'Active' },
   { header: 'Email', value: m => m.email || '' },
-  { header: 'Member Type', value: m => m.member_type || '' },
+  { header: 'Member Type', value: m => memberTypeLabel(m.member_type) },
   { header: 'Full Name', value: m => m.name || '', default: false },
   { header: 'MSM', value: m => (m.assigned_msm || '').trim(), default: false },
   { header: 'Model', value: m => m.advisor_model || '', default: false },
@@ -378,7 +378,7 @@ function memberExportColumns(memberConnections, allMembers) {
       const o = byNumber.get(n)
       if (!o) return { sort: n, text: n }
       const name = (o.name || '').trim() || `Member ${n}`
-      return { sort: name.toLowerCase(), text: `${name} (${[n, o.member_type].filter(Boolean).join(', ')})` }
+      return { sort: name.toLowerCase(), text: `${name} (${[n, memberTypeLabel(o.member_type)].filter(Boolean).join(', ')})` }
     })
     .sort((x, y) => x.sort.localeCompare(y.sort))
     .map(x => x.text)
@@ -472,7 +472,7 @@ function MemberDirectoryView({
   const filterGroups = [
     { key: 'status', label: 'Status', options: ['Active', 'Lost', 'Removed'], get: m => m.elite_status || 'Active' },
     ...(showModel ? [{ key: 'model', label: 'Model', options: ['New Model', 'Legacy Model'], get: m => m.advisor_model || '' }] : []),
-    ...(typeOptions.length ? [{ key: 'type', label: 'Member Type', options: typeOptions, get: m => m.member_type || '' }] : []),
+    ...(typeOptions.length ? [{ key: 'type', label: 'Member Type', options: typeOptions.map(memberTypeLabel), get: m => memberTypeLabel(m.member_type) }] : []),
     // Suspended / Paused are boolean flags that sit on top of an Active member.
     // `get` returns the set of flags so a member matches when EITHER is selected.
     { key: 'standing', label: 'Standing', options: ['Suspended', 'Paused', 'In Arrears'], get: standingOf },
@@ -525,7 +525,7 @@ function MemberDirectoryView({
               { key: 'number', label: 'Number', width: '120px', get: m => m.plugin_member_number, render: m => <ListText mono style={ONE_LINE}>{m.plugin_member_number}</ListText> },
               { key: 'name', label: 'Name', width: '1.5fr', get: m => m.name, render: m => <ListName oneLine title={m.name}>{m.name}</ListName> },
               { key: 'status', label: 'Status', width: '100px', get: m => m.elite_status, render: m => m.elite_status ? <ListPill color={statusColor(m.elite_status, '#8a94a6')}>{memberStatusText(m)}</ListPill> : <ListText /> },
-              { key: 'type', label: 'Type', width: '1.5fr', get: m => m.member_type, render: m => <ListText style={ONE_LINE}><span title={m.member_type}>{m.member_type}</span></ListText> },
+              { key: 'type', label: 'Type', width: '1.5fr', get: m => memberTypeLabel(m.member_type), render: m => <ListText style={ONE_LINE}><span title={memberTypeLabel(m.member_type)}>{memberTypeLabel(m.member_type)}</span></ListText> },
               ...(showModel ? [{ key: 'model', label: 'Model', width: '120px', get: m => m.advisor_model, render: m => <ListText style={{ ...ONE_LINE, ...(m.advisor_model === 'New Model' ? { color: 'var(--vfo-accent-text)', fontWeight: 600 } : {}) }}>{m.advisor_model}</ListText> }] : []),
               { key: 'standing', label: 'Standing', width: '200px', get: m => standingOf(m).join(', '), render: m => {
                 const flags = standingOf(m)
@@ -560,7 +560,7 @@ function MemberDirectoryView({
             avatar={<HeroAvatar src={selectedMember.headshot_image ? HEADSHOT_SUPABASE + encodeURIComponent(selectedMember.headshot_image) : null} name={selectedMember.name} size={72} />}
             facts={[
               { label: 'Member number', value: <span style={{ fontFamily: 'monospace' }}>{selectedMember.plugin_member_number}</span> },
-              { label: 'Type', value: selectedMember.member_type ? <>{selectedMember.member_type}{heroLeadNumber && <> - <MemberNameLink memberNumber={heroLeadNumber}>{heroLeadName || heroLeadNumber}</MemberNameLink></>}</> : null },
+              { label: 'Type', value: selectedMember.member_type ? <>{memberTypeLabel(selectedMember.member_type)}{heroLeadNumber && <> - <MemberNameLink memberNumber={heroLeadNumber}>{heroLeadName || heroLeadNumber}</MemberNameLink></>}</> : null },
               { label: 'Status', value: selectedMember.elite_status ? <DotText color={statusColor(selectedMember.elite_status)}>{memberStatusText(selectedMember)}</DotText> : null },
               { label: 'Engagement', value: engagementMeta(selectedMember.engagement_level) ? <DotText color={engagementMeta(selectedMember.engagement_level).color}>{engagementMeta(selectedMember.engagement_level).label}</DotText> : null },
             ]}
@@ -1370,7 +1370,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                 <label style={labelStyle}>Member Type *</label>
                 <select value={profile.member_type || ''} onChange={e => update('member_type', e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
                   <option value="">-- Select --</option>
-                  {typeOptions.map(t => <option key={t} value={t}>{t}</option>)}
+                  {typeOptions.map(t => <option key={t} value={t}>{memberTypeLabel(t)}</option>)}
                 </select>
               </div>
               <div style={{ flex: 1, minWidth: '140px' }}>
@@ -1525,7 +1525,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                   <Initials name={cp.name} size={32} />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--vfo-ink)' }}>{cp.name}</div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--vfo-muted)', marginTop: '1px' }}><span style={{ fontFamily: 'monospace' }}>{cp.plugin_member_number}</span>{cp.member_type ? <> · {cp.member_type}</> : null}</div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--vfo-muted)', marginTop: '1px' }}><span style={{ fontFamily: 'monospace' }}>{cp.plugin_member_number}</span>{cp.member_type ? <> · {memberTypeLabel(cp.member_type)}</> : null}</div>
                   </div>
                   <button onClick={() => writeConnection('member_connection_remove', cp.plugin_member_number)} disabled={connSaving} style={{ ...btnState({ ...btnDanger, ...BTN_SMALL }, connSaving), marginLeft: 'auto', flexShrink: 0 }}>Remove</button>
                 </div>
@@ -1578,7 +1578,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
             ? <p style={{ color: 'var(--vfo-muted)', fontSize: '14px' }}>No type changes recorded yet.</p>
             : typeHistory.map(h => (
               <div key={h.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--vfo-tint)' }}>
-                <div style={{ textAlign: 'left' }}><span style={{ color: 'var(--vfo-muted)', fontSize: '13px' }}>{h.old_type}</span><span style={{ color: 'var(--vfo-muted)', margin: '0 8px' }}>→</span><span style={{ color: 'var(--vfo-ink)', fontSize: '13px', fontWeight: '600' }}>{h.new_type}</span></div>
+                <div style={{ textAlign: 'left' }}><span style={{ color: 'var(--vfo-muted)', fontSize: '13px' }}>{memberTypeLabel(h.old_type)}</span><span style={{ color: 'var(--vfo-muted)', margin: '0 8px' }}>→</span><span style={{ color: 'var(--vfo-ink)', fontSize: '13px', fontWeight: '600' }}>{memberTypeLabel(h.new_type)}</span></div>
                 <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>{formatDate(h.changed_at)}</div>
               </div>
             ))

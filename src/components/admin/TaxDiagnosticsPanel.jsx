@@ -13,6 +13,7 @@ import TaxFormPlanPicker, { planPickBody, planPickProblem } from '../shared/TaxF
 import SubTabs from '../shared/SubTabs'
 import { cardBox, ChoiceButtons, PageHeading } from '../shared/ProfileKit'
 import { btnOutline } from '../shared/buttonStyles'
+import { memberTypeLabel } from '../shared/memberTypes'
 
 // Tax Diagnostics — the queue of public /tax-diagnostic submissions (grantable
 // tab `tax_diagnostics`, backend TAB_ACTIONS.tax_diagnostics).
@@ -428,7 +429,7 @@ function ConfirmBox({ d, members, onChanged }) {
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
             {suggested.map(s => (
               <button key={s.member_number} type="button" onClick={() => setMemberNumber(s.member_number)} style={{ ...btn(false, false), padding: '6px 14px', fontSize: '12.5px' }}>
-                {s.name} ({s.member_number}) {s.member_type ? `- ${s.member_type}` : ''}
+                {s.name} ({s.member_number}) {s.member_type ? `- ${memberTypeLabel(s.member_type)}` : ''}
               </button>
             ))}
           </div>
@@ -442,7 +443,7 @@ function ConfirmBox({ d, members, onChanged }) {
       {picked ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
           <span style={{ padding: '7px 14px', borderRadius: '999px', background: 'rgba(18,94,204,0.10)', color: 'var(--vfo-accent-text)', fontSize: '13px', fontWeight: 600 }}>
-            {picked.name} ({picked.member_number}){picked.member_type ? ` - ${picked.member_type}` : ''}
+            {picked.name} ({picked.member_number}){picked.member_type ? ` - ${memberTypeLabel(picked.member_type)}` : ''}
           </span>
           <button type="button" onClick={() => { setMemberNumber(''); setSearch('') }} style={{ ...btn(false, false), padding: '6px 14px', fontSize: '12px' }}>Change</button>
         </div>
@@ -454,7 +455,7 @@ function ConfirmBox({ d, members, onChanged }) {
               {filtered.map(m => (
                 <button key={m.member_number} type="button" onClick={() => setMemberNumber(m.member_number)}
                   style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', borderBottom: '1px solid var(--vfo-border-soft)', background: 'transparent', fontSize: '12.5px', color: 'var(--vfo-ink)', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>
-                  {m.name} ({m.member_number}){m.member_type ? ` - ${m.member_type}` : ''}
+                  {m.name} ({m.member_number}){m.member_type ? ` - ${memberTypeLabel(m.member_type)}` : ''}
                 </button>
               ))}
             </div>
@@ -734,7 +735,7 @@ function LeadBox({ d, members, onChanged }) {
           {picked ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
               <span style={{ padding: '7px 14px', borderRadius: '999px', background: 'rgba(18,94,204,0.10)', color: 'var(--vfo-accent-text)', fontSize: '13px', fontWeight: 600 }}>
-                {picked.name} ({picked.member_number}){picked.member_type ? ` - ${picked.member_type}` : ''}
+                {picked.name} ({picked.member_number}){picked.member_type ? ` - ${memberTypeLabel(picked.member_type)}` : ''}
               </span>
               <button type="button" onClick={() => { setMemberNumber(''); setSearch('') }}
                 style={{ padding: '6px 14px', borderRadius: '999px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', border: '1px solid var(--vfo-border-strong)', background: 'transparent', color: 'var(--vfo-muted)', fontFamily: 'Inter, sans-serif' }}>Change</button>
@@ -747,7 +748,7 @@ function LeadBox({ d, members, onChanged }) {
                   {filtered.map(m => (
                     <button key={m.member_number} type="button" onClick={() => setMemberNumber(m.member_number)}
                       style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', border: 'none', borderBottom: '1px solid var(--vfo-border-soft)', background: 'transparent', fontSize: '12.5px', color: 'var(--vfo-ink)', cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}>
-                      {m.name} ({m.member_number}){m.member_type ? ` - ${m.member_type}` : ''}
+                      {m.name} ({m.member_number}){m.member_type ? ` - ${memberTypeLabel(m.member_type)}` : ''}
                     </button>
                   ))}
                 </div>

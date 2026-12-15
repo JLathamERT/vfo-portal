@@ -21,3 +21,9 @@ export const ACCOUNTANT_TYPES = [
   'Survey #1', 'Survey #2', 'Survey #3',
   'FAC Historic',
 ]
+
+// How a type is shown. The saved value keeps "(Advisor)" because tiers, KPI families
+// and sign-in match it exactly; people see "(Advisor Partnership)" (Jake 2026-12-15).
+export function memberTypeLabel(type) {
+  return String(type || '').replace(/ \(Advisor\)$/, ' (Advisor Partnership)')
+}

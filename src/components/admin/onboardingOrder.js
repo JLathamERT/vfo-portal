@@ -6,7 +6,7 @@
 // A Tier 1 row (isTier1Onboarding — a VFO Associate or Financial Collaborator
 // stamped tier1_flow_at, portal licensing L6b) takes its own order: no deposit and
 // no implementation value in Stage 1, and a "VFO Portal licence paid by" step after
-// CC Connected Advisor. Stage 2 is the same as every other row — the first month
+// Advisor Partner. Stage 2 is the same as every other row — the first month
 // is paid on the onboarding before Create.
 
 export const PRELIM_SEND_DEPOSIT = 'Completed - Send Deposit'
@@ -101,7 +101,7 @@ export function stage1Steps(ob, pipeline) {
   if (pipeline === 'accountant') {
     steps.push({ key: 'partnership', label: 'Direct or Advisor Partnership', done: !!ob.accountant_partnership })
     if (ob.accountant_partnership === 'Accountant Partnership') {
-      steps.push({ key: 'cc_advisor', label: 'CC Connected Advisor', done: !!ob.cc_advisor_email })
+      steps.push({ key: 'cc_advisor', label: 'Advisor Partner', done: !!ob.cc_advisor_email })
       if (tier1) steps.push({ key: 'licence_paid_by', label: 'VFO Portal licence paid by', done: !!ob.licence_paid_by })
     }
   }

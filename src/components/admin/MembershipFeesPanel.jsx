@@ -7,7 +7,7 @@ import { AccountingRowsSkeleton } from '../shared/Skeleton'
 import StripeAccountPill from './StripeAccountPill'
 import StepEmailsChip from '../shared/StepEmailsChip'
 import { MemberNameLink } from '../shared/personLinks'
-import { MEMBER_TYPES, ACCOUNTANT_TYPES } from '../shared/memberTypes'
+import { MEMBER_TYPES, ACCOUNTANT_TYPES, memberTypeLabel } from '../shared/memberTypes'
 import { clickableRowStyle, rowHoverProps } from '../shared/rowHover'
 import SubTabs from '../shared/SubTabs'
 import { cardFrame, PageHeading, ProfileCard } from '../shared/ProfileKit'
@@ -652,7 +652,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
 
   async function endWithNotice() {
     const res = await run('membership_end_with_notice', { plan_id: plan.id },
-      `End ${plan.member_name}'s membership with 30 days' notice?\n\nIt ends on ${formatDate(addDaysIso(todayIso(), 30), '—')}. Payments due on or before that date are still collected; later ones are cancelled. No termination fee.\n\nThe End of Membership Confirmation email goes to the member${payerNumber ? ' (Cc the connected advisor)' : ''}.`)
+      `End ${plan.member_name}'s membership with 30 days' notice?\n\nIt ends on ${formatDate(addDaysIso(todayIso(), 30), '—')}. Payments due on or before that date are still collected; later ones are cancelled. No termination fee.\n\nThe End of Membership Confirmation email goes to the member${payerNumber ? ' (Cc the Advisor Partner)' : ''}.`)
     if (!res) return
     const finalLine = res.final_payment
       ? `Final payment ${money(res.final_payment.amount_due)} on ${formatDate(res.final_payment.due_date, '—')}.`
@@ -786,18 +786,18 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
             {m.membership_arrears && <StatusPill label="In arrears" color="#b45309" />}
           </div>
           <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '2px' }}>
-            {plan.member_number} · {plan.advisor_model || 'Model —'} · {m.member_type || '—'}
+            {plan.member_number} · {plan.advisor_model || 'Model —'} · {memberTypeLabel(m.member_type) || '—'}
             {' · '}{gc
               ? `Annual (${gcCredits} GC/yr ${gcFrom})`
               : plan.frequency === 'monthly'
               ? `Monthly (${money(perPull)}/mo${plan.charge_day ? ` on the ${ordinal(plan.charge_day)}` : ''})`
               : `Annual (${money(perPull)}/yr)`}
             {tier1 ? (licence <= 0 ? ' · no VFO Portal licence' : licenceOnly ? ' · VFO Portal licence only' : ` · incl. ${money(licence)} VFO Portal licence`) : ''}
-            {payerNumber ? ` · Paid by ${payerName ? `${payerName} (${payerNumber})` : payerNumber}, connected advisor` : ''}
+            {payerNumber ? ` · Paid by ${payerName ? `${payerName} (${payerNumber})` : payerNumber}, Advisor Partner` : ''}
             {Number(plan.credit_note) > 0 ? ` · Credit note ${money(plan.credit_note)}` : ''}
             {plan.payment_method_type ? ` · ${plan.payment_method_type === 'ach' ? 'ACH' : 'Card'}${plan.acct_last4 ? ` ••${plan.acct_last4}` : ''}` : ''}
             {mmEligible && (mmOn || mmBalance > 0) ? ` · Money Mapping balance ${money(mmBalance)}` : ''}
-            {plan.next_year_amount ? ` · Next year ${money(plan.next_year_amount)}${Number(plan.next_year_credit_note) > 0 ? ` − ${money(plan.next_year_credit_note)} credit` : ''}${plan.next_year_member_type ? ` · ${plan.next_year_member_type}` : ''}` : ''}
+            {plan.next_year_amount ? ` · Next year ${money(plan.next_year_amount)}${Number(plan.next_year_credit_note) > 0 ? ` − ${money(plan.next_year_credit_note)} credit` : ''}${plan.next_year_member_type ? ` · ${memberTypeLabel(plan.next_year_member_type)}` : ''}` : ''}
             {plan.sandbox ? ' · Sandbox' : ''}
             {!plan.auto_renew && !closed && !tier1 ? ' · Auto-renew OFF' : ''}
             {plan.status === 'terminated' && Number(plan.termination_fee) > 0 ? ` · Termination fee ${money(plan.termination_fee)}` : ''}
@@ -1115,8 +1115,8 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
                 <span style={{ marginLeft: '8px', fontSize: '12px', color: 'var(--vfo-faint)' }}>Billed on the old system — no emails are sent and nothing is charged here.</span>
               ) : tier1 ? (
                 <span style={{ marginLeft: '8px' }}><StepEmailsChip pipeline="MEMBER_MEMBERSHIP_FEES" title="Monthly membership emails" context={emailCtx} templates={payerNumber ? [
-                  { name: 'MEMBERSHIP_receipt_email|monthly|tier1_advisor_pays', when: 'Each month paid — receipt to the connected advisor' },
-                  { name: 'MEMBERSHIP_payment_failed|tier1_advisor_pays', when: 'A month failed — to the connected advisor' },
+                  { name: 'MEMBERSHIP_receipt_email|monthly|tier1_advisor_pays', when: 'Each month paid — receipt to the Advisor Partner' },
+                  { name: 'MEMBERSHIP_payment_failed|tier1_advisor_pays', when: 'A month failed — to the Advisor Partner' },
                   { name: 'MEMBERSHIP_update_link', when: 'Update payment method link' },
                   { name: 'MEMBERSHIP_end_of_membership|tier1', when: "End membership (30 days' notice)" },
                 ] : [
@@ -1158,7 +1158,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
                     {(() => {
                       const opts = category === 'accountant' ? ACCOUNTANT_TYPES : MEMBER_TYPES
                       return (nyType && !opts.includes(nyType) ? [nyType, ...opts] : opts)
-                        .map(t => <option key={t} value={t}>{t}</option>)
+                        .map(t => <option key={t} value={t}>{memberTypeLabel(t)}</option>)
                     })()}
                   </select>
                 </div>
@@ -1355,7 +1355,7 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
     return pool
       .map(m => ({
         key: m.member_number,
-        label: `${m.last_name || ''}${m.last_name && m.first_name ? ', ' : ''}${m.first_name || ''} — ${m.member_number}${m.member_type ? ` (${m.member_type})` : ''}`,
+        label: `${m.last_name || ''}${m.last_name && m.first_name ? ', ' : ''}${m.first_name || ''} — ${m.member_number}${m.member_type ? ` (${memberTypeLabel(m.member_type)})` : ''}`,
         member: m,
       }))
       .sort((a, b) => a.label.localeCompare(b.label))
@@ -1703,7 +1703,7 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
       {selected && (
         <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
           <StatusPill label={selected.advisor_model || 'Model unknown'} color={selected.advisor_model === 'New Model' ? '#7c3aed' : '#0095ff'} />
-          <StatusPill label={selected.member_type || 'Type —'} color="#6b7280" />
+          <StatusPill label={memberTypeLabel(selected.member_type) || 'Type —'} color="#6b7280" />
           <StatusPill label={selected.elite_status || 'Active'} color={(selected.elite_status || 'Active') === 'Active' ? '#16a34a' : '#e06717'} />
         </div>
       )}
@@ -2186,10 +2186,10 @@ function RenewalsSection({ plans, onOpenPlan, onRefresh }) {
                 {m.membership_arrears && <StatusPill label="In arrears" color="#b45309" />}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '2px' }}>
-                {plan.member_number} · {m.member_type || '—'}
+                {plan.member_number} · {memberTypeLabel(m.member_type) || '—'}
                 {' · '}{plan.paid_with_gc ? `Annual (${Number(plan.gc_credits) || 0} GC/yr)` : plan.frequency === 'monthly' ? `Monthly (${money(perPull)}/mo)` : `Annual (${money(perPull)}/yr)`}
                 {state !== 'renewed' && (plan.next_year_amount
-                  ? ` · Next year ${money(plan.next_year_amount)}${Number(plan.next_year_credit_note) > 0 ? ` − ${money(plan.next_year_credit_note)} credit` : ''}${plan.next_year_member_type ? ` · ${plan.next_year_member_type}` : ''}`
+                  ? ` · Next year ${money(plan.next_year_amount)}${Number(plan.next_year_credit_note) > 0 ? ` − ${money(plan.next_year_credit_note)} credit` : ''}${plan.next_year_member_type ? ` · ${memberTypeLabel(plan.next_year_member_type)}` : ''}`
                   : ' · Next year: same terms')}
               </div>
             </div>

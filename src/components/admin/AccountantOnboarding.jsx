@@ -76,7 +76,7 @@ const ACCOUNTANT_TIER1_AGREEMENT_EMAILS = [
 ]
 function accountantTier1MoneyEmails(advisorPays) {
   const s = advisorPays ? '|tier1_advisor_pays' : '|tier1'
-  const to = advisorPays ? ' (to the connected advisor, accountant Cc)' : ''
+  const to = advisorPays ? ' (to the Advisor Partner, accountant Cc)' : ''
   return {
     paymentLink: [
       { name: `ACCOUNTANT_payment_link${s}`, when: `Automatic — first month payment link${to}` },
@@ -271,7 +271,7 @@ function OnboardingDetail({ id, onBack }) {
   useEffect(() => { loadDetail() }, [id])
 
   // Lazily load the advisor list the first time the Advisor path is active
-  // (the CC Connected Advisor picker only shows then).
+  // (the Advisor Partner picker only shows then).
   useEffect(() => {
     if (ob?.accountant_partnership === 'Accountant Partnership' && advisors === null) {
       callApi('accountant_load_advisors')
@@ -446,7 +446,7 @@ function OnboardingDetail({ id, onBack }) {
   // The header's one-line fee note (Jake 2026-11-19); shown once Direct / Advisor is picked.
   const tier1FeeNote = !tier1 || !ob.accountant_partnership ? null
     : tier1Fee === 25
-      ? `$25/month VFO Portal licence${tier1AdvisorPays(ob, 'accountant') ? `, paid by ${ob.cc_advisor_name || 'the connected advisor'}` : ''}`
+      ? `$25/month VFO Portal licence${tier1AdvisorPays(ob, 'accountant') ? `, paid by ${ob.cc_advisor_name || 'the Advisor Partner'}` : ''}`
       : '$145/month (incl. $25 VFO Portal licence)'
   const finalDec = ob.final_decision || (decision === 'Yes' ? 'Yes' : decision === 'No' ? 'No' : null)
   const yesPath = finalDec === 'Yes'
@@ -466,7 +466,7 @@ function OnboardingDetail({ id, onBack }) {
 
   // Who pays a connected Associate's $25 VFO Portal licence. Accountant is
   // preselected but nothing is stored until Save; fixed once the agreement is sent.
-  const licencePayerLabel = (v) => v === 'advisor' ? `Connected Advisor${ob.cc_advisor_name ? ` - ${ob.cc_advisor_name}` : ''}` : 'Accountant'
+  const licencePayerLabel = (v) => v === 'advisor' ? `Advisor Partner${ob.cc_advisor_name ? ` - ${ob.cc_advisor_name}` : ''}` : 'Accountant'
   const licencePaidByControl = ob.agreement_sent_at ? (
     <span style={neutralPillStyle} title="Fixed once the agreement is sent">{licencePayerLabel(ob.licence_paid_by || 'accountant')}</span>
   ) : (
@@ -682,11 +682,11 @@ function OnboardingDetail({ id, onBack }) {
           <select value={ob.accountant_partnership || ''} onChange={e => savePartnership(e.target.value)} disabled={saving || depositSent} title={depositSent ? 'A deposit link has already been sent' : undefined} style={{ ...selectStyle, color: 'var(--vfo-ink)' }}>
             <option value="">-- Select --</option>
             <option value="No accountant partnership">Direct</option>
-            <option value="Accountant Partnership">Advisor</option>
+            <option value="Accountant Partnership">Advisor Partnership</option>
           </select>
         </Row>
         {ob.accountant_partnership === 'Accountant Partnership' && (
-          <Row label="CC Connected Advisor" done={!!ob.cc_advisor_email} date={ob.cc_advisor_at}
+          <Row label="Advisor Partner" done={!!ob.cc_advisor_email} date={ob.cc_advisor_at}
             locked={!ob.cc_advisor_email && !!lockFor('cc_advisor')} lockedHint={lockFor('cc_advisor')}>
             <AdvisorCombo
               advisors={advisors}
@@ -781,7 +781,7 @@ function OnboardingDetail({ id, onBack }) {
             <AutoRow label="Accountant created" done={true} date={ob.member_created_at} emails={ACCOUNTANT_LOGIN_EMAILS} pipeline={ACCOUNTANT_PIPELINE} emailCtx={emailCtx} />
             <div style={{ marginLeft: '14px', paddingLeft: '12px', marginTop: '6px', borderLeft: '1px solid var(--vfo-tint-deep)', fontSize: '12px', color: 'var(--vfo-muted)' }}>
               Member number: <span style={{ color: 'var(--vfo-ink)', fontFamily: 'monospace' }}>{ob.member_number}</span> &middot; {tier1
-                ? <>{isConnectedAssociate(ob) ? 'VFO Associate (Advisor)' : 'VFO Associate (Direct)'} &middot; Legacy Model &middot; ${tier1Fee} a month through Membership Fees</>
+                ? <>{isConnectedAssociate(ob) ? 'VFO Associate (Advisor Partnership)' : 'VFO Associate (Direct)'} &middot; Legacy Model &middot; ${tier1Fee} a month through Membership Fees</>
                 : <>Implementation &middot; New Model</>}
             </div>
           </>
@@ -828,6 +828,8 @@ function StageBlock({ stage, title, state, expanded, onToggle, dimmed, children,
       open={expanded}
       onToggle={onToggle}
       bodyStyle={dimmed ? { opacity: 0.55 } : undefined}
+      // The Advisor Partner search list opens past the bottom of the card.
+      style={expanded ? { overflow: 'visible' } : undefined}
       notes={notes && <PhaseNotesButton count={notes.count} isOpen={notesOpen} onClick={() => setNotesOpen(o => !o)} />}
       notesPanel={notes && notesOpen && <RecordPhaseNotesPanel notes={notes.notes} onNotesChange={notes.onNotesChange} api={notes.api} />}
     >
@@ -909,7 +911,7 @@ function AdvisorCombo({ advisors, currentNumber, currentName, currentEmail, disa
           <span style={{ fontWeight: 600, color: 'var(--vfo-ink)' }}>{currentName || '(advisor)'}</span>
           {currentEmail && <span style={{ color: 'var(--vfo-muted)' }}> · {currentEmail}</span>}
         </span>
-        <button onClick={onClear} disabled={disabled} title="Remove connected advisor"
+        <button onClick={onClear} disabled={disabled} title="Remove Advisor Partner"
           style={{ border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-card)', color: 'var(--vfo-muted)', borderRadius: '6px', width: '22px', height: '22px', fontSize: '13px', lineHeight: 1, cursor: disabled ? 'not-allowed' : 'pointer', flexShrink: 0 }}>×</button>
       </span>
     )

@@ -13,6 +13,7 @@ import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
 import ExpandChevron from '../shared/ExpandChevron'
 import { formatDate } from '../../lib/dates'
 import { listSelectStyle } from '../shared/ListTable'
+import { memberTypeLabel } from '../shared/memberTypes'
 
 // Accounting > Members > Advisor / Accountant Implementation (2026-11-19, the
 // "Advisor / Accountant Onboarding" pages before). Every advisor or accountant
@@ -217,7 +218,7 @@ function ImplementationCard({ r, today }) {
   const started = r.payment_completed_at || null
   const sub = [
     r.member_number || 'No member number yet',
-    r.member_type || r.onboarding_type || null,
+    memberTypeLabel(r.member_type) || r.onboarding_type || null,
     programs(r) || null,
     `${term}-month implementation`,
     methodText(r.payment_method_type || r.deposit_method_type, r.acct_last4 || null) || null,
@@ -387,7 +388,7 @@ function EndingSection({ rows, onRefresh }) {
                 {r.member_number ? <MemberNameLink memberNumber={r.member_number}>{nameOf(r)}</MemberNameLink> : nameOf(r)}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '2px' }}>
-                {[r.member_number, r.member_type, programs(r), `started ${formatDate(r.payment_completed_at, '—')}`].filter(Boolean).join(' · ')}
+                {[r.member_number, memberTypeLabel(r.member_type), programs(r), `started ${formatDate(r.payment_completed_at, '—')}`].filter(Boolean).join(' · ')}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>

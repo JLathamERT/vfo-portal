@@ -12,6 +12,7 @@ import { formatDate } from '../lib/dates'
 import { STANDING_COLORS, statusColor } from '../components/shared/statusColors'
 import { HEADSHOTS_URL } from '../lib/environment'
 import NotReadyCard from '../components/shared/NotReadyCard'
+import { memberTypeLabel } from '../components/shared/memberTypes'
 
 const HEADSHOT_SUPABASE = HEADSHOTS_URL
 const LIST_TITLE = { accountant: 'Accountants', strategic_member: 'Strategic Members' }
@@ -85,7 +86,7 @@ export default function PlannerMemberView() {
               avatar={<HeroAvatar src={profile.headshot_image ? HEADSHOT_SUPABASE + encodeURIComponent(profile.headshot_image) : null} name={profile.name} size={72} />}
               facts={[
                 { label: 'Member number', value: <span style={{ fontFamily: 'monospace' }}>{profile.member_number}</span> },
-                { label: 'Type', value: profile.member_type },
+                { label: 'Type', value: memberTypeLabel(profile.member_type) },
                 { label: 'Status', value: profile.elite_status ? <DotText color={statusColor(profile.elite_status)}>{profile.elite_status}</DotText> : null },
               ]}
               alerts={(profile.paused || profile.suspended || profile.membership_arrears) ? <>
