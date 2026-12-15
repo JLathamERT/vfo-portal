@@ -2,13 +2,15 @@
 // `light` renders the white-on-navy variant for dark headers. Presentation only.
 
 // The mark: five rings round a centre, one at the top, traced from the brand
-// artwork (Jake 2026-12-04). One copy; the backgrounds of the sign-in pages use it too.
-const RINGS = [[0, -38.35], [36.47, -11.85], [22.54, 31.03], [-22.54, 31.03], [-36.47, -11.85]]
+// artwork (Jake 2026-12-04). One copy; the backgrounds of the sign-in pages and the
+// PDF header (lib/exportPdf.js) use it too.
+export const RINGS = [[0, -38.35], [36.47, -11.85], [22.54, 31.03], [-22.54, 31.03], [-36.47, -11.85]]
 // Each ring stops 2.7 short of the centre at the brand's stroke (8), so the strokes
 // close the middle. A thinner stroke keeps the same share, or a dot of background
 // shows through there (Jake 2026-12-04).
 const RING_D = 38.35
-const ringR = (strokeWidth) => RING_D - 2.7 * (strokeWidth / 8)
+export const ringR = (strokeWidth) => RING_D - 2.7 * (strokeWidth / 8)
+// The mark's box: x from -77, y from -79, 154 wide, 151 tall.
 const VIEW = '-77 -79 154 151'
 
 export function VfoMark({ width = 24, color = '#125ecc', strokeWidth = 8, style, ...rest }) {

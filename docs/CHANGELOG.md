@@ -8,6 +8,16 @@
 
 ---
 
+## 2026-12-15 — The VFO Services logo at the top of every PDF — by Paxton
+
+**Why.** Paxton asked for the VFO Services logo in place of the small grey "VFO" text at the top of the CIQ and Growth Plan PDFs (follow-up to Portal Backlog #44, released the day before as `live-409-save-as-pdf`).
+
+**What changed (website only).** `src/lib/exportPdf.js` gets a `logo()` step that `docHeader()` now opens with: the five-ring mark and "VFO" bold / "SERVICES" light in the brand blues, drawn as vector lines so it stays sharp zoomed or printed. It uses `VfoWordmark.jsx`'s ring positions (now exported as `RINGS` / `ringR`), so there is still one copy of the mark. Helvetica stands in for Inter, the only font the PDF has. A box heading now keeps room for its first line, so the taller header never leaves "Completed" alone at the foot of a page. House style §7's PDF rule now describes the logo.
+
+**Tested.** Build exit 0, 57 route pages, jsPDF still only in a lazy chunk. Sample CIQ and Growth Plan PDFs rendered and checked (logo, title, lines under it, page breaks). Paxton's click-through on the test site passed: the admin CIQ (all 5 sections, logo sharp at 200%, only page 1 has it, no heading stranded at a page foot), the admin Growth Plan (6 sections) and the client's one-click PDF.
+
+---
+
 ## 2026-12-15 — Refund and chargeback notifications name the person — by Jake
 
 **Why.** Two refund notifications reached Jake with only Stripe's charge and customer ids, so someone had to look up whose money it was. The last 12 refunds on live could all be matched to a person in the portal; the notification simply never looked.
