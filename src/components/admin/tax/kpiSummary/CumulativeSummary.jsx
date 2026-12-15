@@ -26,7 +26,7 @@ const N_HINT = 'n = cases used in the Avg: passed cases created on or after 12 A
 const PASS_HINT = {
   1: 'Submitted',
   2: 'Completed – Yes',
-  3: 'Yes – Paid, Yes – Payment Pending, Yes – Agreement Pending',
+  3: 'Yes – Paid, Yes – Payment Pending',
   4: 'Yes – Move to 5, Yes – Payment Pending',
   5: 'Yes – Paid, Yes – Payment Pending',
   6: 'Completed',
@@ -36,7 +36,7 @@ const PASS_HINT = {
 const REASON_HINT = {
   'No day counts': 'Created before 12 Aug 2026, migrated, or deposit not paid: the plan has no day counts',
   'Not passed': 'Did not pass this step',
-  'Not finished': 'In the step total, but the step is not finished (payment or agreement pending)',
+  'Not finished': 'In the step total, but the step is not finished (payment pending)',
   'No day count': 'No day count for this step (a missing or out-of-order date)',
 }
 
