@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-12-15 — Tax Planner KPIs: a Yes counts once the client has confirmed it — by Paxton
+
+**Why.** Jake answered the KPI Summary's first open question (Issue JLathamERT/vfo-edge-functions#625, the same answer on #757): count a client once they have said yes and confirmed it, even if they have not paid. At Step 3 the confirmation is the client's signature, so *Yes – Agreement Pending* leaves the total and *Yes – Payment Pending* stays. At Step 5 only the client's own decision counts.
+
+**What changed.**
+- **Step 3 total** (`actions/clients/tax-plan-kpi-summary.ts` `PASS_STATUSES`): *Yes – Paid* and *Yes – Payment Pending* only. This moves every sub-tab's Step 3 figures and the "Cases that reached…" options, Tax Savings included, and Success Formula's ROI %. The tile hover on Cumulative Summary says the same, and the *Not finished* reason now reads "payment pending".
+- **`tax_plan_kpis`** (migration `20261215200000_tax_plan_kpis_confirmed_yes.sql`, display only): Step 3 *Yes – Payment Pending* needs the client's signature alone. A client who has signed while the CEO's countersignature is outstanding used to read *Agreement Pending*; they now read *Payment Pending* (Paxton's choice), which is when the payment link goes out. Step 5's Yes needs `implementation_final_decision` Proceed / Confirmed, or a succeeded implementation charge (which only that click fires); an `implementation_decision` recorded by staff alone no longer counts. The paid arm keeps plan 92 (paid, no client decision recorded, legacy) on *Yes – Paid*.
+- **The migration's first number, `20261215190000`, was already Jake's `corporate_member_access`**, so the file was renamed before it merged.
+
+**Effect on live** (read 2026-12-15): Step 3 goes from 61 to 58 (plans 193, 264, 302 and 308 read *Agreement Pending* with no client signature). No live plan was client-signed and CEO-pending. Step 5 changes no live plan.
+
+**Tested on the test site.** The migration applied there, its body byte-identical to the file, anon still refused. Ten paths run on test plan 100092 inside a block that rolled itself back: unsigned → *Agreement Pending*; client only → *Payment Pending*; both → *Payment Pending*; staff Proceed, no client click → Step 5 *Still in Process* (Step 4 *Yes – Move to 5*); client Proceed / Confirmed, unpaid → *Payment Pending*; paid with no click → *Paid*; client Proceed on a $0 fee → *Paid*; staff Proceed on a $0 fee → *Still in Process*; client Decline → *Stop*. `deno check` 0, action count 771 (unchanged), build exit 0 with 57 route pages, `vfo-admin-api-paxton` **v28**. Paxton's click-through on the dev server passed (the Step 3 hover, the status rows, a drill-down's reason, the Tax Savings options). **Not exercised:** a real BoldSign signing that leaves the CEO's signature outstanding, and a pending case on screen (the test site has none); the smoke gate was not run on the branch (a single-handler change). Both are Issue JLathamERT/vfo-edge-functions#773, with the release check.
+
+---
+
 ## 2026-12-15 — Corporate members get their own portal, and the lead chooses what they share — by Jake
 
 **Why.** A proactive facilitator asked how a corporate member can set up clients for their lead, with the clients belonging to the lead. Corporate members could only look at their lead's portal, so they could not add anything, and any client they did own showed to nobody in the portal. Portal Backlog #100 and #47, plan decision 120 (supersedes 117).
