@@ -2,7 +2,7 @@
 // straight away - no print dialog. jsPDF is loaded on the first click only
 // (dynamic import), so it is never in the main bundle. Text-based PDF: the text
 // is selectable and searchable. Plain look (Paxton 2026-12-14): navy headings,
-// muted labels, hairlines, no logo.
+// muted labels, hairlines; the VFO Services logo at the top (Paxton 2026-12-15).
 //
 // jsPDF's built-in Helvetica draws Latin-1 only, and ONE character outside it
 // switches the whole line to a two-byte encoding that renders as gaps. So every
@@ -10,12 +10,15 @@
 // equivalents and anything else outside Latin-1 is dropped.
 
 import { formatDate } from './dates'
+import { RINGS, ringR } from '../components/shared/VfoWordmark'
 
 const NAVY = [0, 41, 115]
 const INK = [24, 34, 56]
 const MUTED = [91, 107, 140]
 const SKY = [0, 149, 255]
 const LINE = [227, 234, 245]
+const BRAND = [18, 94, 204]      // VfoWordmark's #125ecc
+const BRAND_SOFT = [122, 163, 224] // VfoWordmark's #7aa3e0 (SERVICES)
 export const PDF_GREEN = [27, 146, 84]
 export const PDF_ORANGE = [224, 103, 23]
 export const PDF_NAVY = NAVY
@@ -113,9 +116,34 @@ class PdfWriter {
     this.y += after
   }
 
+  // The VFO Services logo, drawn like the portal's VfoWordmark: the five-ring
+  // mark, then "VFO" bold and "SERVICES" light. Vector, so it stays sharp.
+  // Helvetica stands in for Inter, the only font the PDF has.
+  logo(size = 15) {
+    const doc = this.doc
+    const w = size * 1.15
+    const s = w / 154
+    const cx = this.left + 77 * s
+    const cy = this.y + 79 * s
+    doc.setDrawColor(...BRAND)
+    doc.setLineWidth(8 * s)
+    for (const [x, y] of RINGS) doc.circle(cx + x * s, cy + y * s, ringR(8) * s, 'S')
+    const tx = this.left + w + size * 0.45
+    const ty = this.y + (151 * s) / 2 + size * 0.36
+    const space = size * 0.04
+    this.font(size, 'bold', BRAND)
+    doc.text('VFO', tx, ty, { charSpace: space })
+    const vw = doc.getTextWidth('VFO') + space * 3
+    this.font(size, 'normal', BRAND_SOFT)
+    doc.text('SERVICES', tx + vw, ty, { charSpace: space })
+    this.y += 151 * s
+    this.fresh = false
+  }
+
   // The document's own header, on its first page.
   docHeader({ title, lines = [], powered = false }) {
-    this.text('VFO', { size: 9, style: 'bold', color: MUTED, after: 2 })
+    this.logo()
+    this.y += 10
     this.text(title, { size: 19, style: 'bold', color: NAVY, after: 4 })
     for (const l of lines.filter(Boolean)) this.text(l, { size: 10, color: MUTED, after: 1 })
     if (powered) this.text('Powered by VFO Services', { size: 10, style: 'bold', color: SKY, after: 1 })
@@ -133,9 +161,10 @@ class PdfWriter {
   }
 
   // A box's heading (the screen's ProfileCard header): title + optional sub.
+  // Room for the heading AND its first line, so a heading never ends a page alone.
   card(title, sub) {
     this.space(10)
-    this.ensure(48)
+    this.ensure(90)
     this.text(title, { size: 11.5, style: 'bold', color: NAVY, after: sub ? 1 : 3 })
     if (sub) this.text(sub, { size: 8.5, color: MUTED, after: 3 })
     this.rule(LINE, 6)
