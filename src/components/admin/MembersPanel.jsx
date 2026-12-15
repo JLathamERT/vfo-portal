@@ -57,6 +57,7 @@ import StripeAccountField from '../shared/StripeAccountField'
 import { STATUS_COLORS, STANDING_COLORS, statusColor } from '../shared/statusColors'
 import PauseMemberModal from './PauseMemberModal'
 import AutoMirrorCard from '../shared/AutoMirrorCard'
+import CorporateAccessCard from '../shared/CorporateAccessCard'
 import { canSeeAdminTab } from './adminTabs'
 
 // Detail-view tab sets. Advisors/accountants get the full set; Strategic Members
@@ -1308,6 +1309,8 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
               styles={{ sectionStyle, inputStyle, labelStyle }} />
 
             <AutoMirrorCard key={member.plugin_member_number} memberNumber={member.plugin_member_number} adminView initial={autoMirror} />
+
+            {corporateMembers.length > 0 && <CorporateAccessCard key={`corp-${member.plugin_member_number}`} memberNumber={member.plugin_member_number} adminView />}
 
             {profile.notes && (
               <ProfileCard icon="note" title="Notes">

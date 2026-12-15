@@ -14,7 +14,7 @@
 //   anchor  'tab' = the tab itself (`data-tour="tab-<tab>"`, or the phone's Menu
 //           button when the tabs are folded); any other word = an element on the
 //           page with that `data-tour`; none = a bubble in the middle.
-//   when    extra rule on the tour context ({ tier1, corporate, canAddClient }).
+//   when    extra rule on the tour context ({ tier1, corporate, hasCorporate, canAddClient }).
 //   frame   'welcome' / 'end': the full tour's first and last steps, never part
 //           of a "New in your portal" tour.
 
@@ -23,8 +23,13 @@ export const MEMBER_TOUR_STEPS = [
     id: 'm_welcome', frame: 'welcome',
     title: 'Welcome to your VFO portal',
     text: 'Let\'s take two minutes to show you around. Follow each step to see the key things you can do here.',
-    corporateText: 'You see your lead member\'s portal, so you can follow their clients and programs. Some things only your lead member can change. Let\'s take two minutes to show you around.',
     next: 'Let\'s go',
+  },
+  {
+    id: 'm_corporate_portal',
+    when: (c) => c.corporate,
+    title: 'This portal is yours',
+    text: 'As a corporate member you have your own portal: your own clients, vault and Growth Credits. Your lead member can see your clients and follow their progress, but can\'t change them. You see your lead member\'s clients here only if they switch that on for you.',
   },
   {
     id: 'm_client_overview', tab: 'client_overview', anchor: 'tab',
@@ -36,6 +41,12 @@ export const MEMBER_TOUR_STEPS = [
     when: (c) => c.canAddClient,
     title: 'Add a client',
     text: 'Click + Add Client to add someone new. They appear in your Client Overview, ready for the programs you run with them.',
+  },
+  {
+    id: 'm_corporate_access', tab: 'client_overview', anchor: 'corporate-access',
+    when: (c) => c.hasCorporate,
+    title: 'Your corporate members',
+    text: 'Your corporate members have their own portals now, and their clients show in your Client Overview, view only. Click Corporate members to choose who can see your clients, and who can add clients and upload files for you. Everything is off until you switch it on.',
   },
   {
     id: 'm_tax_diagnostic', tab: 'tax_diagnostic', anchor: 'tab',
@@ -54,7 +65,6 @@ export const MEMBER_TOUR_STEPS = [
   },
   {
     id: 'm_specialists', tab: 'specialists', anchor: 'specialist-picker',
-    when: (c) => !c.corporate,
     title: 'Choose your clients\' specialists',
     text: 'Pick which specialists your clients see in their own portal\'s Showroom (and your Website Plugin, if you have one). Switch off anyone you\'d rather they didn\'t see, then Save Changes at the bottom. You\'ll find this any time under Showroom, then Specialists.',
   },

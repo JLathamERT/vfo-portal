@@ -7,6 +7,8 @@ import { taxDisplayName } from '../shared/taxDisplayNames'
 import { clickableRowStyle, rowHoverProps } from '../shared/rowHover'
 import AddClientForm from '../shared/AddClientForm'
 import AutoMirrorCard from '../shared/AutoMirrorCard'
+import CorporateAccessCard from '../shared/CorporateAccessCard'
+import { sharedClientLabel } from '../shared/sharedClientLabel'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { statusPillStyle } from '../shared/statusColors'
 import TaxPlanKpiPanel from './tax/TaxPlanKpiPanel'
@@ -146,7 +148,7 @@ function MemberClientCard({ c, onOpen }) {
       <div style={{ flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: '14px', alignItems: 'center' }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--vfo-ink)', lineHeight: 1.3 }}>{c.name || '—'}</div>
-          {c.mirrored_from && <div style={{ fontSize: '12px', color: '#0a85e8', fontWeight: 600, marginTop: '2px' }}>Mirrored from {c.mirrored_from}</div>}
+          {c.mirrored_from && <div style={{ fontSize: '12px', color: '#0a85e8', fontWeight: 600, marginTop: '2px' }}>{sharedClientLabel(c.mirrored_kind, c.mirrored_from)}</div>}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '3px' }}>
             {c.client_ref && <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', whiteSpace: 'nowrap' }}>{c.client_ref}</span>}
             {c.status && <span style={statusPillStyle(clientStatusHex(c.status))}>{clientStatusLabel(c.status)}</span>}
@@ -210,7 +212,10 @@ function readView(key) {
 
 // canAddClient (member mode): the "+ Add Client" button on the Clients list, on
 // the member's tax_intake switch ("Members add clients").
-export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddClient = false, canAutoMirror = false }) {
+// hasCorporate (member mode): the member leads corporate members, so the Corporate
+// members button opens their access card. corporate: the member IS one; when their
+// lead lets them, + Add Client asks whose client it is (2026-12-15).
+export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddClient = false, canAutoMirror = false, hasCorporate = false, corporate = false }) {
   const navigate = useNavigate()
   const isPhone = useIsPhone()
   const memberMode = mode === 'member'
@@ -230,6 +235,25 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
   // the background, hides it only if Auto-Mirror is off for them.
   const [autoMirror, setAutoMirror] = useState(() => getLastSeen('memberautomirror'))
   const [showAutoMirror, setShowAutoMirror] = useState(false)
+  // The corporate members' switches load with the page, so the card opens at once and
+  // the header buttons never blink out while it fetches (Jake 2026-12-15).
+  const [corporateAccess, setCorporateAccess] = useState(() => getLastSeen('corporateaccess'))
+  const [corporateAsked, setCorporateAsked] = useState(false)
+  const showCorporate = corporateAsked && !!corporateAccess
+  function corporateAccessChanged(d) { setCorporateAccess(d); setLastSeen('corporateaccess', d) }
+  useEffect(() => {
+    if (!memberMode || !hasCorporate) return
+    let alive = true
+    callApi('corporate_access_load', {}).then(d => { if (alive) corporateAccessChanged(d) }).catch(err => console.error(err))
+    return () => { alive = false }
+  }, [memberMode, hasCorporate])
+  const [myLead, setMyLead] = useState(null) // a corporate member's { lead, view, manage }
+  useEffect(() => {
+    if (!memberMode || !corporate) return
+    let alive = true
+    callApi('corporate_access_load', {}).then(d => { if (alive) setMyLead(d?.viewer === 'corporate' ? d : null) }).catch(err => console.error(err))
+    return () => { alive = false }
+  }, [memberMode, corporate])
   const autoMirrorOn = memberMode && canAutoMirror && autoMirror?.enabled !== false
   useEffect(() => {
     if (!memberMode || !canAutoMirror) return
@@ -305,9 +329,11 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
   }, [activeSection, reloadTick])
 
   async function addClient(fields) {
-    const res = await callApi('member_add_client', fields)
+    const { owner, ...rest } = fields
+    const forLead = owner === 'lead'
+    const res = await callApi('member_add_client', { ...rest, ...(forLead ? { for_lead: true } : {}) })
     setShowAddClient(false)
-    setAddedMessage(`${res?.client?.first_name || fields.first_name} ${res?.client?.last_name || fields.last_name} has been added.`)
+    setAddedMessage(`${res?.client?.first_name || fields.first_name} ${res?.client?.last_name || fields.last_name} has been added${forLead ? ` to ${myLead?.lead?.name}'s clients` : ''}.`)
     freshSections.current.clients = false
     if (activeSection === 'clients') setReloadTick(t => t + 1)
     else setActiveSection('clients')
@@ -466,8 +492,13 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
 
   return (
     <div style={wrap}>
-      <PageHeading eyebrow="Clients" title="Client Overview" action={memberMode && activeSection === 'clients' && !showAddClient && !showAutoMirror && (canAddClient || autoMirrorOn) && (
+      <PageHeading eyebrow="Clients" title="Client Overview" action={memberMode && activeSection === 'clients' && !showAddClient && !showAutoMirror && !showCorporate && (canAddClient || autoMirrorOn || hasCorporate) && (
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {hasCorporate && (
+            <button type="button" data-tour="corporate-access" onClick={() => { setAddedMessage(''); setCorporateAsked(true) }} style={btnSecondary}>
+              Corporate members
+            </button>
+          )}
           {autoMirrorOn && (
             <button type="button" onClick={() => { setAddedMessage(''); setShowAutoMirror(true) }} style={btnSecondary}>
               Auto-Mirror
@@ -486,14 +517,19 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
         <AutoMirrorCard initial={autoMirror?.enabled ? autoMirror : null} onClose={() => setShowAutoMirror(false)} onChange={autoMirrorChanged} />
       )}
 
+      {memberMode && hasCorporate && activeSection === 'clients' && showCorporate && (
+        <CorporateAccessCard initial={corporateAccess} onChange={corporateAccessChanged} onClose={() => setCorporateAsked(false)} />
+      )}
+
       {memberMode && canAddClient && activeSection === 'clients' && showAddClient && (
-        <AddClientForm onSave={addClient} onCancel={() => setShowAddClient(false)} profileBase={clientBase} />
+        <AddClientForm onSave={addClient} onCancel={() => setShowAddClient(false)} profileBase={clientBase}
+          ownerChoices={myLead?.manage ? [['me', 'My client'], ['lead', `${myLead.lead.name}'s client`]] : null} />
       )}
       {addedMessage && activeSection === 'clients' && !showAddClient && (
         <div style={{ padding: '10px 14px', marginBottom: '16px', background: 'rgba(27,146,84,0.10)', border: '1px solid rgba(27,146,84,0.3)', borderRadius: '8px', color: 'var(--vfo-success-text)', fontSize: '13px' }}>{addedMessage}</div>
       )}
 
-      <SubTabs tabs={sections} active={activeSection} onChange={k => { setShowAddClient(false); setShowAutoMirror(false); setActiveSection(k) }} style={{ marginBottom: '16px' }} />
+      <SubTabs tabs={sections} active={activeSection} onChange={k => { setShowAddClient(false); setShowAutoMirror(false); setCorporateAsked(false); setActiveSection(k) }} style={{ marginBottom: '16px' }} />
 
       <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
         {/* Phone: the search takes its own row (its hint read in full), Filters + sort share the next. */}
@@ -561,7 +597,7 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
                     <span title="Open client profile" style={{ fontWeight: 600, color: 'var(--vfo-link)', alignSelf: 'flex-start' }}
                       onMouseEnter={e => e.currentTarget.style.textDecoration = 'underline'}
                       onMouseLeave={e => e.currentTarget.style.textDecoration = 'none'}>{c.name || '—'}</span>
-                    {c.mirrored_from && <span style={{ fontSize: '11px', color: '#0a85e8', fontWeight: 600 }}>Mirrored from {c.mirrored_from}</span>}
+                    {c.mirrored_from && <span style={{ fontSize: '11px', color: '#0a85e8', fontWeight: 600 }}>{sharedClientLabel(c.mirrored_kind, c.mirrored_from)}</span>}
                   </span>
                   <span>
                     {c.status
@@ -666,7 +702,7 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
                     <span onClick={e => { e.stopPropagation(); openProfile(c, t) }} title="Open client profile" style={{ fontWeight: 600, color: 'var(--vfo-link)', cursor: 'pointer', alignSelf: 'flex-start' }}
                       onMouseEnter={e => e.currentTarget.style.textDecoration = 'underline'}
                       onMouseLeave={e => e.currentTarget.style.textDecoration = 'none'}>{c.name || '—'}</span>
-                    {memberMode ? (c.mirrored_from ? <span style={{ fontSize: '11px', color: '#0a85e8', fontWeight: 600 }}>Mirrored from {c.mirrored_from}</span> : null) : c.member_name
+                    {memberMode ? (c.mirrored_from ? <span style={{ fontSize: '11px', color: '#0a85e8', fontWeight: 600 }}>{sharedClientLabel(c.mirrored_kind, c.mirrored_from)}</span> : null) : c.member_name
                       ? <MemberNameLink memberNumber={c.member_number} style={{ fontSize: '11px', color: 'var(--vfo-muted)', alignSelf: 'flex-start' }}>{c.member_name}</MemberNameLink>
                       : <span style={{ fontSize: '11px', color: 'var(--vfo-faint)' }}>No member</span>}
                   </span>

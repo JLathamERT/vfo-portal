@@ -20,6 +20,7 @@ import { clientNoteApi, notesAfterAdd, notesAfterRemove, notesAfterUpdate } from
 import { PhaseNotesButton, PhaseNotesPanel, useScrollToLinkedNote } from '../components/shared/PhaseNotes'
 import { NoteText, MentionTextarea, mentionEmails, pickedFromNote } from '../components/shared/MentionTextarea'
 import { VisibilityBadge, noteTint, SaveVisibilityButtons, MemberBadge, isMemberNote } from '../components/shared/NoteVisibility'
+import { sharedClientLabel } from '../components/shared/sharedClientLabel'
 import { CiqListSkeleton, ClientHeaderSkeleton, ClientProfileTabSkeleton, Map1TrackSkeleton, PFTTrackSkeleton, PaymentsTabSkeleton, PipMeetingsListSkeleton, Skeleton, TaxPlanListSkeleton, TaxPlanTrackSkeleton, VaultSectionsSkeleton } from '../components/shared/Skeleton'
 import { HeroAvatar } from '../components/shared/TrackKit'
 import { cardBox, DotText, Field, FieldGrid, formInput, formLabel, Initials, PersonName, ProfileCard, ProfileHero, rememberSettingsReturn } from '../components/shared/ProfileKit'
@@ -426,7 +427,7 @@ export default function ClientDetail() {
           // phone: clients have no photo (Jake, 2026-10-28). A member never needs
           // their own name here (Jake, 2026-10-28); admins and planners keep it.
           <ProfileHero
-            eyebrow={isMirror ? 'Mirrored client' : 'Clients'}
+            eyebrow={!isMirror ? 'Clients' : mirror.relation === 'corporate' || mirror.relation === 'lead' ? sharedClientLabel(mirror.relation, mirror.owner_name) : 'Mirrored client'}
             name={client ? <PersonName first={client.first_name} last={client.last_name} preferred={client.preferred_name} fallback="Client" /> : 'Client'}
             avatar={isPhone ? null : <HeroAvatar src={null} name={`${client?.first_name || ''} ${client?.last_name || ''}`} size={72} />}
             meta={contacts?.length > 0 ? <span style={{ fontStyle: 'italic' }}>with {contacts.map(c => `${c.first_name} ${c.last_name}`).join(', ')}</span> : null}
@@ -552,7 +553,7 @@ export default function ClientDetail() {
             {/* memberMode is its own flag, not a relaxed readOnly: a member gets
                 view on all three sections + add on the two client-owned ones,
                 and never share / delete / request-docs / drag-to-move. */}
-            {activeTab === 'vault' && (isAdmin || isPlanner || isMember) && <ClientVaultTab clientId={parseInt(clientId)} sectionStyle={sectionStyle} specialists={specialists} readOnly={isPlanner || isMirror || tier1Own} allowUpload={isPlanner} memberMode={isMember} clientRef={client?.client_ref} recipientName={`${client?.first_name || ''} ${client?.last_name || ''}`.trim() || undefined} recipientFirst={client?.first_name || undefined} />}
+            {activeTab === 'vault' && (isAdmin || isPlanner || isMember) && <ClientVaultTab clientId={parseInt(clientId)} sectionStyle={sectionStyle} specialists={specialists} readOnly={isPlanner || isMirror || tier1Own} allowUpload={isPlanner || (isMirror && mirror.can_upload === true)} memberMode={isMember} clientRef={client?.client_ref} recipientName={`${client?.first_name || ''} ${client?.last_name || ''}`.trim() || undefined} recipientFirst={client?.first_name || undefined} />}
             {activeTab === 'payments' && isAdmin && <ClientPaymentsTab clientId={parseInt(clientId)} sectionStyle={sectionStyle} />}
             {activeTab === 'settings' && isAdmin && (
               <ProfileCard icon="lock" title="Client Login" sub="Send a setup email so this client can create their own portal passcode.">

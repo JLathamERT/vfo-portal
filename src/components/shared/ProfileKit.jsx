@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { btnPrimary, btnSecondary, btnState, BTN_SMALL } from './buttonStyles'
 
@@ -86,7 +86,9 @@ export function IconBadge({ icon, tone = 'blue', size = 34 }) {
 // One box: icon badge + title (+ a muted line, + an action on the right), a
 // hairline, then the body. `tone="red"` is the Danger Zone. `flush` drops the body
 // padding for a box whose content brings its own (a table, a list of rows).
-export function ProfileCard({ icon, title, sub, action, tone = 'blue', iconTone, children, style, bodyStyle, flush = false, id }) {
+// `info` = a small "i" beside the title (Jake 2026-12-15): [{ heading?, points: [] }],
+// opened and closed by a click, for what a control gives away or does.
+export function ProfileCard({ icon, title, sub, info, action, tone = 'blue', iconTone, children, style, bodyStyle, flush = false, id }) {
   const isPhone = useIsPhone()
   // No children = a title-bar-only box (the program header when not editing).
   const hasBody = children !== undefined && children !== null && children !== false
@@ -94,7 +96,7 @@ export function ProfileCard({ icon, title, sub, action, tone = 'blue', iconTone,
     // Only a flush box (a table to its edges) clips to its round corners: a padded
     // box lets a dropdown list (a search picker) hang out below it (Issue #661 part 6b).
     <section id={id} style={{ ...profileCardStyle, ...(flush ? null : { overflow: 'visible' }), ...style }}>
-      {title && <ProfileCardHead icon={icon} title={title} sub={sub} action={action} tone={tone} iconTone={iconTone} rule={hasBody} />}
+      {title && <ProfileCardHead icon={icon} title={title} sub={sub} info={info} action={action} tone={tone} iconTone={iconTone} rule={hasBody} />}
       {hasBody && <div style={{ padding: flush ? 0 : (isPhone ? '12px' : 'var(--vfo-card-pad)'), ...bodyStyle }}>{children}</div>}
     </section>
   )
@@ -105,20 +107,41 @@ export function ProfileCard({ icon, title, sub, action, tone = 'blue', iconTone,
 // (a card with its own padding pulls the header to its edges with a negative margin).
 // `iconTone` colours the badge alone (a red $ on Deduct Credits) and leaves the title
 // in ink; `tone="red"` turns both red (the Danger Zone).
-export function ProfileCardHead({ icon, title, sub, action, tone = 'blue', iconTone, rule = true, style }) {
+export function ProfileCardHead({ icon, title, sub, info, action, tone = 'blue', iconTone, rule = true, style }) {
   const isPhone = useIsPhone()
+  const [infoOpen, setInfoOpen] = useState(false)
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: isPhone ? '13px 16px' : '15px 22px', borderBottom: rule ? '1px solid var(--vfo-border-soft)' : 'none', flexWrap: 'wrap', ...style }}>
       {icon && <IconBadge icon={icon} tone={iconTone || tone} />}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '15.5px', fontWeight: 800, letterSpacing: '-0.01em', color: tone === 'red' ? '#d93025' : 'var(--vfo-heading)', lineHeight: 1.25 }}>{title}</div>
+        <div style={{ fontFamily: 'Inter, sans-serif', fontSize: '15.5px', fontWeight: 800, letterSpacing: '-0.01em', color: tone === 'red' ? '#d93025' : 'var(--vfo-heading)', lineHeight: 1.25 }}>{title}{info && <InfoDot open={infoOpen} onClick={() => setInfoOpen(o => !o)} label={`About ${title}`} />}</div>
         {sub && !isPhone && <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '2px', lineHeight: 1.45 }}>{sub}</div>}
       </div>
       {action && <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>{action}</div>}
       {/* On a phone a long intro under the title leaves the icon floating beside a
           paragraph, so the intro takes its own full-width line under the row. */}
       {sub && isPhone && <div style={{ flexBasis: '100%', fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '-4px', lineHeight: 1.45 }}>{sub}</div>}
+      {info && infoOpen && (
+        <div style={{ flexBasis: '100%', background: 'var(--vfo-tint)', border: '1px solid var(--vfo-border-mid)', borderRadius: '12px', padding: '12px 16px', fontSize: '13px', lineHeight: 1.5, color: 'var(--vfo-ink)' }}>
+          {info.map((g, i) => (
+            <div key={g.heading || i} style={{ marginTop: i ? '10px' : 0 }}>
+              {g.heading && <div style={{ fontWeight: 700, marginBottom: '4px' }}>{g.heading}</div>}
+              <ul style={{ margin: 0, paddingLeft: '18px' }}>{g.points.map(p => <li key={p} style={{ marginBottom: '3px' }}>{p}</li>)}</ul>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
+  )
+}
+
+// The "i" beside a card's title. 28px to press, drawn at 17px.
+function InfoDot({ open, onClick, label }) {
+  return (
+    <button type="button" onClick={onClick} aria-expanded={open} aria-label={label} title={open ? 'Close' : 'More about this'}
+      style={{ width: '28px', height: '28px', margin: '-8px 0 -8px 3px', padding: 0, border: 'none', background: 'transparent', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', verticalAlign: 'middle' }}>
+      <span style={{ width: '17px', height: '17px', borderRadius: '50%', border: '1.5px solid var(--vfo-link)', background: open ? 'var(--vfo-link)' : 'transparent', color: open ? '#fff' : 'var(--vfo-link)', fontSize: '11px', fontWeight: 700, lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Georgia, serif' }}>i</span>
+    </button>
   )
 }
 

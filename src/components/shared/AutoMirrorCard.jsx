@@ -3,6 +3,7 @@ import { callApi } from '../../lib/api'
 import { formatDate } from '../../lib/dates'
 import { btnPrimary, btnSecondary, btnDanger } from './buttonStyles'
 import { formInput, ProfileCard } from './ProfileKit'
+import { autoMirrorInfo } from './sharingInfo'
 
 // Auto-Mirror (Portal Backlog #80, Jake 2026-12-11): opened from the member's
 // Client Overview (Clients, beside + Add Client) and drawn on the admin member
@@ -11,7 +12,8 @@ import { formInput, ProfileCard } from './ProfileKit'
 // client now and every client added later. It is Client Mirroring for every client
 // at once (ClientConnectedMembersCard is the one-client card); the handlers enforce
 // every rule, this card only draws them. Nothing renders while mirrored_clients is
-// off for the member, or for a corporate member (view-only).
+// off for the member. A lead and their corporate members are never offered to each
+// other here: CorporateAccessCard is theirs (2026-12-15).
 // initial = a member_auto_mirrors_load answer the page already has (Client
 // Overview loads it to decide whether to show its button); onClose draws a Close
 // button; onChange runs after every add / stop / leave, with the fresh answer.
@@ -110,9 +112,9 @@ export default function AutoMirrorCard({ memberNumber, adminView = false, initia
   const addButton = m => confirmed(`add:${m.member_number}`, `Mirror all ${adminView ? `${ownerName}'s` : 'your'} clients to ${m.name}?`, 'Yes', () => add(m), false, 'Mirror all clients', btnPrimary)
 
   return (
-    <ProfileCard icon="link" title="Auto-Mirror"
+    <ProfileCard icon="link" title="Auto-Mirror" info={autoMirrorInfo(adminView ? `${ownerName}'s` : 'your')}
       action={onClose ? <button type="button" style={btnSecondary} onClick={onClose}>Close</button> : null}
-      sub={`Mirror all of ${adminView ? `${ownerName}'s` : 'your'} clients to another member: every client now, and every client added later. They can view each case but cannot change anything, and never see fees or payments. Accountants are not mirrored.`}>
+      sub={`Mirror all of ${adminView ? `${ownerName}'s` : 'your'} clients to another member: every client now, and every client added later. They can view each case but cannot change anything. Accountants are not mirrored.`}>
 
       {rules.length === 0 && <div style={{ ...muted, fontSize: '13px', padding: '8px 0' }}>{adminView ? `${ownerName}'s clients are` : 'Your clients are'} not auto-mirrored to any member.</div>}
       {rules.map(r => (
