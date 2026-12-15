@@ -23,6 +23,7 @@ Read-only schema mapping — column lists, types, defaults, FKs, and which actio
 | [notifications.md](notifications.md) | `notifications` | In-portal notification feed |
 | [events.md](events.md) | `events`, `event_tickets`, `event_orders`, `event_attendees`, `event_refunds` | Event tickets and free registrations (2026-11-25) |
 | [portal-backlog.md](portal-backlog.md) | `portal_requests`, `portal_request_events` | The admin Portal Backlog (2026-11-17): portal update requests and superadmin tasks, their review, board column and history |
+| [vfo-certified.md](vfo-certified.md) | `vfo_certified_nominations`, `vfo_certified_nomination_votes` | VFO Certified Nominations (2026-12-15): the nomination form, the reviewer's decision, and each executive's private vote with its hashed email-link token |
 | [faq.md](faq.md) | `faq_items` | Member Help button content — question + answer / Wistia video, admin-ordered (2026-09-14) |
 | [membership-fees.md](membership-fees.md) | `member_payment_plans`, `member_payment_schedule`, `membership_renewal_meetings`, `member_payment_plan_pauses`, `money_mapping_ledger` | Member membership plans + their payment rows, renewal meetings, pauses, and the Money Mapping balance ledger + `money_mapping_apply_to_row` (2026-10-30) |
 

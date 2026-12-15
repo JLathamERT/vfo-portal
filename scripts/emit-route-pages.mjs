@@ -62,6 +62,8 @@ const ROUTES = [
   'tax-upload',
   'update-card',
   'vault-upload',
+  // The emailed VFO Certified nomination vote link (2026-12-15).
+  'vfo-certified-vote',
   // The five portals and their sign-in pages. Without these a bookmark, refresh
   // or first open of a portal was an HTTP 404 that bounced through 404.html and
   // loaded the site twice. GitHub Pages serves them as /admin/ etc.; main.jsx

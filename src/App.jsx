@@ -43,6 +43,7 @@ function KeyedClientDetail() {
 }
 const DecidePage = lazyPage(() => import('./pages/DecidePage'))
 const TaxDecidePage = lazyPage(() => import('./pages/TaxDecidePage'))
+const VfoCertifiedVotePage = lazyPage(() => import('./pages/VfoCertifiedVotePage'))
 const TaxImplementDecidePage = lazyPage(() => import('./pages/TaxImplementDecidePage'))
 const TaxPostReviewDecidePage = lazyPage(() => import('./pages/TaxPostReviewDecidePage'))
 const AdvisorDecidePage = lazyPage(() => import('./pages/AdvisorDecidePage'))
@@ -117,6 +118,7 @@ export default function App() {
       <Route path="/member/client/:clientId" element={<KeyedClientDetail />} />
       <Route path="/decide" element={<DecidePage />} />
       <Route path="/tax-decide" element={<TaxDecidePage />} />
+      <Route path="/vfo-certified-vote" element={<VfoCertifiedVotePage />} />
       <Route path="/tax-implement-decide" element={<TaxImplementDecidePage />} />
       <Route path="/tax-postreview-decide" element={<TaxPostReviewDecidePage />} />
       <Route path="/advisor-decide" element={<AdvisorDecidePage />} />
