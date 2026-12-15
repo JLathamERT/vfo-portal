@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useIsPhone } from '../../../lib/useMediaQuery'
-import { isTask, placeLabel } from './backlogModel'
+import { isNonPortal, isTask, placeLabel } from './backlogModel'
 import BacklogDetails from './BacklogDetails'
 import { formatDate } from '../../../lib/dates'
 
@@ -24,7 +24,7 @@ export default function BacklogDrawer({ request: r, people, onClose, ...details 
         <div style={{ position: 'sticky', top: 0, zIndex: 1, background: 'linear-gradient(120deg, #002973 0%, #0a3f9e 55%, #125ecc 100%)', color: '#ffffff', padding: '16px 18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', opacity: 0.72 }}>{isTask(r) ? 'Task · ' : ''}{placeLabel(r, people)}</div>
+              <div style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '1px', textTransform: 'uppercase', opacity: 0.72 }}>{isNonPortal(r) ? 'Non-portal task · ' : isTask(r) ? 'Task · ' : ''}{placeLabel(r, people)}</div>
               <div style={{ fontSize: '18px', fontWeight: 800, marginTop: '4px', lineHeight: 1.25, overflowWrap: 'anywhere' }}>{r.title}</div>
               <div style={{ fontSize: '12.5px', opacity: 0.8, marginTop: '4px' }}>{r.requester_name} · {isTask(r) ? 'Added' : 'Requested'} {formatDate(r.requested_on, '–')}{r.imported ? ' · Imported from sheet' : ''}</div>
             </div>

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import useDragAutoScroll from './useDragAutoScroll'
 import { useMediaQuery } from '../../../lib/useMediaQuery'
 import { btnOutline, BTN_SMALL } from '../../shared/buttonStyles'
 import ListTable from '../../shared/ListTable'
@@ -8,7 +9,7 @@ import { BigNewsLabel } from './BigNewsBadge'
 import { DueChip, KindLabel } from './TaskBits'
 import { departmentsText } from './portalDepartments'
 import { formatDate } from '../../../lib/dates'
-import { LANE_COLUMNS, LIVE_BOARD_DAYS, PROGRESS_LABELS, bySortKey, isPool, isTask, liveWithin } from './backlogModel'
+import { LANE_COLUMNS, LIVE_BOARD_DAYS, PROGRESS_LABELS, bySortKey, isNonPortal, isPool, isTask, liveWithin } from './backlogModel'
 
 // The Tasks tab, per Paxton's sketch: Approved but unassigned on the left (a
 // house-style list since Jake 2026-12-03; every other column the same list rows
@@ -20,21 +21,25 @@ import { LANE_COLUMNS, LIVE_BOARD_DAYS, PROGRESS_LABELS, bySortKey, isPool, isTa
 //
 // Dragging a card into another column lets the server place it by priority; a
 // drag up or down inside one column saves that position. A drag from Ready to
-// announce into Live asks for the announced date first (the panel's move).
+// announce into Live asks for the announced date first (the panel's move). The
+// page scrolls by itself while a drag is near the top or bottom of the screen
+// (useDragAutoScroll, Jake 2026-12-15), so a row far down the list reaches a lane.
 const colKey = (progress, assignee) => `${progress}:${isPool(progress) ? '' : (assignee ?? '')}`
 
 // `onAddTask(assigneeId)` (superadmins, Backlog 4b / 4c): a "+" on each lane's
 // To do opens the task form with that lane picked. `onAnnounce(r)` opens Mark as
-// announced on a Ready to announce card; `onArchive(r)` archives a Live one.
+// announced on a Ready to announce card; `onArchive(r)` archives a Live one;
+// `onComplete(r)` finishes a non-portal task (Jake 2026-12-15).
 // No likes here (Jake 2026-12-03): they are for choosing what to approve, so
 // they live on the Requests tab. Live shows its last 14 days; `onShowWhatsNew`
 // opens What's new, which holds the older ones.
-export default function BacklogBoard({ requests, assignees, people, canManage, onOpen, onMove, onResort, onAnnounce, onArchive, onAddTask, onShowWhatsNew }) {
+export default function BacklogBoard({ requests, assignees, people, canManage, onOpen, onMove, onResort, onAnnounce, onArchive, onComplete, onAddTask, onShowWhatsNew }) {
   const wide = useMediaQuery('(min-width: 1280px)')
   const tablet = useMediaQuery('(min-width: 768px)')
   const [laneId, setLaneId] = useState(null)
   const [draggingId, setDraggingId] = useState(null)
   const [indicator, setIndicator] = useState(null) // { key, index }
+  useDragAutoScroll(draggingId != null)
 
   const columns = useMemo(() => {
     const out = {}
@@ -116,6 +121,7 @@ export default function BacklogBoard({ requests, assignees, people, canManage, o
       <div style={{ display: 'grid', gridTemplateColumns: tablet ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: '12px' }}>
         {LANE_COLUMNS.map((p) => (
           <Column {...columnProps(p, a.admin_id, PROGRESS_LABELS[p])} inLane
+            cardFooter={canManage ? (r) => (isNonPortal(r) ? <button style={footerBtn} onClick={() => onComplete(r)}>Complete</button> : null) : null}
             onAdd={p === 'todo' && onAddTask ? () => onAddTask(a.admin_id) : null} />
         ))}
       </div>
@@ -210,7 +216,7 @@ function Column({ colId, title, cards, people, canManage, onOpen, draggingId, se
           <span style={{ fontSize: '12.5px', fontWeight: 800, color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>{title}</span>
           <span style={{ fontSize: '12px', fontWeight: 700, padding: '1px 9px', borderRadius: '999px', background: 'var(--vfo-card)', border: '1px solid var(--vfo-border-chip)', color: 'var(--vfo-muted)' }}>{cards.length}</span>
           {onAdd && (
-            <button type="button" onClick={onAdd} title="Add a dev task here" aria-label="Add a dev task here"
+            <button type="button" onClick={onAdd} title="Add a task here" aria-label="Add a task here"
               style={{ width: '24px', height: '24px', borderRadius: '6px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-card)', color: 'var(--vfo-link)', fontSize: '16px', fontWeight: 700, lineHeight: 1, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, fontFamily: 'Inter, sans-serif' }}>
               +
             </button>
@@ -290,10 +296,11 @@ function narrowColumns(people, showDoneBy, cardFooter) {
       const from = task && r.requester_admin_id !== r.assignee_admin_id ? (people[r.requester_admin_id] || 'a former admin') : null
       const doneBy = showDoneBy && r.assignee_admin_id != null ? people[r.assignee_admin_id] : null
       const liveOn = r.progress === 'live' && r.live_at ? formatDate(String(r.live_at).slice(0, 10), '–') : null
-      // Requests and tasks alike (Jake 2026-12-04): in Review on its way to Ready
-      // to announce, in Ready to announce, or Big news anywhere.
-      const needsWriteup = !String(r.announcement || '').trim()
-        && (r.progress === 'done' || r.progress === 'ready_to_announce' || r.release_importance === 'big')
+      // Requests and dev tasks alike (Jake 2026-12-04): in Ready to announce, or Big
+      // news anywhere. Not in Review any more (2026-12-15): most items go straight
+      // to Live, which needs none.
+      const needsWriteup = !isNonPortal(r) && !String(r.announcement || '').trim()
+        && (r.progress === 'ready_to_announce' || r.release_importance === 'big')
       const footer = cardFooter ? cardFooter(r) : null
       return (
         <span style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
@@ -325,7 +332,7 @@ function narrowColumns(people, showDoneBy, cardFooter) {
   }]
 }
 
-// The line above a row's title: DEV TASK (tasks only) and BIG NEWS, both small
+// The line above a row's title: DEV TASK or NON-PORTAL TASK, and BIG NEWS, small
 // capitals, nothing at all for a plain request.
 function RowLabels({ request: r }) {
   const task = isTask(r)

@@ -3,6 +3,8 @@ import { btnPrimary, btnSecondary, btnState } from '../../shared/buttonStyles'
 import Modal, { errorText, fieldLabel, inputStyle } from '../../shared/Modal'
 import { PORTAL_DEPARTMENTS } from './portalDepartments'
 import AlsoTellPicker, { DepartmentSelect, Req } from './AlsoTellPicker'
+import { miniTabStyle } from '../../shared/SubTabs'
+import { isNonPortal } from './backlogModel'
 
 const MAX_TEXT = 4000
 const MAX_TITLE = 140
@@ -16,8 +18,15 @@ const TITLE_WARN = 120
 // Editing never moves it (that is the Move card or a drag). Also tell (Jake
 // 2026-12-03): who gets a bell when the task is done, since the team doesn't
 // know about tasks otherwise.
+//
+// Adding starts with which kind (Jake 2026-12-15): a Dev task, or a Non-portal
+// task for work off the portal, which needs only a title and who it is for.
+const KINDS = [['task', 'Dev task'], ['non_portal', 'Non-portal task']]
 export default function TaskModal({ initial, assignees = [], me, people, presetAssignee, onSave, onClose }) {
   const editing = !!initial
+  const [kind, setKind] = useState(isNonPortal(initial) ? 'non_portal' : 'task')
+  const nonPortal = kind === 'non_portal'
+  const noun = nonPortal ? 'non-portal task' : 'dev task'
   const [assignTo, setAssignTo] = useState(String(presetAssignee ?? me?.admin_id ?? ''))
   const [title, setTitle] = useState(initial?.title || '')
   // One department at most (Jake 2026-12-03); an older task with several keeps the first.
@@ -34,8 +43,8 @@ export default function TaskModal({ initial, assignees = [], me, people, presetA
   const missing = [
     !titleTrim && 'a title',
     !editing && assignTo === '' && 'who it is for',
-    !trimmed && 'a description',
-    departments.length === 0 && 'a department',
+    !nonPortal && !trimmed && 'a description',
+    !nonPortal && departments.length === 0 && 'a department',
   ].filter(Boolean)
   const canSave = missing.length === 0 && trimmed.length <= MAX_TEXT && titleTrim.length <= MAX_TITLE && !saving
 
@@ -46,9 +55,12 @@ export default function TaskModal({ initial, assignees = [], me, people, presetA
       await onSave({
         title: titleTrim,
         request_text: trimmed,
-        departments: PORTAL_DEPARTMENTS.map((d) => d.name).filter((n) => departments.includes(n)),
         due_on: due || null,
-        notify_admin_ids: alsoTell,
+        ...(nonPortal ? {} : {
+          departments: PORTAL_DEPARTMENTS.map((d) => d.name).filter((n) => departments.includes(n)),
+          notify_admin_ids: alsoTell,
+        }),
+        ...(editing ? {} : { kind }),
         ...(editing || assignTo === '' ? {} : { assignee_admin_id: Number(assignTo) }),
       })
     } catch (e) {
@@ -58,16 +70,30 @@ export default function TaskModal({ initial, assignees = [], me, people, presetA
   }
 
   return (
-    <Modal title={editing ? 'Edit dev task' : 'Add dev task'} onClose={onClose} width={560}
+    <Modal title={editing ? `Edit ${noun}` : 'Add a task'} onClose={onClose} width={560}
       footer={(
         <>
           <button style={btnSecondary} onClick={onClose}>Cancel</button>
           <button style={btnState(btnPrimary, !canSave)} disabled={!canSave} onClick={save}>
-            {saving ? (editing ? 'Saving…' : 'Adding…') : (editing ? 'Save' : 'Add dev task')}
+            {saving ? (editing ? 'Saving…' : 'Adding…') : (editing ? 'Save' : `Add ${noun}`)}
           </button>
         </>
       )}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {!editing && (
+          <div>
+            <div role="group" aria-label="Kind of task" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {KINDS.map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} style={miniTabStyle(kind === k)}>{label}</button>
+              ))}
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--vfo-faint)', marginTop: '7px', lineHeight: 1.45 }}>
+              {nonPortal
+                ? "Work that isn't on the portal. The team sees it on the board until you click Complete; after that only Jake and Paxton can see it."
+                : 'A change to the portal. It moves across the board to Live and shows on What\'s new.'}
+            </div>
+          </div>
+        )}
         <div>
           <label style={fieldLabel} htmlFor="backlog-task-title">Title<Req /></label>
           <input id="backlog-task-title" type="text" autoComplete="off" maxLength={MAX_TITLE} value={title} onChange={(e) => setTitle(e.target.value)}
@@ -90,15 +116,15 @@ export default function TaskModal({ initial, assignees = [], me, people, presetA
         )}
 
         <div>
-          <label style={fieldLabel} htmlFor="backlog-task-text">Description<Req /></label>
+          <label style={fieldLabel} htmlFor="backlog-task-text">Description{!nonPortal && <Req />}</label>
           <textarea id="backlog-task-text" value={text} onChange={(e) => setText(e.target.value)} rows={5}
             placeholder="What needs doing?" style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5 }} />
           <div style={{ fontSize: '11.5px', color: trimmed.length > MAX_TEXT ? '#e74c3c' : 'var(--vfo-faint)', textAlign: 'right', marginTop: '4px' }}>{trimmed.length} / {MAX_TEXT}</div>
         </div>
 
-        <DepartmentSelect value={departments} onChange={setDepartments} initial={initial?.departments} id="backlog-task-department" />
+        {!nonPortal && <DepartmentSelect value={departments} onChange={setDepartments} initial={initial?.departments} id="backlog-task-department" />}
 
-        <AlsoTellPicker people={people} value={alsoTell} onChange={setAlsoTell} exclude={initial ? initial.requester_admin_id : me?.admin_id} />
+        {!nonPortal && <AlsoTellPicker people={people} value={alsoTell} onChange={setAlsoTell} exclude={initial ? initial.requester_admin_id : me?.admin_id} />}
 
         <div style={{ maxWidth: '220px' }}>
           <label style={fieldLabel} htmlFor="backlog-task-due">Due date</label>

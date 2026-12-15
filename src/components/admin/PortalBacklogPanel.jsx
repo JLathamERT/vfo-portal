@@ -3,13 +3,14 @@ import { callApi } from '../../lib/api'
 import { KpiHero } from './KpiKit'
 import { btnPrimary, btnSecondary } from '../shared/buttonStyles'
 import { PORTAL_DEPARTMENTS } from './backlog/portalDepartments'
-import { LENSES, LENS_PREDICATE, lensCounts, EMPTY_BACKLOG_FILTER, backlogFilterGroups, filterIsOn, isPool, isTask, likeable, likeCounts, LIVE_WHATS_NEW_DAYS, liveWithin } from './backlog/backlogModel'
+import { LENSES, LENS_PREDICATE, lensCounts, EMPTY_BACKLOG_FILTER, backlogFilterGroups, filterIsOn, isNonPortal, isPool, isTask, likeable, likeCounts, LIVE_WHATS_NEW_DAYS, liveWithin } from './backlog/backlogModel'
 import LikeCapDialog from './backlog/LikeCapDialog'
 import ListFilterButton, { matchesFilter } from './ListFilterButton'
 import BacklogBoard from './backlog/BacklogBoard'
 import BacklogRequestsTab, { requestRowId } from './backlog/BacklogRequestsTab'
 import BacklogArchive from './backlog/BacklogArchive'
 import BacklogDrawer from './backlog/BacklogDrawer'
+import CompletedWork from './backlog/CompletedWork'
 import NewRequestModal from './backlog/NewRequestModal'
 import TaskModal from './backlog/TaskModal'
 import DenyDialog from './backlog/DenyDialog'
@@ -36,11 +37,25 @@ async function call(action, payload) {
   return d
 }
 
+// The red and green bars go by themselves after 5 seconds (Jake 2026-12-15); the
+// same message shown again starts its 5 seconds over.
+const MESSAGE_MS = 5000
+function useTimedMessage() {
+  const [message, setMessage] = useState({ text: '' })
+  useEffect(() => {
+    if (!message.text) return undefined
+    const t = setTimeout(() => setMessage({ text: '' }), MESSAGE_MS)
+    return () => clearTimeout(t)
+  }, [message])
+  const show = useCallback((text) => setMessage({ text }), [])
+  return [message.text, show]
+}
+
 export default function PortalBacklogPanel({ link, onLinkUsed }) {
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [success, setSuccess] = useState('')
+  const [notice, setNotice] = useTimedMessage()
+  const [success, setSuccess] = useTimedMessage()
   const [lens, setLens] = useState('all')
   // One Filter for the Tasks board and the Requests tab; the Archive keeps its
   // own department dropdown, and a single department carries in and out.
@@ -50,6 +65,10 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
   const [showArchive, setShowArchive] = useState(false)
   const [archiveKey, setArchiveKey] = useState(0)
   const [archiveRows, setArchiveRows] = useState([])
+  // Completed non-portal tasks (Jake 2026-12-15): superadmins only, off the Tasks tab.
+  const [showCompleted, setShowCompleted] = useState(false)
+  const [completedKey, setCompletedKey] = useState(0)
+  const [completedRows, setCompletedRows] = useState([])
   const [openId, setOpenId] = useState(null)
   const [editing, setEditing] = useState(null) // 'new' | request | task
   const [addingTask, setAddingTask] = useState(null) // null | { assignee }
@@ -148,7 +167,7 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
   }
 
   // The drawer reads the live row (or an archived one) by id, so it follows reloads.
-  const allRows = useMemo(() => [...(data?.requests || []), ...(data?.my_withdrawn || []), ...archiveRows], [data, archiveRows])
+  const allRows = useMemo(() => [...(data?.requests || []), ...(data?.my_withdrawn || []), ...archiveRows, ...completedRows], [data, archiveRows, completedRows])
   const open = openId != null ? allRows.find((r) => r.id === openId) : null
 
   const toggleRow = (id) => setOpenIds((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
@@ -160,6 +179,7 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
   const revealRow = (r) => {
     setView('requests')
     setShowArchive(false)
+    setShowCompleted(false)
     if (!LENS_PREDICATE[lens](r)) setLens('all')
     if (!matchesFilter(r, filterGroups, filter)) setFilter(EMPTY_BACKLOG_FILTER)
     setSearch('')
@@ -184,6 +204,7 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
     const id = deepLink.current
     if (!id || !data) return
     const r = data.requests.find((x) => x.id === id)
+    setShowCompleted(false)
     if (r) {
       deepLink.current = null
       if (onRequestsTab(r)) revealRow(r)
@@ -294,6 +315,10 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
       setNotice('A task always belongs to someone. Assign it to a lane instead.')
       return Promise.resolve()
     }
+    if (isNonPortal(r) && isPool(progress)) {
+      setNotice("Non-portal tasks stay in To do, Working on or Review. Click Complete when it's done.")
+      return Promise.resolve()
+    }
     // Every item needs its write-up for Ready to announce, tasks too, and Big
     // news needs one to go Live (Jake 2026-12-04).
     const noWriteup = !String(r.announcement || '').trim()
@@ -308,8 +333,8 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
       return Promise.resolve()
     }
     // Ready to announce -> Live is Mark as announced: ask for the date first
-    // (Backlog 5a). Cancelling leaves the card where it was. Review -> Live needs
-    // no write-up and no date.
+    // (Backlog 5a). Cancelling leaves the card where it was. Any other column ->
+    // Live needs no write-up and no date, and keeps its release importance.
     if (progress === 'live' && r.progress === 'ready_to_announce') {
       setAnnouncing(r)
       return Promise.resolve()
@@ -325,6 +350,19 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
       setSuccess(`Archived "${r.title}".`)
     }))
   }
+  // A non-portal task's end, and undoing it (Jake 2026-12-15). The drawer closes:
+  // the item has left the list it was opened from.
+  const complete = (r) => quiet(act(r, 'portal_task_complete', { id: r.id }).then(() => {
+    setOpenId(null)
+    setCompletedKey((k) => k + 1)
+    setSuccess(`Completed "${r.title}": it's off the board, in Completed work.`)
+  }))
+  const putBack = (r) => quiet(act(r, 'portal_task_put_back', { id: r.id }).then(() => {
+    setOpenId(null)
+    setCompletedRows((rows) => rows.filter((x) => x.id !== r.id))
+    setCompletedKey((k) => k + 1)
+    setSuccess(`Put "${r.title}" back on the board.`)
+  }))
   const setImportance = (r, value) => act(r, 'portal_request_importance_set', { id: r.id, release_importance: value },
     { optimistic: { release_importance: value } })
   const approve = (r) => quiet(act(r, 'portal_request_decide', { id: r.id, decision: 'approve' }).then(() => {
@@ -339,10 +377,7 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
     if (!window.confirm(`Delete "${r.title}"? It comes off the backlog for everyone.`)) return
     await quiet(act(r, 'portal_request_withdraw', { id: r.id }).then(() => {
       closeRow(r.id)
-      // The green line goes by itself after a few seconds (Jake 2026-12-09).
-      const msg = `Deleted "${r.title}".`
-      doneOnRequests(msg)
-      setTimeout(() => setSuccess((s) => (s === msg ? '' : s)), 4000)
+      doneOnRequests(`Deleted "${r.title}".`)
     }))
     setOpenId(null)
   }
@@ -408,6 +443,8 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
     onAnnounce: () => setAnnouncing(r),
     onArchive: () => archive(r),
     onRestore: () => restore(r),
+    onComplete: () => complete(r),
+    onPutBack: () => putBack(r),
     onSaveWriteup: (announcement) => act(r, 'portal_request_writeup_save', { id: r.id, announcement }),
     onSetImportance: (value) => setImportance(r, value),
     like: likeFor(r),
@@ -424,8 +461,8 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
         { key: 'requests', label: `Requests${counts.pending > 0 ? ` (${counts.pending})` : ''}` },
         { key: 'announce', label: `What's new${data && whatsNewCount > 0 ? ` (${whatsNewCount})` : ''}` },
       ]}
-      active={showArchive ? null : view}
-      onChange={k => { setView(k); if (showArchive) closeArchive() }} />
+      active={showArchive || showCompleted ? null : view}
+      onChange={k => { setView(k); setShowCompleted(false); if (showArchive) closeArchive() }} />
   )
 
   if (!data) {
@@ -465,10 +502,13 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          {(view === 'tasks' || view === 'announce') && !showArchive && (
+          {(view === 'tasks' || view === 'announce') && !showArchive && !showCompleted && (
             <ListFilterButton groups={filterGroups} value={filter} onChange={setFilter} align="left" />
           )}
-          <button style={btnSecondary} onClick={showArchive ? closeArchive : openArchive}>{showArchive ? 'Close archive' : 'Archive'}</button>
+          {!showCompleted && <button style={btnSecondary} onClick={showArchive ? closeArchive : openArchive}>{showArchive ? 'Close archive' : 'Archive'}</button>}
+          {canManage && view === 'tasks' && !showArchive && (
+            <button style={btnSecondary} onClick={() => setShowCompleted((v) => !v)}>{showCompleted ? 'Close completed work' : 'Completed work'}</button>
+          )}
         </div>
         {/* Tasks has no "+ Add task" (Jake 2026-12-03): the + on each person's
             To do adds one to that lane. Likes belong to Requests. */}
@@ -485,26 +525,32 @@ export default function PortalBacklogPanel({ link, onLinkUsed }) {
         )}
       </div>
 
+      {/* Stuck under the portal header, so a timed message is seen from far down the page. */}
+      <div style={{ position: 'sticky', top: '66px', zIndex: 50 }}>
       {notice && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '10px 14px', borderRadius: '10px', marginBottom: '12px', background: 'rgba(231,76,60,0.08)', border: '1px solid rgba(231,76,60,0.3)', color: '#c0392b', fontSize: '13px', fontWeight: 600 }}>
+        <div role="alert" style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '10px 14px', borderRadius: '10px', marginBottom: '12px', background: 'linear-gradient(rgba(231,76,60,0.08), rgba(231,76,60,0.08)), var(--vfo-card)', border: '1px solid rgba(231,76,60,0.3)', color: '#c0392b', fontSize: '13px', fontWeight: 600 }}>
           <span>{notice}</span>
           <button onClick={() => setNotice('')} aria-label="Dismiss" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '16px', lineHeight: 1 }}>×</button>
         </div>
       )}
       {success && (
-        <div role="status" style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '10px 14px', borderRadius: '10px', marginBottom: '12px', background: 'rgba(27,146,84,0.10)', border: '1px solid rgba(27,146,84,0.3)', color: 'var(--vfo-success-text)', fontSize: '13px', fontWeight: 600 }}>
+        <div role="status" style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '10px 14px', borderRadius: '10px', marginBottom: '12px', background: 'linear-gradient(rgba(27,146,84,0.10), rgba(27,146,84,0.10)), var(--vfo-card)', border: '1px solid rgba(27,146,84,0.3)', color: 'var(--vfo-success-text)', fontSize: '13px', fontWeight: 600 }}>
           <span>{success}</span>
           <button onClick={() => setSuccess('')} aria-label="Dismiss" style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '16px', lineHeight: 1 }}>×</button>
         </div>
       )}
+      </div>
 
       {showArchive ? (
         <BacklogArchive people={people} canManage={canManage} reloadKey={archiveKey} busyId={busyId}
           onOpen={(r) => setOpenId(r.id)} onRestore={restore} onReopen={reopen} onBack={closeArchive} onLoaded={onArchiveLoaded}
           department={archiveDepartment} onDepartmentChange={setArchiveDepartment} />
+      ) : showCompleted && canManage ? (
+        <CompletedWork people={people} reloadKey={completedKey} busyId={busyId}
+          onOpen={(r) => setOpenId(r.id)} onPutBack={putBack} onBack={() => setShowCompleted(false)} onLoaded={setCompletedRows} />
       ) : view === 'tasks' ? (
         <BacklogBoard requests={filtered} assignees={assignees} people={people} canManage={canManage}
-          onOpen={(r) => setOpenId(r.id)} onMove={move} onResort={resort} onAnnounce={setAnnouncing} onArchive={archive}
+          onOpen={(r) => setOpenId(r.id)} onMove={move} onResort={resort} onAnnounce={setAnnouncing} onArchive={archive} onComplete={complete}
           onAddTask={canManage ? (assignee) => setAddingTask({ assignee }) : null}
           onShowWhatsNew={() => { setView('announce'); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
       ) : view === 'announce' ? (

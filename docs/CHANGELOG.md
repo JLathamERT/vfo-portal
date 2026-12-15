@@ -8,6 +8,23 @@
 
 ---
 
+## 2026-12-15 — Portal Backlog: non-portal tasks, and cards straight to Live (backlog #99) — by Jake
+
+**Why.** Jake's list after three weeks of using the board: the team could not see work that isn't on the portal; Live opened only from Review or Ready to announce, although most changes need no announcement; going straight to Live turned an item Minor by itself; a row at the bottom of a long list could not be dragged up to a lane; and the chats handed over boxes that had to be picked apart before pasting.
+
+**What changed.**
+- **Non-portal tasks** (`portal_requests.kind = 'non_portal'`, migration `20261215170000_portal_backlog_non_portal.sql`): the **+** on a lane opens **Add a task** with Dev task / Non-portal task. A non-portal task needs only a title and who it is for, shows to the whole team in the lanes, and ends with **Complete**: no bell, no What's new, no Archive. Completed ones are on **Completed work**, for superadmins only, with added / started / completed times and Put back. Three new actions: `portal_task_complete`, `portal_task_put_back`, `portal_completed_work_load` (766 → 769).
+- **Moving cards:** any column straight to Ready to announce or Live, by drag or the Move card. Ready to announce and Big news still need the write-up. The release importance is only ever what a person set. Review rows no longer say "Needs its write-up" unless the item is Big news.
+- **Dragging:** the page scrolls by itself near the top and bottom of the screen (`useDragAutoScroll.js`, gotcha #843).
+- **Messages:** the red and green bars go after 5 seconds and stay under the portal header while they show.
+- **The chats:** the starter gives Title, Description and Department in three separate copy boxes; the wrap-up gives the write-up alone in a box, the release importance outside it, and never says where to move the card.
+
+**Decided (Jake).** The name is "Non-portal task". Ready to announce is only for big announcements. One live dev task that was never portal work becomes a non-portal task, and the 17 items the old rule had made Minor go back to Normal: `scripts/portal-backlog-non-portal-data-fix.sql` (edge repo), run on live once, after the release.
+
+**Tested.** On the test site (Jake, dev server against `vfo-admin-api-jake` v218): add, move, the refusal to go Live, Complete, Completed work, Put back, the Archive search, To do → Live, To do → Ready to announce, the drag from the bottom, and the timed bars. The handlers were also run against an in-memory database (37 checks: every refusal, a regular admin's 403s, the Archive leaving the kind out, each importance kept), and the new table rules on the test database, rolled back. **Not exercised:** a regular admin's own screen, and the assigned bell for a non-portal task added to the other superadmin's lane (Issue JLathamERT/vfo-edge-functions#582).
+
+---
+
 ## 2026-12-15 — One wording for accountants: Direct or Advisor Partnership (backlog #98) — by Jake
 
 **Why.** An accountant who joins with an advisor was called *Advisor*, *Partnership*, *Connected*, *Partner* or *Advisor Partnership* depending on the screen, email or agreement, so one person could be "VFO Associate (Advisor)" as a member type and "VFO Associate (Connected)" on a payment.

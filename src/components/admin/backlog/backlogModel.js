@@ -49,12 +49,18 @@ const approved = (r) => r.review_status === 'approved' && !r.archived_at
 
 // A superadmin task (Backlog 4a): born approved, no urgency, importance or
 // review, always in a lane. The hero counts requests only (Paxton 2026-11-23).
-export const isTask = (r) => r?.kind === 'task'
+// Both kinds of it: a dev task and a non-portal task.
+export const isTask = (r) => r?.kind === 'task' || r?.kind === 'non_portal'
+
+// A non-portal task (Jake 2026-12-15): work that isn't on the portal, shown in a
+// lane so the team can see it. It never goes to Ready to announce, Live or the
+// Archive: Complete takes it off the board, onto the superadmins' Completed work.
+export const isNonPortal = (r) => r?.kind === 'non_portal'
 
 // What each kind is called on screen (Jake 2026-12-03): a request comes from the
 // team; a task is Jake's or Paxton's own work. Stored kinds stay 'request' / 'task'.
-export const KIND_LABELS = { request: 'Team request', task: 'Dev task' }
-export const kindLabel = (r) => (isTask(r) ? KIND_LABELS.task : KIND_LABELS.request)
+export const KIND_LABELS = { request: 'Team request', task: 'Dev task', non_portal: 'Non-portal task' }
+export const kindLabel = (r) => KIND_LABELS[r?.kind] || KIND_LABELS.request
 
 // Likes (Backlog 7a / 7b). Requests only, never a task (Paxton 2026-11-23), and
 // only while the request waits for review (Jake 2026-12-03: likes show what is
@@ -125,6 +131,7 @@ export function lensCounts(rows) {
 export const EMPTY_BACKLOG_FILTER = { type: [], department: [], requester: [], assignee: [] }
 export const TYPE_REQUESTS = 'Team requests'
 export const TYPE_TASKS = 'Dev tasks'
+export const TYPE_NON_PORTAL = 'Non-portal tasks'
 export const UNASSIGNED = 'Unassigned'
 
 export const filterIsOn = (f) => Object.values(f).some((v) => v.length > 0)
@@ -143,7 +150,7 @@ export function backlogFilterGroups(requests, people, assignees, departments) {
     if (id != null && !superadmins.includes(nameOf(id))) others.add(nameOf(id))
   }
   return [
-    { key: 'type', label: 'Type', options: [TYPE_REQUESTS, TYPE_TASKS], get: (r) => (isTask(r) ? TYPE_TASKS : TYPE_REQUESTS) },
+    { key: 'type', label: 'Type', options: [TYPE_REQUESTS, TYPE_TASKS, TYPE_NON_PORTAL], get: (r) => (isNonPortal(r) ? TYPE_NON_PORTAL : isTask(r) ? TYPE_TASKS : TYPE_REQUESTS) },
     { key: 'department', label: 'Department', options: departments, get: (r) => r.departments || [] },
     { key: 'requester', label: 'Requester', options: requesters, get: (r) => r.requester_name },
     {
@@ -190,7 +197,7 @@ export function sortRequests(rows, value) {
 
 // Where a request is now, for the drawer, the deep link and the history.
 export function placeLabel(r, people) {
-  if (r.archived_at) return 'Archived'
+  if (r.archived_at) return isNonPortal(r) ? 'Completed' : 'Archived'
   if (r.review_status === 'pending') return 'Pending review'
   if (r.review_status === 'denied') return 'Denied'
   if (r.review_status === 'withdrawn') return 'Deleted'
