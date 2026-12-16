@@ -12,7 +12,6 @@ import { STATUS_OPTIONS, VALUE_ROWS, EFFORT_COLS, cellBg, G3_STATUS, G3_TYPE, EV
 // only the values they hold.
 
 export const GROWTH_PDF_SECTIONS = [
-  { key: 'start', label: 'Get Started (MSM)' },
   { key: 'fourways', label: '4 Ways to Grow a Business' },
   { key: 'score', label: 'Scoring Growth' },
   { key: 'prioritize', label: 'Prioritize Growth Actions' },
@@ -44,7 +43,6 @@ export async function saveGrowthPdf(keys, { variant, memberName, history = [], a
     lines: [msm && `Assigned MSM ${msm}`, score && `Plan completed on ${formatDate(score.completed_at || score.created_at)}`],
   })
   for (const k of keys) {
-    if (k === 'start') startSection(pdf, bundle, memberName)
     if (k === 'fourways') fourWaysSection(pdf, bundle, cfg)
     if (k === 'score') scoreSection(pdf, bundle, cfg)
     if (k === 'prioritize') prioritizeSection(pdf, bundle, cfg)
@@ -63,13 +61,6 @@ export async function saveMemberGrowthPdf({ memberName, ...state }) {
   })
   onePageSection(pdf, state, false)
   pdf.save(pdfFilename('One Page Growth Plan', memberName))
-}
-
-// ── Get Started ──────────────────────────────────────────────────────────
-function startSection(pdf, bundle, memberName) {
-  pdf.section('Get Started', memberName ? `Setting up the Growth Plan for ${memberName}` : null)
-  pdf.card('Assigned MSM', 'Who is accountable for coaching this Growth Plan? This person receives the accountability updates.')
-  pdf.row('Assigned MSM', msmName(bundle) || 'Not set')
 }
 
 // ── 4 Ways to Grow a Business ────────────────────────────────────────────
@@ -122,12 +113,8 @@ function scoreSection(pdf, bundle, cfg) {
   const vals = cfg.sections.filter(on).map(s => score[`${s.key}_score`]).filter(v => v != null).map(Number)
   const composite = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null
 
-  pdf.card('Overall Growth Score')
-  pdf.row('Overall Growth Score', composite == null ? 'N/A' : String(composite))
-  for (const s of cfg.sections) {
-    const v = score[`${s.key}_score`]
-    pdf.row(s.label, !on(s) ? 'Not included in the score' : v == null ? 'N/A' : String(Number(v)))
-  }
+  const rings = cfg.sections.filter(on).map(s => ({ label: s.label, value: score[`${s.key}_score`] }))
+  scoreRings(pdf, composite, rings)
 
   const answers = score.raw_answers?.answers || {}
   const pref = score.raw_answers?.q10_preference || ''
@@ -135,6 +122,90 @@ function scoreSection(pdf, bundle, cfg) {
     pdf.card(s.label, `SECTION ${idx + 1}`)
     for (const q of s.questions) pdf.row(q.text, answerText(q, answers[q.id], bundle.partnerships, pref, cfg))
   })
+}
+
+// The Growth Summary Score screen's ScoreRing, drawn: the Overall Growth Score
+// in one big circle, then a "By section" row of one smaller circle per section
+// that is scored on. jsPDF has no blurred shadow, so a pale ring behind the big
+// circle stands in for it. The heading and the whole block move to a new page
+// together, so a circle is never split.
+const SCORE_RING = [219, 228, 242] // ScoreRing's #dbe4f2 border
+const SCORE_HALO = [238, 242, 249]
+const SCORE_RULE = [227, 234, 245]
+const BIG_R = 54
+const HALO = 6
+const SMALL_R = 39
+const COL_W = 148
+const COL_GAP = 24
+const LABEL_SIZE = 8.5
+const LABEL_LH = LABEL_SIZE * 1.3
+
+function scoreRings(pdf, composite, rings) {
+  const labels = rings.map(r => pdf.lines(r.label, LABEL_SIZE, 'bold', COL_W))
+  const labelH = Math.max(1, ...labels.map(l => l.length)) * LABEL_LH
+  const bigH = 8 + (BIG_R + HALO) * 2
+  const restH = rings.length ? 24 + 10 + 20 + SMALL_R * 2 + 10 + labelH : 20 + 12
+  pdf.ensure(40 + bigH + restH + 10)
+  pdf.card('Overall Growth Score')
+
+  const doc = pdf.doc
+  const cx = pdf.left + pdf.width / 2
+  let y = pdf.y + 8
+
+  const bigCy = y + BIG_R + HALO
+  doc.setFillColor(...SCORE_HALO)
+  doc.circle(cx, bigCy, BIG_R + HALO, 'F')
+  scoreCircle(doc, cx, bigCy, BIG_R, composite, 39)
+  y += (BIG_R + HALO) * 2
+
+  if (!rings.length) {
+    y += 20
+    pdf.font(9.5, 'normal', PDF_MUTED)
+    doc.text('No sections are included in the score.', cx, y, { align: 'center' })
+    pdf.y = y + 12
+    pdf.fresh = false
+    return
+  }
+
+  // "BY SECTION" between two hairlines.
+  y += 24
+  pdf.font(7.5, 'bold', PDF_MUTED)
+  const eyebrow = 'BY SECTION'
+  const space = 0.9
+  const ew = doc.getTextWidth(eyebrow) + space * (eyebrow.length - 1)
+  doc.text(eyebrow, cx - ew / 2, y + 2.5, { charSpace: space })
+  const half = 180
+  doc.setDrawColor(...SCORE_RULE)
+  doc.setLineWidth(0.75)
+  doc.line(cx - half, y, cx - ew / 2 - 10, y)
+  doc.line(cx + ew / 2 + 10, y, cx + half, y)
+  y += 10 + 20
+
+  // One column per enabled section, the row centred whatever the count.
+  const rowW = rings.length * COL_W + (rings.length - 1) * COL_GAP
+  const x0 = cx - rowW / 2
+  const cy = y + SMALL_R
+  rings.forEach((r, i) => {
+    const colCx = x0 + i * (COL_W + COL_GAP) + COL_W / 2
+    scoreCircle(doc, colCx, cy, SMALL_R, r.value, 28)
+    pdf.font(LABEL_SIZE, 'bold', PDF_MUTED)
+    labels[i].forEach((ln, li) => doc.text(ln, colCx, cy + SMALL_R + 10 + LABEL_SIZE + li * LABEL_LH, { align: 'center' }))
+  })
+  pdf.y = cy + SMALL_R + 10 + labelH + 12
+  pdf.fresh = false
+}
+
+// A white circle with the ring, the score (or N/A) in bold navy in the middle.
+function scoreCircle(doc, cx, cy, r, value, size) {
+  doc.setFillColor(...WHITE)
+  doc.setDrawColor(...SCORE_RING)
+  doc.setLineWidth(1)
+  doc.circle(cx, cy, r, 'FD')
+  const text = value == null ? 'N/A' : String(Math.round(Number(value)))
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(text.length > 2 ? size * 0.9 : size)
+  doc.setTextColor(...PDF_NAVY)
+  doc.text(text, cx, cy + (text.length > 2 ? size * 0.9 : size) * 0.35, { align: 'center' })
 }
 
 function answerText(q, a, partnerships, pref, cfg) {
