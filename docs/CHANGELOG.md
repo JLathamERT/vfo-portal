@@ -8,6 +8,19 @@
 
 ---
 
+## 2026-12-16 — Growth Plan PDF: no Get Started section, scores drawn as circles — by Paxton
+
+**Why.** Paxton's VFO Workbench card *Growth Plan PDF: drop Get Started, score circles on Scoring Growth* and its spec (Portal Backlog #103, a follow-up to #44's Save as PDF). The admin's Growth Plan PDF offered a Get Started section that only repeated the Assigned MSM, which page 1's header already prints, and its Scoring Growth section listed the scores as plain rows instead of looking like the Growth Summary Score screen.
+
+**What changed** (website only, `src/components/growth/growthPdf.js`).
+- **Save Growth Plan as PDF** lists five sections: 4 Ways, Scoring Growth, Prioritize Growth Actions, One Page Growth Plan, Growth History. `startSection()` is gone; `msmName()` stays for the header. A browser that saved "start" among its picks just drops it (`PdfExportButton`'s `initialPicks` already filters saved keys).
+- **Scoring Growth** draws the screen's `ScoreRing` with jsPDF circles (`scoreRings()` / `scoreCircle()`): the Overall Growth Score in one big circle with a pale ring standing in for the screen's shadow, then "BY SECTION" between hairlines and one smaller circle per section scored on, centred for 1, 2 or 3, each with its label under it. A section switched off under *Scoring on* gets no circle (the old "Not included in the score" row is gone); with all off, the big circle reads N/A over "No sections are included in the score." Numbers stay text, so they are still selectable. The question-by-question answers follow as before.
+- The member's one-click One Page Growth Plan PDF, the screens, and the CIQ PDF are unchanged. No backend, action or schema change (count stays 778).
+
+**Decided (Paxton, 2026-12-16).** Switched-off sections are hidden in the PDF, as on screen (the spec's open question for Jake). The pale tint ring for the shadow.
+
+**Tested.** Five sample PDFs rendered locally from the real builder (advisor with 3 / 2 / 1 / 0 sections on, an accountant with an N/A section and the `"Compliance Factory"` label). Paxton clicked through on the test site with test member 10002 (advisor): the five-section picker, the circles matching the screen, one section off, all off, and the header's Assigned MSM. **Not exercised:** a real accountant member's Growth Plan PDF, still owed in JLathamERT/vfo-edge-functions#763.
+
 ## 2026-12-15 — Suspending a member emails them, behind a switch that ships Off — by Paxton
 
 **Why.** Jake's VFO Workbench card *Email members when their membership is suspended* (Portal Backlog #94) and its spec: a member switched to Suspended was never told, so they didn't know their revenue shares were being held or how to fix it. Jake asked for a warning before suspending, friendly wording like the missed-payment email, and a switch kept Off until he has checked it.
