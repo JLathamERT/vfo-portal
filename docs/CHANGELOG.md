@@ -8,6 +8,17 @@
 
 ---
 
+## 2026-12-17 — Test-site reset clears VFO Certified nominations — by Paxton
+
+**Why.** Paxton's **Reset my data** on the test site stopped with "removing your test member: ... violates foreign key constraint `vfo_certified_nominations_member_number_fkey`". The VFO Certified build (#93) never added its two tables to the test-site resets, so a test member with a nomination could not be deleted, and **Reset everyone** would have refused to start (both tables were on neither list).
+
+**What changed** (backend, test site only; live never runs either reset).
+- `deleteStagingTestMember` deletes the vote rows, then every nomination of the tester's test member, before the member.
+- `STAGING_WIPE_TABLES` gains `vfo_certified_nomination_votes` then `vfo_certified_nominations`, before `members`.
+- Action count stays 778. Test build `vfo-admin-api-paxton` v39. GOTCHAS #846. [flows/vfo-certified.md](flows/vfo-certified.md).
+
+**Tested.** Paxton's Reset my data on the test site finished: member 10002's four nominations and their votes were removed, the member was re-made, and other testers' nominations were kept. **Not exercised:** Reset everyone (it wipes every tester's data).
+
 ## 2026-12-16 — VFO Certified Nominations: vote rounds, a portal-style vote email, the date set on a pass — by Paxton
 
 **Why.** Jake's VFO Workbench card *VFO Certified Nominations - round 2 updates* and its spec (Portal Backlog #105), after the first build (#93). A split executive vote closed the nomination as Not approved; Jake wants the two executives to talk and vote again until they agree.
