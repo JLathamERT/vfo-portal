@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import TokenShell from '../components/shared/TokenShell'
 import { ordinal } from '../lib/ordinal'
+import { cycleMonths, joinMonths } from '../lib/recurringSchedule'
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://ejpsprsmhpufwogbmxjv.supabase.co/functions/v1/vfo-admin-api'
 
@@ -133,10 +134,15 @@ export default function SpecialistRevenuePayPage() {
   const baseAmount = isRecurring ? (Number(data?.monthly_amount) || 0) : (Number(data?.gross_amount) || 0)
   const cardFee = Math.round(((baseAmount + 0.30) / (1 - 0.029) - baseAmount) * 100) / 100
   const cardTotal = Math.round((baseAmount + cardFee) * 100) / 100
-  const lineLabel = isRecurring ? 'VFO Specialist Payment (monthly)' : 'VFO Specialist Payment'
-  const amtSuffix = isRecurring ? '/mo' : ''
+  // A quarterly plan (Portal Backlog #49) charges on its day in the months of its cycle.
+  const quarterly = isRecurring && data?.billing_interval === 'quarter'
+  const lineLabel = isRecurring ? `VFO Specialist Payment (${quarterly ? 'quarterly' : 'monthly'})` : 'VFO Specialist Payment'
+  const amtSuffix = isRecurring ? (quarterly ? '/qtr' : '/mo') : ''
   const chargeDay = Number(data?.charge_day) || 0
   const dayText = chargeDay ? `${ordinal(chargeDay)} of the month` : 'charge day'
+  const qMonths = quarterly ? (data?.charge_months || cycleMonths(data?.quarter_cycle)) : []
+  const qDayText = `${chargeDay ? ordinal(chargeDay) : 'charge day'} of ${joinMonths(qMonths, 'or')}`
+  const qFirstText = `Nothing is charged today — your first payment collects on the ${qDayText}, whichever comes next, and quarterly on those dates after that.`
   const name = data?.specialist_name || ''
   const notice = !isRecurring && data?.payment_status === 'failed'
     ? 'Your previous payment did not go through. Please choose a payment method to try again.'
@@ -149,9 +155,9 @@ export default function SpecialistRevenuePayPage() {
           <span style={{ fontSize: '28px', lineHeight: 1 }}>🔒</span>
         </div>
         <h1 style={{ ...titleStyle, fontSize: '22px', textAlign: 'center', marginBottom: '8px' }}>{isRecurring ? 'Recurring Specialist Payment' : 'Specialist Payment'}</h1>
-        <p style={{ ...subtitleStyle, textAlign: 'center', marginBottom: '12px' }}>{isRecurring ? 'Set up your monthly payment method' : 'Choose your preferred payment method'}</p>
+        <p style={{ ...subtitleStyle, textAlign: 'center', marginBottom: '12px' }}>{isRecurring ? `Set up your ${quarterly ? 'quarterly' : 'monthly'} payment method` : 'Choose your preferred payment method'}</p>
         <p style={{ ...subtitleStyle, textAlign: 'center', marginBottom: notice ? '16px' : '32px', fontSize: '13px', color: 'var(--vfo-muted)' }}>
-          {isRecurring ? `$${formatMoney(baseAmount)}/month recurring` : 'One-time payment'} · VFO Services (working with ERT){name ? ` · ${name}` : ''}
+          {isRecurring ? `$${formatMoney(baseAmount)}/${quarterly ? 'quarter' : 'month'} recurring` : 'One-time payment'} · VFO Services (working with ERT){name ? ` · ${name}` : ''}
         </p>
         {notice && (
           <p style={{ fontSize: '13px', color: '#b7791f', background: 'rgba(214,158,46,0.10)', padding: '10px 14px', borderRadius: '10px', margin: '0 0 24px', textAlign: 'center' }}>{notice}</p>
@@ -164,7 +170,9 @@ export default function SpecialistRevenuePayPage() {
             { label: lineLabel, value: `$${formatMoney(baseAmount)}`, valueColor: 'var(--vfo-ink-2)' },
             { label: 'Processing Fee', value: '$0.00', valueColor: '#16a34a' },
           ]}
-          footer={isRecurring
+          footer={quarterly
+            ? `Funds transfer directly from your bank account — choose "Sign in to your bank" on the next page. ${qFirstText}`
+            : isRecurring
             ? `Funds transfer directly from your bank account — choose "Sign in to your bank" on the next page. Nothing is charged today — your first payment collects on the ${dayText} (next month's if this month's has already passed) and monthly on that day after that.`
             : 'Funds transfer directly from your bank account — choose "Sign in to your bank" on the next page. Takes 3-5 business days to clear.'}
         />
@@ -178,13 +186,17 @@ export default function SpecialistRevenuePayPage() {
             { label: lineLabel, value: `$${formatMoney(baseAmount)}`, valueColor: 'var(--vfo-ink-2)' },
             { label: 'Card Processing Fee (2.9% + $0.30)', value: `$${formatMoney(cardFee)}`, valueColor: 'var(--vfo-ink-2)' },
           ]}
-          footer={isRecurring
+          footer={quarterly
+            ? `Your card is saved securely through Stripe. ${qFirstText}`
+            : isRecurring
             ? `Your card is saved securely through Stripe. Nothing is charged today — your first payment collects on the ${dayText} (next month's if this month's has already passed) and monthly on that day after that.`
             : 'Processes immediately. The processing fee covers card transaction costs.'}
         />
 
         <p style={securityNoteStyle}>
-          {isRecurring ? `The payment method you choose will be charged on the ${dayText} each month until cancelled. To change it, contact us.` : ''}{isRecurring ? <br /> : null}
+          {quarterly
+            ? `The payment method you choose will be charged on the ${chargeDay ? ordinal(chargeDay) : 'charge day'} of ${joinMonths(qMonths)} until cancelled. To change it, contact us.`
+            : isRecurring ? `The payment method you choose will be charged on the ${dayText} each month until cancelled. To change it, contact us.` : ''}{isRecurring ? <br /> : null}
           Your payment details are handled securely by Stripe.<br />
           VFO Services never sees or stores your payment information.
         </p>
