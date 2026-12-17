@@ -103,29 +103,34 @@ export function SharedDocsSkeleton({ rows = 3 }) {
   ))
 }
 
-// The member's own Edit Profile page: Profile Picture, Contact & Company (two
-// rows of two inputs), the Save Changes bar, then the Branding card.
+// The member's own Edit Profile page: Photo, Bio & Website (photo left, bio +
+// website right, as the admin one), Contact & Company (four inputs, FormGrid),
+// the Save Changes bar, then the Branding card.
 export function MemberEditProfileSkeleton() {
-  const isPhone = useIsPhone()
-  const pad = 'var(--vfo-card-pad)'
   const field = (key) => (
-    <div key={key} style={{ flex: 1, minWidth: '240px' }}>
+    <div key={key}>
       <Skeleton width={150} height={11} />
       <Skeleton height={40} style={{ borderRadius: '8px', marginTop: '8px' }} />
     </div>
   )
   return (
     <div style={{ maxWidth: '980px', margin: '0 auto', padding: 'var(--vfo-gutter)' }}>
-      <ProfileCardSkeleton titleWidth={170}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-          <Skeleton width={110} height={110} style={{ borderRadius: '50%', flexShrink: 0 }} />
-          <Skeleton width={120} height={34} style={{ borderRadius: '8px' }} />
-          {!isPhone && <Skeleton width={120} height={34} style={{ borderRadius: '8px' }} />}
+      <ProfileCardSkeleton titleWidth={190}>
+        <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', flexShrink: 0, margin: '0 auto' }}>
+            <Skeleton width={110} height={110} style={{ borderRadius: '50%' }} />
+            <Skeleton width={120} height={34} style={{ borderRadius: '8px' }} />
+          </div>
+          <div style={{ flex: 1, minWidth: 'min(260px, 100%)' }}>
+            <Skeleton width={40} height={11} /><Skeleton height={141} style={{ borderRadius: '8px', margin: '10px 0 12px' }} />
+            <Skeleton width={260} height={11} style={{ marginBottom: '18px' }} />
+            <Skeleton width={70} height={11} /><Skeleton height={39} style={{ borderRadius: '8px', margin: '10px 0 7px' }} />
+            <Skeleton width={100} height={19} />
+          </div>
         </div>
       </ProfileCardSkeleton>
       <ProfileCardSkeleton titleWidth={190}>
-        <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>{[0, 1].map(field)}</div>
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>{[2, 3].map(field)}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: '14px' }}>{[0, 1, 2, 3].map(field)}</div>
       </ProfileCardSkeleton>
       <div style={{ padding: '16px 0', marginBottom: '16px', borderTop: '1px solid var(--vfo-border)' }}>
         <Skeleton width={150} height={40} style={{ borderRadius: '8px' }} />
