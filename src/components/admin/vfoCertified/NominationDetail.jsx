@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'react'
 import { callApi } from '../../../lib/api'
-import { formatDate, formatDateTime } from '../../../lib/dates'
+import { formatDate } from '../../../lib/dates'
 import { btnDanger, btnPrimary, btnSecondary, btnState, stepSend } from '../../shared/buttonStyles'
 import { BackLink, Field, FieldGrid, PageHeading, ProfileCard, formInput, formLabel } from '../../shared/ProfileKit'
 import { OnboardingDetailSkeleton } from '../../shared/Skeleton'
 import { StatusCell, pct } from './certShared'
 
 // One nomination (spec Behaviour 20-37). The server decides what this person may
-// see: Jena's note for the reviewer, the voters and superadmins; `my_vote` for a
-// voter; `all_votes` for a superadmin, and for a voter once both have voted. This
-// screen only draws what came back.
+// see: Jena's note for the reviewer, the voters and superadmins; `my_vote` in the
+// current round for a voter, with the round and who to meet after a split, and
+// `all_votes` (the final round) once it closes; `rounds` (every round) for a
+// superadmin. This screen only draws what came back.
 
 const VOTE_WORD = { yes: 'Yes', no: 'No' }
 const VIA_WORD = { portal: 'in the portal', email: 'from the email' }
+
+function voteLine(v) {
+  return v.vote ? `${VOTE_WORD[v.vote]} · ${formatDate(v.voted_at)} ${VIA_WORD[v.voted_via] || ''}` : 'Not voted yet'
+}
+
+function SplitBanner({ round, other }) {
+  return (
+    <div style={{ background: 'var(--vfo-gold-bg)', border: '1px solid var(--vfo-gold-border)', borderRadius: '10px', padding: '10px 14px', marginBottom: '12px', fontSize: '13.5px', color: 'var(--vfo-gold-text)', lineHeight: 1.5 }}>
+      <strong>Round {round}:</strong> the last vote was split. Please meet with {other || 'the other executive'} to discuss it, then vote again.
+    </div>
+  )
+}
 
 function Para({ children }) {
   return <div style={{ fontSize: '14px', color: 'var(--vfo-ink)', lineHeight: 1.55, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{children || '—'}</div>
@@ -105,6 +118,8 @@ function VoteCard({ n, onDone }) {
   }
 
   const rows = []
+  const open = n.status === 'awaiting_votes'
+  if (n.is_voter && open && n.vote_round > 1) rows.push(<SplitBanner key="split" round={n.vote_round} other={n.other_voter_first} />)
   if (n.is_voter) {
     if (n.my_vote?.vote) {
       rows.push(<Para key="mine">You voted <strong>{VOTE_WORD[n.my_vote.vote]}</strong> on {formatDate(n.my_vote.voted_at)} {VIA_WORD[n.my_vote.voted_via] || ''}.</Para>)
@@ -112,7 +127,7 @@ function VoteCard({ n, onDone }) {
     } else if (n.can_vote) {
       rows.push(
         <div key="ask">
-          <div style={{ fontSize: '13.5px', color: 'var(--vfo-ink)' }}>Your vote is private and final. It passes only if both executives vote Yes.</div>
+          <div style={{ fontSize: '13.5px', color: 'var(--vfo-ink)' }}>Your vote is private and final for this round. Both Yes passes it, both No closes it, and a split vote goes to another round.</div>
           {!asking && (
             <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
               <button type="button" onClick={() => setAsking('yes')} style={stepSend}>Vote Yes</button>
@@ -127,24 +142,42 @@ function VoteCard({ n, onDone }) {
       rows.push(<Para key="early">Voting opens once {n.reviewer_name || 'the reviewer'} approves it.</Para>)
     }
   }
-  if (Array.isArray(n.all_votes) && n.all_votes.length) {
+  if (Array.isArray(n.rounds) && n.rounds.length) {
+    rows.push(
+      <div key="rounds" style={{ marginTop: rows.length ? '14px' : 0 }}>
+        {n.rounds.map((r, i) => (
+          <div key={r.round} style={{ marginTop: i ? '12px' : 0 }}>
+            <div style={{ ...formLabel, marginBottom: '6px' }}>Round {r.round}</div>
+            <FieldGrid min={240}>
+              {r.votes.map(v => <Field key={v.voter_name} label={v.voter_name}>{voteLine(v)}</Field>)}
+            </FieldGrid>
+          </div>
+        ))}
+      </div>,
+    )
+  } else if (Array.isArray(n.all_votes) && n.all_votes.length) {
     rows.push(
       <div key="all" style={{ marginTop: rows.length ? '14px' : 0 }}>
         <FieldGrid min={240}>
-          {n.all_votes.map(v => (
-            <Field key={v.voter_name} label={v.voter_name}>
-              {v.vote ? `${VOTE_WORD[v.vote]} · ${formatDate(v.voted_at)} ${VIA_WORD[v.voted_via] || ''}` : 'Not voted yet'}
-            </Field>
-          ))}
+          {n.all_votes.map(v => <Field key={v.voter_name} label={v.voter_name}>{voteLine(v)}</Field>)}
         </FieldGrid>
       </div>,
     )
   }
   if (!rows.length) {
-    if (n.status === 'awaiting_votes') rows.push(<Para key="s">Waiting for the executives to vote.</Para>)
+    if (open) rows.push(<Para key="s">Waiting for the executives to vote.</Para>)
     else if (n.status === 'approved') rows.push(<Para key="s">Both executives voted Yes.</Para>)
     else if (n.status === 'not_approved' && n.jena_decision === 'approved') rows.push(<Para key="s">The executive vote did not pass.</Para>)
     else return null
+  }
+  // The test site names the live voters, who never sign in there: testers vote
+  // with the emailed links (Paxton 2026-12-16).
+  if (n.staging && open && !n.can_vote) {
+    rows.push(
+      <div key="staging" style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginTop: '12px' }}>
+        Test site: vote as Anton or Paul with the Vote Yes / Vote No links in the test emails.
+      </div>,
+    )
   }
   return <ProfileCard icon="users" title="Executive vote" sub={n.voter_names?.join(' and ')} style={{ marginBottom: '16px' }}>{rows}</ProfileCard>
 }
@@ -195,7 +228,7 @@ export default function NominationDetail({ id, onBack, onChanged }) {
           <Field label="Type">{n.type_label}</Field>
           <Field label="MSM">{n.msm_name}</Field>
           <Field label="Nomination Date">{formatDate(n.nomination_date)}</Field>
-          <Field label="Started by">{n.created_by_name ? `${n.created_by_name}, ${formatDateTime(n.created_at)}` : formatDateTime(n.created_at)}</Field>
+          <Field label="Started by">{n.created_by_name || '—'}</Field>
         </FieldGrid>
       </ProfileCard>
 

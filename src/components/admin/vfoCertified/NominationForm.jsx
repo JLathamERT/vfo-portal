@@ -132,6 +132,26 @@ export default function NominationForm({ msmNames, defaultMsm, nominations, onOp
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState(null)
 
+  // The member's own MSM (MSM Tracking), when it is one of the MSMs a nomination
+  // can name (round 2 updates, Jake 2026-12-16). The dropdown stays editable.
+  const profileMsmOf = m => {
+    const raw = String(m?.assigned_msm || '').trim()
+    return { raw, match: raw ? msmNames.find(n => n.toLowerCase() === raw.toLowerCase()) || null : null }
+  }
+  const profileMsm = profileMsmOf(member)
+  const msmHint = !member ? ''
+    : !profileMsm.raw ? "No MSM on this member's profile"
+    : !profileMsm.match ? `Profile MSM "${profileMsm.raw}" isn't on the list`
+    : ''
+
+  function pickMember(m) {
+    setMember(m)
+    setOpenId(null)
+    setError('')
+    const { match } = profileMsmOf(m)
+    if (match) setMsm(match)
+  }
+
   const openNomination = member && nominations.find(n => n.member_number === member.member_number && OPEN_STATUSES.includes(n.status))
   const blockedId = openNomination?.id || openId
 
@@ -183,7 +203,7 @@ export default function NominationForm({ msmNames, defaultMsm, nominations, onOp
   return (
     <ProfileCard icon="user" title="Start New Nomination" sub="Nominate an advisor or accountant for VFO Certified" style={{ marginBottom: '24px' }}>
       <Section title="Member details">
-        <MemberPicker picked={member} onPick={m => { setMember(m); setOpenId(null); setError('') }} onClear={() => { setMember(null); setOpenId(null) }} />
+        <MemberPicker picked={member} onPick={pickMember} onClear={() => { setMember(null); setOpenId(null) }} />
         {blockedId && (
           <div style={{ marginTop: '10px', fontSize: '13px', color: '#b23c30', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
             This member already has an open nomination.
@@ -205,6 +225,7 @@ export default function NominationForm({ msmNames, defaultMsm, nominations, onOp
               <option value="">Pick the MSM...</option>
               {msmNames.map(n => <option key={n} value={n}>{n}</option>)}
             </select>
+            {msmHint && <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '5px' }}>{msmHint}</div>}
           </div>
           <div>
             <Label>Nomination Date</Label>
