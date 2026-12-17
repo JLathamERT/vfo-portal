@@ -8,6 +8,20 @@
 
 ---
 
+## 2026-12-17 — Client Overview lost the newest tax steps past 1,000 rows — by Jake
+
+**Why.** Jake saw a client's next step in Client Overview reading "Client decision 2" two days after it was answered. The client's own tax page was right.
+
+**What was wrong.** `loadTaxPlanStepData` (`utils/tax-plan-steps.ts`) read every plan's `client_tax_progress` rows in one query, and one query returns at most 1,000 rows with no error. Live passed that about a week earlier (1,022 rows on the VFO Tax Planning tab), so the newest 22 or so never arrived and ten plans showed an old next step. Display only: nothing saved was wrong, and no email, charge or payout reads through it.
+
+**What changed** (backend only).
+- New `utils/read-all.ts` `readAll`: pages of 1,000 until there are no more, moved out of `actions/members/movement.ts`, which now imports it.
+- `loadTaxPlanStepData` uses it, which fixes Client Overview (admin and member), the tax planner portal's client list and the admin Tax Planners client list together. So do the Holistic (586 rows on live) and Partnership Fast Track (257) engines, before they get there.
+- Every other unbounded read of the biggest tables (`ciq_answers`, `notifications`, `member_training_progress`, `client_tax_progress`, `ciq_priorities`, `client_progress`, `client_notes`) was looked at: each is limited to one client, plan or page, or to a few tasks.
+- Action count stays the same. GOTCHAS #850.
+
+**Tested.** The old and new code run over the affected plan's real steps behind a 1,000-row cap: 12 of 15 steps and the wrong next step before, 15 of 15 and the right one after. Jake clicked through every Client Overview tab on the test site, which has too few rows to show the bug itself. **Not exercised:** the member's own Client Overview, the tax planner's client list and the Movement sub-tab, which share the changed code (Issue JLathamERT/vfo-edge-functions#792).
+
 ## 2026-12-17 — Members write their own bio — by Paxton
 
 **Why.** Jena's request, Portal Backlog #1, built from Paxton's VFO Workbench card *Members can upload their own bio* and its spec ([specs/member-edit-own-bio.md](specs/member-edit-own-bio.md)). Only an admin could type a member's bio, so members had to ask the team to change it.
