@@ -639,7 +639,7 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
       } finally { setSaving(false) }
       if (openPlan) { setLostPlan(openPlan); return }
       const name = `${client.first_name || ''} ${client.last_name || ''}`.trim() || 'this client'
-      const ok = window.confirm(`Set ${name} to Lost?\n\nThis stops every automatic payment for this client. Their remaining Holistic (MAP 1) and Tax Planning payments are cancelled and their plans are stopped, so no charge, payment link or payment reminder can reach them. Payments already collected are not touched.\n\nSetting them back to Active later does NOT restart any payment.`)
+      const ok = window.confirm(`Set ${name} to Lost?\n\nThis stops every automatic payment for this client. Their remaining Holistic (MAP 1) and Tax Planning payments are cancelled and their plans are stopped, so no charge, payment link or payment reminder can reach them. Payments already collected are not touched. Every reminder email to them stops too.\n\nSetting them back to Active later does NOT restart any payment.`)
       if (!ok) return
     }
     setStatus(newStatus)
@@ -652,9 +652,10 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
       if (res?.lost) {
         const cancelled = [...(res.lost.map1 || []), ...(res.lost.tax || [])].reduce((n, r) => n + (r.cancelled?.length || 0), 0)
         const stopped = [...(res.lost.map1 || []), ...(res.lost.tax || [])].filter(r => r.stopped).length
+        const closed = [cancelled && `${cancelled} scheduled payment${cancelled === 1 ? '' : 's'} cancelled`, stopped && `${stopped} plan${stopped === 1 ? '' : 's'} stopped`].filter(Boolean).join(', ')
         setStatusNote(res.lost.errors?.length
           ? { tone: 'error', text: `Lost saved, but some payments could not be closed: ${res.lost.errors.join('; ')}. No charge will be taken while the client is Lost.` }
-          : { tone: 'ok', text: `Automatic payments stopped — ${cancelled} scheduled payment${cancelled === 1 ? '' : 's'} cancelled, ${stopped} plan${stopped === 1 ? '' : 's'} stopped.` })
+          : { tone: 'ok', text: `Set to Lost. All reminders and automatic payments to this client are stopped${closed ? ` (${closed})` : ''}.` })
       }
       onUpdate()
     } catch (err) {
@@ -710,7 +711,7 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
             }
             {lostPlan && <ChangeStatusModal plan={lostPlan} client={client} initialTo="stopped" lost onClose={() => setLostPlan(null)} onSaved={() => updateStatus('lost', true)} />}
             {!readOnly && statusNote && <div style={{ marginTop: '8px', fontSize: '13px', color: statusNote.tone === 'error' ? '#e74c3c' : 'var(--vfo-success-text)' }}>{statusNote.text}</div>}
-            {!readOnly && !statusNote && status === 'lost' && <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--vfo-muted)' }}>Lost — automatic payments are stopped for this client.</div>}
+            {!readOnly && !statusNote && status === 'lost' && <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--vfo-muted)' }}>Lost — automatic payments and reminders are stopped for this client.</div>}
             {memberOwnView && <div style={vfoNote}>Managed by VFO Services.</div>}
           </ProfileCard>
         </div>
