@@ -82,6 +82,16 @@ A single OAuth refresh token covers all three Google APIs.
 
 > **Naming inconsistency:** the variable is `GMAIL_CLIENT_ID` etc. but it's actually the **Google** OAuth client used for Gmail + Sheets + Drive. Renaming would break the deployed function; documented as-is.
 
+### Meeting scheduling: Zoom, invites, connected calendars (2026-12-17, [flows/meetings.md](../flows/meetings.md))
+
+**On the test site only.** Live needs the first two sets before the `meetings` switch goes On; the third stays unset there by decision.
+
+| Var | Used by | Notes |
+|---|---|---|
+| `ZOOM_ERT_ACCOUNT_ID`, `ZOOM_ERT_CLIENT_ID`, `ZOOM_ERT_CLIENT_SECRET` | `utils/zoom-meeting.ts` | a Zoom Server-to-Server OAuth app; its scopes are in that file. `ZOOM_VFOS_*` is read the same way if there is ever a second account |
+| `CALENDAR_INVITE_REFRESH_TOKEN` | `utils/calendar-invite.ts` | the portal mailbox's calendar sign-in (`calendar.events.owned`), apart from `GMAIL_REFRESH_TOKEN`. Optional `CALENDAR_INVITE_CLIENT_ID` / `_SECRET`, else `GMAIL_CLIENT_ID` / `_SECRET` |
+| `CALENDAR_GOOGLE_CLIENT_ID`, `CALENDAR_GOOGLE_CLIENT_SECRET` | `utils/connected-calendars.ts`, `utils/token-encryption.ts` | the Google app people connect their calendar to. Unset = the button and My calendar stay hidden. The secret also encrypts the stored sign-ins |
+
 ### HubSpot (2026-12-03)
 
 | Var | Required by | Notes |

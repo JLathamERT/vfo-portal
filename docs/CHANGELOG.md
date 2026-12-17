@@ -8,6 +8,24 @@
 
 ---
 
+## 2026-12-17 — Meetings: find a time across companies, ask the client last — by Jake
+
+**Why.** Portal Backlog #102. A tax meeting is usually a tax planner, a member and a client who work at three companies and share no calendar, and arranging it took a chain of emails with the client in the middle of it. Jake's three rules: any mix of people whatever calendar they use, nobody gives up their own booking link, and the client is bothered once, last, with only times everyone else can make.
+
+**What changed.** A new admin page, More ▾ → **Meetings**, and everything behind it: [flows/meetings.md](flows/meetings.md), [tables/meetings.md](tables/meetings.md), decisions in [plans/meeting-scheduling/README.md](plans/meeting-scheduling/README.md).
+- Set up a meeting with team, members, planners, specialists, clients or anyone by name and email. Everyone but the client says which days and hours they are free; the client then chooses from up to 5 times; the portal makes the Zoom meeting and sends the calendar invite. Offer new times, send again, book by hand, move, cancel.
+- A person can connect a Google calendar (My calendar, in four portals' Settings, or from the emailed page) and is then never asked. Busy times only.
+- Reminders after 2 business days (a client once, others twice), then a bell to Tracy and Tray. Every meeting email is Cc'd to them and Bcc'd to Anton and Paul.
+- Six tables, 22 actions (778 → **800**), seven email templates, four notification rules, the `meetings` switch, two public pages (58 → **60** route pages), one hourly job. Migrations `20261216100000` to `20261216106000`. Test builds `vfo-admin-api-jake` up to v255.
+- **"Check", never "tick"**, everywhere a person reads (Jake, 2026-12-15; HOUSE_STYLE, migration `20261216102000` for the Notification Editor's words). Outside Meetings this is the only change anyone sees while the switch is Off.
+- New rule, **nothing pops in late** (TEAM_RULES §9): a card or tab is there from the first paint or draws its skeleton.
+
+**What was tried and dropped.** Exact start times to check off (5 each, 5 shared) were too strict: people rarely overlap on exact starts, so people give blocks of hours and 3 shared times are enough. A calendar with the hours beside it, and buttons for each time, both confused Jake; a plain list of days with from and to did not. A 6:00 AM to 5:00 PM Pacific limit was removed: any time of day can be given. Asking people one after another was turned down because it whittles the client's choice to one or two. Two emails that looked the same were ignored, so the second ask and new dates each have their own subject and a line saying why. "1:00 PM EST / 10:00 AM PST" was hard to read at a glance and had no end time, so each zone has its own line with start and end.
+
+**Decided (Jake).** Always Zoom, one shared account. Only the team sets meetings up. Tax planners are emailed, an exception to bells-only (TEAM_RULES §8). Moving a booked meeting asks nobody: the time is agreed first. **It ships switched Off and stays Off**, and goes On first without Google calendars, whose approval and privacy page wait.
+
+**Tested.** Jake, on the test site, 2026-12-15 to 17: a planner, a member and a client through to a booked Zoom meeting; people who don't agree, asked again, then the bell; new dates; booking by hand; no client; two clients; a connected calendar in the admin, planner, member and specialist portals; a meeting he is in; both reminder emails and both no-answer bells; moving a meeting with and without a clash; connecting and disconnecting from an emailed link. By script: reminders never double when two runs overlap, nobody is reminded early, times that all pass ring the bell. Emailed pages checked at 360 wide and desktop. GOTCHAS #847 to #849. **Not exercised:** a team member asked by bell, an optional person, an organizer with no connected calendar giving their own hours on the set-up screen, setting up with more than 1,000 possible times from the screen, the hourly job on its own schedule, and the new "check" wording on the deposit and event screens (read in code, not clicked). All in GitHub Issues.
+
 ## 2026-12-17 — Members can have several company names and websites — by Paxton
 
 **Why.** Lindsay's request, Portal Backlog #18, built from Paxton's VFO Workbench card *Members can have multiple company names and website URLs* and its spec ([specs/member-multiple-companies-websites.md](specs/member-multiple-companies-websites.md)). A member could list one company name and one website only.

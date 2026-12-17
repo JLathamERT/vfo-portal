@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-15 → 8 + 770 = **778**; past values in CHANGELOG)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-17 → 8 + 792 = **800**)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -49,7 +49,7 @@ $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatc
 # 4. Type-check baseline — must be 0; --no-lock avoids the v5 deno.lock the bundler rejects (#112)
 & "$env:USERPROFILE\.deno\bin\deno.exe" check --no-lock supabase/functions/vfo-admin-api/index.ts   # or plain `deno` when it is on PATH
 
-# 5. Frontend build — expect exit 0. (v: 2026-12-15 → **58** route pages, never the dev-only `/phone-preview`; whether it is PUBLISHED is the live-* tag's answer (step 2), never this line's)
+# 5. Frontend build — expect exit 0. (v: 2026-12-17 → **60** route pages, never the dev-only `/phone-preview`; whether it is PUBLISHED is the live-* tag's answer (step 2), never this line's)
 cd C:\vfo-react; npm run build
 
 # 6. Pipeline smoke gate — hand it to the person running the chat in EXACTLY this form: THEIR portal email (TEAM table, TEAM_RULES.md), a literal <password>, never a token, never Read-Host
@@ -57,7 +57,7 @@ cd C:\vfo-react; npm run build
 ```
 
 ```sql
--- 7. Cron inventory (MCP execute_sql).  (v: 2026-11-20 → 20 jobs on live, `sdp-atsg-sweep-daily` (13:20 UTC) among them; all active, each reading its key from the Vault at run time, #737. Money-bearing sweeps run daily 13:00–13:30 UTC, email-only sweeps Mon–Fri 13:40–14:50 UTC, the arrears digest Fridays 14:45 UTC. Any sweep with a reminder ladder must run 13:00–14:59 UTC or its reminders never fire, #552.)
+-- 7. Cron inventory (MCP execute_sql).  (v: 2026-12-17 → 20 jobs on live, 21 from the Meetings release (`meetings-sweep-hourly`); all active, each reading its key from the Vault at run time, #737. Money-bearing sweeps run daily 13:00–13:30 UTC, email-only sweeps Mon–Fri 13:40–14:50 UTC, the arrears digest Fridays 14:45 UTC. Any sweep with a reminder ladder must run 13:00–14:59 UTC or its reminders never fire, #552.)
 select jobname, schedule from cron.job order by jobid;
 -- 8. Sandbox posture — every row should read false on live.  (v: 2026-11-25 → all 9 false. stripe_account = which account NEW customers mint on; EXISTING rows follow their OWN stamp, #485. 5 ert: MEMBER_MEMBERSHIP, GROWTH_CREDITS, EVENTS, ADVISOR_ONBOARDING, ACCOUNTANT_ONBOARDING. 4 vfos: MAP 1, TAX, PARTNERSHIP_FAST_TRACK, SPECIALIST_ONBOARDING.)
 select pipeline, sandbox_mode, stripe_account from pipeline_sandbox_config order by pipeline;
@@ -91,7 +91,7 @@ Labels: `owed` a job to do · `watch` waits on a real event · `parked` don't fi
 - **Backend** `vfo-edge-functions` — `github.com/JLathamERT/vfo-edge-functions`, local `C:\vfo-edge-functions`. Deno 2 / Supabase Edge Runtime.
 - **Supabase** project `ejpsprsmhpufwogbmxjv` ("VFO Showroom"), us-east-2, Postgres 17. **STAGING:** project `yxolcioazczlhruprmrb` ("VFO Staging") behind https://staging.vfoportal.com/ (repo `vfo-portal-staging`), fake data only — [plans/staging/README.md](plans/staging/README.md). *(v: 2026-11-02)*
 - **`vfo-admin-api`** — `index.ts` orchestrator + modular handler files in `actions/<group>/*.ts` + `router/dispatch.ts` + `router/webhooks.ts` + `middleware/auth.ts` + `utils/` + `constants/` + `integrations/`. Serves every action — derive the count with step 3, never write it here (#402). *(v: 2026-10-29)*
-- **`boldsign-webhook`** — standalone. **Deploy with `--no-verify-jwt` (mandatory)** and **only with explicit approval** (#10, #180). **Helper functions** — `draft-agreement-pdfs` (on-demand Gmail drafts, no business logic) and `boldsign-template-fields` (a throwaway that reads a BoldSign template's field coordinates back for `agreement_templates.field_map`; `verify_jwt=true`, no business logic, safe to delete) — versions derived in step 1, never written here. *(v: 2026-09-14)*
+- **`boldsign-webhook`** — standalone. **Deploy with `--no-verify-jwt` (mandatory)** and **only with explicit approval** (#10, #180). **Helper functions** — `draft-agreement-pdfs` (on-demand Gmail drafts, no business logic) and `boldsign-template-fields` (a throwaway, safe to delete) — versions derived in step 1, never written here. *(v: 2026-09-14)*
 - **Key entry points** — `index.ts` (logins) · `router/dispatch.ts` (PUBLIC_HANDLERS + AUTH_HANDLERS) · `router/webhooks.ts` (Stripe + BoldSign by shape) · `middleware/auth.ts` (six login types, role precedence) · `constants/role-gates.ts` (every gate list) · `utils/notify.ts` (all bells + the business-day helpers).
 - **Storage buckets** — every bucket, public or private, and what reads it: [integrations/supabase.md](integrations/supabase.md) (derive: `select id, public from storage.buckets`); older per-bucket prose in [CHANGELOG.md](CHANGELOG.md) under the 2026-08-14 restructure heading. *(v: 2026-11-17)*
 - **NOT in the system:** no automated tests, no test runner, no CI beyond the deploy button and staging's self-update (`.github/workflows`, they run no tests), no frontend TypeScript, no Supabase Auth (custom session tokens over `admin_sessions`, six login types / five portals, salted PBKDF2-HMAC-SHA256), no React Context (just a promise cache + token-keyed last-seen snapshots in `src/lib/api.js`, #579), no structured logging (frontend errors go to Sentry only). **Email is Gmail DRAFTS by default** — but **315 of 402** `email_templates` rows on live have `send_mode=true` (#325; derive with `select count(*) from email_templates where send_mode`) *(v: 2026-12-08)*
@@ -183,6 +183,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | **SDP - Advanced Tax Strategy Governance** — SDP's own clients: agreement, retainer (runs year after year), impact fees, sweep, split, Accounting > SDP ATSG; `sdp_atsg_*` tables (*v: 2026-11-20*) | [flows/sdp-atsg.md](flows/sdp-atsg.md) · [tables/tax.md](tables/tax.md) (SDP ATSG tables) |
 | **Portal Backlog** — More ▾ tab: requests, board, write-ups, bells, non-portal tasks (*v: 2026-12-15*) | [flows/portal-backlog.md](flows/portal-backlog.md) · [tables/portal-backlog.md](tables/portal-backlog.md) |
 | **VFO Certified Nominations** — More ▾ tab: nominate, review, vote rounds (*v: 2026-12-16*) | [flows/vfo-certified.md](flows/vfo-certified.md) · [tables/vfo-certified.md](tables/vfo-certified.md) |
+| **Meetings** — scheduling, reminders, Zoom *(v: 2026-12-17)* | [flows/meetings.md](flows/meetings.md) · [tables/meetings.md](tables/meetings.md) |
 | **Portal tours** — the member/client guided tour *(v: 2026-12-10)* | [flows/portal-tours.md](flows/portal-tours.md) |
 | **The client portal's Basic tier** — the member's Send portal access, the client's Request an introduction, the Basic gate (`client_basic_portal`, portal licensing L2, *v: 2026-10-09*) … | [flows/client-portal.md](flows/client-portal.md) · [tables/tax.md](tables/tax.md) (`client_portal_licenses`, `client_intro_requests`) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L2 / L8 |
 | **Client Mirroring** — a member mirrors one client to another member (CIQs + ERT/VFOS docs read-only since 10-22; **Auto-Mirror**, all clients, 12-11; `mirrored_clients`, portal licensing L5: the Client Mirroring card, `mirrorReadGate` + the money mask, *v: 2026-10-12*) … | [flows/client-mirroring.md](flows/client-mirroring.md) · [tables/clients.md](tables/clients.md) (`client_member_connections`) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L5 |
