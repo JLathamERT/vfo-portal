@@ -10,6 +10,7 @@ import Tag from '../shared/Tag'
 import ExpandChevron from '../shared/ExpandChevron'
 import { refreshBtnStyle, emptyCardStyle } from './accountingTable'
 import { formatDate } from '../../lib/dates'
+import { cycleMonths } from '../../lib/recurringSchedule'
 
 // Where a map1 / tax card's "Open plan" goes. MAP 1 lives under Holistic (program 1).
 // A tax card needs the plan's program_id or the client page opens the wrong program
@@ -388,6 +389,7 @@ function InstallmentCard({ item, onDone }) {
 }
 
 function RecurringCard({ item }) {
+  const quarterly = item.billing_interval === 'quarter'
   const parts = []
   parts.push(item.link_sent_at ? `Link sent ${formatDate(item.link_sent_at)}` : 'Link not sent yet')
   parts.push(emailCount(item.emails_sent))
@@ -398,10 +400,10 @@ function RecurringCard({ item }) {
       subtitle={parts.join(' · ')}
       badge={BADGE_RECURRING}
       amount={item.monthly_amount}
-      caption="per month"
+      caption={quarterly ? 'per quarter' : 'per month'}
     >
-      <Detail label="Monthly amount" value={money(item.monthly_amount)} />
-      <Detail label="Charge day" value={item.charge_day ? `${ordinal(item.charge_day)} of the month` : 'not set'} />
+      <Detail label={quarterly ? 'Quarterly amount' : 'Monthly amount'} value={money(item.monthly_amount)} />
+      <Detail label="Charge day" value={item.charge_day ? (quarterly ? `${ordinal(item.charge_day)} of ${cycleMonths(item.quarter_cycle, true).join(', ')}` : `${ordinal(item.charge_day)} of the month`) : 'not set'} />
       <Detail label="Link sent" value={formatDate(item.link_sent_at) || 'not yet'} />
       <Detail label="Reminder sent" value={formatDate(item.reminder_sent_at) || 'not yet'} />
       <Detail label="Emails sent" value={String(Number(item.emails_sent) || 0)} />
@@ -482,17 +484,18 @@ function FinalRetainerCard({ item }) {
 // A specialist revenue payment Stripe refused: a one-off request, or a month of a
 // recurring plan (Stripe retries those itself; a later success removes the card).
 function FailedRequestCard({ item }) {
+  const quarterly = item.billing_interval === 'quarter'
   return (
     <OutstandingCard
       name={item.specialist_name}
       expertId={item.expert_id}
-      subtitle={`${item.recurring ? 'Recurring month' : 'One-off payment'} · failed ${formatDate(item.failed_at) || 'date unknown'}`}
+      subtitle={`${item.recurring ? (quarterly ? 'Recurring quarter' : 'Recurring month') : 'One-off payment'} · failed ${formatDate(item.failed_at) || 'date unknown'}`}
       badge={BADGE_FAILED}
       amount={item.gross_amount}
       caption="due"
     >
       <Detail label="Amount" value={money(item.gross_amount)} />
-      <Detail label="Kind" value={item.recurring ? 'Recurring monthly payment - Stripe retries it automatically' : 'One-off payment request - re-send or follow up'} />
+      <Detail label="Kind" value={item.recurring ? `Recurring ${quarterly ? 'quarterly' : 'monthly'} payment - Stripe retries it automatically` : 'One-off payment request - re-send or follow up'} />
       <Detail label="Requested" value={formatDate(item.link_sent_at) || 'not known'} />
       <Detail label="Failed" value={formatDate(item.failed_at) || 'not known'} />
     </OutstandingCard>

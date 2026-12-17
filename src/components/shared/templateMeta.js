@@ -365,8 +365,8 @@ export const TEMPLATE_META = {
     ['SPECREV_revenue_share_confirmation', 'A recipient’s share was transferred — confirmation', 'To: Recipient (member / specialist)'],
     ['SPECREV_money_mapping_notice', 'A recipient’s share was allocated to Money Mapping — notice, no transfer', 'To: Recipient (member / specialist)'],
     ['SPECREV_connect_setup', 'A recipient needs to set up their payment details (Stripe Connect) before they can be paid', 'To: Recipient (member / specialist)'],
-    ['SPECREV_recurring_setup', 'The recurring setup link — asks the specialist to authorize an automatic monthly payment by ACH or card', 'To: Specialist'],
-    ['SPECREV_recurring_setup_confirmation', 'The specialist finished recurring setup (ACH or card) — confirms the monthly amount and charge day', 'To: Specialist'],
+    ['SPECREV_recurring_setup', 'The recurring setup link — asks the specialist to authorize an automatic monthly or quarterly payment by ACH or card', 'To: Specialist'],
+    ['SPECREV_recurring_setup_confirmation', 'The specialist finished recurring setup (ACH or card) — confirms the monthly or quarterly amount and charge schedule', 'To: Specialist'],
     ['SPECREV_recurring_setup_reminder', 'Nudges a specialist who was sent the recurring setup link but never completed it', 'To: Specialist'],
   ],
   'MEMBER_PAYOUT': [

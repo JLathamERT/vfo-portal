@@ -10,13 +10,15 @@ import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
 import { btnDanger, btnState } from '../shared/buttonStyles'
 import ExpandChevron from '../shared/ExpandChevron'
 import { formatDate, isoDay } from '../../lib/dates'
+import { cycleMonths, isQuarterly, joinMonths } from '../../lib/recurringSchedule'
 
 // Accounting → VFO Specialist Recurring Revenue Payments. Lists every recurring
 // plan (setup_pending / active / canceled) built from the Payment Input form's
-// "Recurring monthly" method. Laid out exactly like Accounting > Members > Advisor
-// Membership Fees (Jake 2026-12-08): a card per plan that opens to its schedule —
-// every monthly payment so far (the specialist_revenue_requests rows tagged with
-// the plan), then the next one coming up — then its recipient split and Cancel.
+// "Recurring monthly" or "Recurring quarterly" method. Laid out exactly like
+// Accounting > Members > Advisor Membership Fees (Jake 2026-12-08): a card per plan
+// that opens to its schedule — every payment so far (the specialist_revenue_requests
+// rows tagged with the plan), then the next one coming up — then its recipient split
+// and Cancel. A quarterly plan's periods are 3-month ranges (Portal Backlog #49).
 
 const card = { ...cardFrame, borderRadius: '14px' }
 const input = { width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-card)', fontSize: '13px', color: 'var(--vfo-ink)', fontFamily: 'Inter, sans-serif', outline: 'none' }
@@ -37,6 +39,14 @@ function methodWord(t) {
 function fmtMonthYear(dateIso) {
   const [y, m] = dateIso.split('-').map(Number)
   return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+}
+
+// A quarterly charge covers its own month and the two after it: "Jan 2027 – Mar 2027".
+function fmtQuarterRange(dateIso) {
+  const [y, m] = dateIso.split('-').map(Number)
+  const endM = m + 2
+  const end = `${endM > 12 ? y + 1 : y}-${String(((endM - 1) % 12) + 1).padStart(2, '0')}`
+  return `${fmtMonthYear(dateIso)} – ${fmtMonthYear(end)}`
 }
 
 const PLAN_STATUS = {
@@ -142,10 +152,13 @@ function PlanCard({ plan, onChanged }) {
   const pending = plan.status === 'setup_pending'
   const clearedCount = payments.filter(r => r.payment_status === 'received').length
   const failedCount = payments.filter(r => r.payment_status === 'failed').length
+  const quarterly = isQuarterly(plan)
+  const periodOf = quarterly ? fmtQuarterRange : fmtMonthYear
+  const shortMonths = quarterly ? cycleMonths(plan.quarter_cycle, true).join(', ') : ''
 
   async function cancel(e) {
     e.stopPropagation()
-    if (!window.confirm('Cancel this recurring plan? Future monthly charges stop immediately. A payment already in progress will still complete and pay out.')) return
+    if (!window.confirm(`Cancel this recurring plan? Future ${quarterly ? 'quarterly' : 'monthly'} charges stop immediately. A payment already in progress will still complete and pay out.`)) return
     setBusy(true); setMsg('')
     try {
       const res = await callApi('specialist_revenue_recurring_cancel', { plan_id: plan.id })
@@ -163,7 +176,7 @@ function PlanCard({ plan, onChanged }) {
     const due = isoDay(r.created_at)
     return {
       key: `r${r.id}`,
-      period: due ? fmtMonthYear(due) : '—',
+      period: due ? periodOf(due) : '—',
       due,
       amount: Number(r.gross_amount) || 0,
       fee: r.payment_status === 'received' ? r.card_processing_fee : 0,
@@ -176,7 +189,7 @@ function PlanCard({ plan, onChanged }) {
   if (plan.status === 'active' && plan.next_billing_date) {
     sched.push({
       key: 'next',
-      period: fmtMonthYear(String(plan.next_billing_date).slice(0, 10)),
+      period: periodOf(String(plan.next_billing_date).slice(0, 10)),
       due: plan.next_billing_date,
       amount: Number(plan.monthly_amount) || 0,
       fee: 0,
@@ -201,7 +214,9 @@ function PlanCard({ plan, onChanged }) {
           </div>
           <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '2px' }}>
             {lines.length} recipient{lines.length === 1 ? '' : 's'}
-            {` · Monthly (${money(plan.monthly_amount)}/mo on the ${ordinal(plan.charge_day)})`}
+            {quarterly
+              ? ` · Quarterly (${money(plan.monthly_amount)}/qtr on the ${ordinal(plan.charge_day)} of ${shortMonths})`
+              : ` · Monthly (${money(plan.monthly_amount)}/mo on the ${ordinal(plan.charge_day)})`}
             {plan.payment_method_type ? ` · ${plan.payment_method_type === 'ach' ? 'ACH' : 'Card'}${plan.acct_last4 ? ` ••${plan.acct_last4}` : ''}` : ''}
             {plan.activated_at ? ` · Activated ${formatDate(plan.activated_at, '—')}` : ''}
             {plan.canceled_at ? ` · Canceled ${formatDate(plan.canceled_at, '—')}` : ''}
@@ -209,7 +224,7 @@ function PlanCard({ plan, onChanged }) {
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--vfo-heading)' }}>{money(plan.monthly_amount)}</div>
-          <div style={{ fontSize: '11px', color: 'var(--vfo-faint)' }}>per month</div>
+          <div style={{ fontSize: '11px', color: 'var(--vfo-faint)' }}>{quarterly ? 'per quarter' : 'per month'}</div>
         </div>
         <div style={{ textAlign: 'right', width: '110px' }}>
           <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--vfo-ink-2)' }}>
@@ -231,7 +246,7 @@ function PlanCard({ plan, onChanged }) {
         <div style={{ background: 'var(--vfo-input)', borderTop: '1px solid var(--vfo-border-soft)', padding: '14px 18px' }}>
           {pending ? (
             <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', padding: '4px 0 10px' }}>
-              Awaiting the specialist's bank setup — the month-by-month schedule appears once the plan is active.
+              Awaiting the specialist's bank setup — the {quarterly ? 'payment' : 'month-by-month'} schedule appears once the plan is active.
             </div>
           ) : (
             <>
@@ -265,7 +280,9 @@ function PlanCard({ plan, onChanged }) {
               })}
               {plan.status === 'active' && (
                 <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--vfo-faint)' }}>
-                  Bills monthly on the {ordinal(plan.charge_day)} until the plan is canceled.
+                  {quarterly
+                    ? `Bills quarterly on the ${ordinal(plan.charge_day)} of ${joinMonths(cycleMonths(plan.quarter_cycle))} until the plan is canceled.`
+                    : `Bills monthly on the ${ordinal(plan.charge_day)} until the plan is canceled.`}
                 </div>
               )}
             </>
