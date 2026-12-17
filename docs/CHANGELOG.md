@@ -8,6 +8,22 @@
 
 ---
 
+## 2026-12-16 — VFO Certified Nominations: vote rounds, a portal-style vote email, the date set on a pass — by Paxton
+
+**Why.** Jake's VFO Workbench card *VFO Certified Nominations - round 2 updates* and its spec (Portal Backlog #105), after the first build (#93). A split executive vote closed the nomination as Not approved; Jake wants the two executives to talk and vote again until they agree.
+
+**What changed.**
+- **Vote rounds** (migration `20261216200000_vfo_certified_vote_rounds.sql`): `vfo_certified_nominations.vote_round` and `vfo_certified_nomination_votes.round`, both default 1; the votes' unique rule is now `(nomination_id, round, voter_email)`. A split (one Yes, one No) opens the next round at once (new vote rows, tokens, bells and emails; `outcome.ts`), with no limit; both Yes passes, both No closes. Every round is kept. Split votes stay private: a voter never sees an earlier round, superadmins see every round. An earlier round's link answers `superseded` ("A newer vote has started").
+- **The vote email** (migration `20261216200100_vfo_certified_vote_email_round2.sql`, wording approved by Paxton): a portal-style card (navy header, details table, notes, green / red vote buttons, Open the nomination), an amber round banner from round 2, and " (Round N)" before the subject's colon so it still ends with the voter's name (#679; the card had " - Round 2" at the end).
+- **The date is set on a pass:** Approved sets `members.vfo_certified_date` to today (New York) only when blank; the outcome bells say "now set to" or "already had ... so it was kept".
+- **The form** fills the MSM from `members.assigned_msm` when it is on the list, with a hint otherwise; **Started by** shows the name only.
+- **The test site names Jena, Anton and Paul like live** (the stand-ins are gone). A superadmin tester approves the review and votes with the emailed links; the two vote bells sit side by side, each cleared on its own. **No email may reach Anton or Paul there** (Paxton 2026-12-16): a round opened from an emailed link runs as the nomination's creator, and the vote email refuses to send on the test site with no tester or a tester who is Jena, Anton or Paul.
+- Action count stays 778. Test build `vfo-admin-api-paxton` v38. [flows/vfo-certified.md](flows/vfo-certified.md), [tables/vfo-certified.md](tables/vfo-certified.md).
+
+**Decided.** Jake's open questions take the spec's defaults: other admins never see the round, only the two voters are told about a split, an existing date is kept. Test nominations #2 and #4 (old stand-in votes) were closed as Not approved on the test site.
+
+**Tested.** Paxton clicked through on the test site with test members 10002 and 10003: the MSM prefill and hint, Started by, Approve, the two bells cleared one at a time, the emails reaching only the tester, a split opening round 2, the old link's newer-vote page, the superadmin round history, a round-2 Not approved, an Approved setting today's date, and an existing date kept. The function logs and bells showed nothing sent to Anton or Paul. **Not exercised:** a voter's own portal view and portal vote, and the date "could not be set" path (Issue JLathamERT/vfo-edge-functions#781).
+
 ## 2026-12-16 — CIQ History gets its own page on the CIQ hub — by Paxton
 
 **Why.** Paxton's VFO Workbench card *CIQ History as its own hub page* and its spec (Portal Backlog #104). A CIQ's past One Page Plan versions sat behind a History pill inside the One Page Plan; the Growth Plan already has its history as a hub card and its own page.
