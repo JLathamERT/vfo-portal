@@ -13,6 +13,7 @@ import { btnPrimary, btnSecondary, btnOutline, btnDanger, btnState, BTN_SMALL } 
 import ListTable, { ListName, ListText } from './ListTable'
 import PdfExportButton from './PdfExportButton'
 import { CIQ_PDF_SECTIONS, saveCiqPdf } from './ciqPdf'
+import CiqHistory from './CiqHistory'
 
 // The house look (2026-11-27 refresh): a sub-tab is a round pill (the Accounting
 // pills), a page's big buttons are the primary / secondary buttons at the size of
@@ -56,8 +57,6 @@ export default function MemberCIQ({ memberNumber, memberName, ciqEnabled = true,
   const [ciqView, setCiqView] = useState(null)
   const [priorities, setPriorities] = useState({})
   const [snapshots, setSnapshots] = useState([])
-  const [selectedSnapshot, setSelectedSnapshot] = useState(null)
-  const [oppSubTab, setOppSubTab] = useState('latest')
   const [showCiqSettings, setShowCiqSettings] = useState(false)
   const [localCiqEnabled, setLocalCiqEnabled] = useState(ciqEnabled)
   const [localCiqVfosManaged, setLocalCiqVfosManaged] = useState(ciqVfosManaged)
@@ -198,8 +197,6 @@ export default function MemberCIQ({ memberNumber, memberName, ciqEnabled = true,
       setAnswers(data.answers || {})
       setPriorities(prioData.priorities || {})
       setSnapshots(snapData.snapshots || [])
-      setSelectedSnapshot(null)
-      setOppSubTab('latest')
       if (data.ciq.status === 'completed') { setCiqView('chooser'); setShowReport(false) }
       else { setCiqView('diagnostic'); setShowReport(false) }
     } catch (err) { console.error(err) }
@@ -404,9 +401,17 @@ export default function MemberCIQ({ memberNumber, memberName, ciqEnabled = true,
             {activeCiq.priorities_completed_at
               ? <HubCard title="One Page Plan" sub="View your planning summary" accent="#1b9254" onClick={() => setCiqView('onePagePlan')} />
               : <HubCard title="One Page Plan" sub="Complete Prioritize first" accent="#1b9254" disabled />}
+            {activeCiq.priorities_completed_at
+              ? <HubCard title="CIQ History" sub="Previous versions of the One Page Plan" accent="#5a6b85" status={snapshots.length ? `${snapshots.length} saved version${snapshots.length === 1 ? '' : 's'}` : null} onClick={() => setCiqView('history')} />
+              : <HubCard title="CIQ History" sub="Complete Prioritize first" accent="#5a6b85" disabled />}
           </HubGrid>
         </div>
       )
+    }
+
+    // ─── CIQ HISTORY VIEW (2026-12-16, was the One Page Plan's History pill) ──
+    if (ciqView === 'history') {
+      return <CiqHistory ciq={activeCiq} snapshots={snapshots} memberName={memberName || memberNumber} readOnly={readOnly} onBack={() => setCiqView('chooser')} />
     }
 
     // ─── PRIORITIZE VIEW ─────────────────────────────────
@@ -603,13 +608,11 @@ export default function MemberCIQ({ memberNumber, memberName, ciqEnabled = true,
     // ─── ONE PAGE PLAN VIEW ──────────────────────────────
     if (ciqView === 'onePagePlan') {
       const planDate = activeCiq.priorities_completed_at?.split('T')[0] || new Date().toISOString().split('T')[0]
-      const displayPriorities = selectedSnapshot ? (() => { try { const items = typeof selectedSnapshot.snapshot === 'string' ? JSON.parse(selectedSnapshot.snapshot) : selectedSnapshot.snapshot; const map = {}; items.forEach(p => { map[p.item_key] = p }); return map } catch { return priorities } })() : priorities
-      const immediateItems = Object.values(displayPriorities).filter(p => p.decision === 'prioritize' && p.progress_status !== 'completed')
-      const parkedItems = Object.values(displayPriorities).filter(p => p.decision === 'park')
-      const completedItems = Object.values(displayPriorities).filter(p => p.decision === 'prioritize' && p.progress_status === 'completed')
+      const immediateItems = Object.values(priorities).filter(p => p.decision === 'prioritize' && p.progress_status !== 'completed')
+      const parkedItems = Object.values(priorities).filter(p => p.decision === 'park')
+      const completedItems = Object.values(priorities).filter(p => p.decision === 'prioritize' && p.progress_status === 'completed')
 
-      const isLatest = oppSubTab === 'latest' && !selectedSnapshot
-      const progressMode = isLatest && !!activeCiq.accountability_mode && !readOnly
+      const progressMode = !!activeCiq.accountability_mode && !readOnly
 
       async function toggleProgressMode() {
         const next = !activeCiq.accountability_mode
@@ -681,82 +684,39 @@ export default function MemberCIQ({ memberNumber, memberName, ciqEnabled = true,
 
       return (
         <div>
-          <HubMenuBar label="CIQ Menu" onBack={() => { setCiqView('chooser'); setSelectedSnapshot(null); setOppSubTab('latest') }} />
+          <HubMenuBar label="CIQ Menu" onBack={() => setCiqView('chooser')} />
           <TrackHero eyebrow="CIQ"
             title={<>One Page Plan for {client?.first_name} {client?.last_name} <span style={{ fontSize: '14px', fontWeight: '500', letterSpacing: 0, color: 'var(--vfo-muted)' }}>working with {memberName || memberNumber}</span></>}
             meta={localCiqVfosManaged ? <span style={{ color: '#0095ff', fontWeight: 600 }}>Powered by VFO Services</span> : null} />
 
-          {/* Sub tabs */}
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '18px', flexWrap: 'wrap' }}>
-            <button onClick={() => { setOppSubTab('latest'); setSelectedSnapshot(null) }} style={pillTab(oppSubTab === 'latest')}>Latest Version</button>
-            <button onClick={() => setOppSubTab('history')} style={pillTab(oppSubTab === 'history')}>History</button>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
+              <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Plan Completed on {formatDate(planDate)}</div>
+              {!readOnly && <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--vfo-ink)', fontWeight: 600 }}>Update Progress</span>
+                  <Switch on={!!activeCiq.accountability_mode} onClick={toggleProgressMode} label="Update Progress" />
+                </label>
+                <PdfExportButton title="Save CIQ as PDF" sections={CIQ_PDF_SECTIONS} storeKey="ciq"
+                  onDownload={(keys) => saveCiqPdf(keys, { ciq: activeCiq, answers, priorities, snapshots, memberName: memberName || memberNumber, vfosManaged: localCiqVfosManaged })} />
+              </div>}
+            </div>
+            <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', lineHeight: '1.8', marginBottom: '18px' }}>
+              Having completed: Client Information Questionnaire to identify areas of interest, and Prioritization Process to determine immediate / later areas of focus.
+            </div>
+
+            <ProfileCard icon="flag" title="Immediate Priorities" sub="We will begin to address these priorities with immediate effect">{renderPlanItems(immediateItems, 'priority')}</ProfileCard>
+
+            <ProfileCard icon="lock" title="Parked Priorities" sub="We will reconsider these parked priorities at our next Partners In Planning Meeting">{renderPlanItems(parkedItems, 'parked')}</ProfileCard>
+
+            {completedItems.length > 0 && (
+              <ProfileCard icon="award" tone="green" title="Completed" sub="Priorities that have been addressed and completed">{renderPlanItems(completedItems, 'priority')}</ProfileCard>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '24px' }}>
+              <button onClick={() => setCiqView('chooser')} style={bigBtn(btnSecondary)}>← Back</button>
+            </div>
           </div>
-
-          {/* Latest Version */}
-          {oppSubTab === 'latest' && (
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
-                <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Plan Completed on {formatDate(planDate)}</div>
-                {!readOnly && <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                    <span style={{ fontSize: '13px', color: 'var(--vfo-ink)', fontWeight: 600 }}>Update Progress</span>
-                    <Switch on={!!activeCiq.accountability_mode} onClick={toggleProgressMode} label="Update Progress" />
-                  </label>
-                  <PdfExportButton title="Save CIQ as PDF" sections={CIQ_PDF_SECTIONS} storeKey="ciq"
-                    onDownload={(keys) => saveCiqPdf(keys, { ciq: activeCiq, answers, priorities, snapshots, memberName: memberName || memberNumber, vfosManaged: localCiqVfosManaged })} />
-                </div>}
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', lineHeight: '1.8', marginBottom: '18px' }}>
-                Having completed: Client Information Questionnaire to identify areas of interest, and Prioritization Process to determine immediate / later areas of focus.
-              </div>
-
-              <ProfileCard icon="flag" title="Immediate Priorities" sub="We will begin to address these priorities with immediate effect">{renderPlanItems(immediateItems, 'priority')}</ProfileCard>
-
-              <ProfileCard icon="lock" title="Parked Priorities" sub="We will reconsider these parked priorities at our next Partners In Planning Meeting">{renderPlanItems(parkedItems, 'parked')}</ProfileCard>
-
-              {completedItems.length > 0 && (
-                <ProfileCard icon="award" tone="green" title="Completed" sub="Priorities that have been addressed and completed">{renderPlanItems(completedItems, 'priority')}</ProfileCard>
-              )}
-
-              <div style={{ display: 'flex', justifyContent: 'center', marginTop: '24px' }}>
-                <button onClick={() => { setCiqView('chooser'); setSelectedSnapshot(null) }} style={bigBtn(btnSecondary)}>← Back</button>
-              </div>
-            </div>
-          )}
-
-          {/* History */}
-          {oppSubTab === 'history' && (
-            <div>
-              {selectedSnapshot ? (
-                <div>
-                  <BackLink onClick={() => setSelectedSnapshot(null)}>Back to list</BackLink>
-                  <div style={{ marginBottom: '16px' }}>
-                    <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--vfo-ink)' }}>Snapshot from {formatDate(selectedSnapshot.saved_at)}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '2px' }}>Saved by {selectedSnapshot.saved_by}</div>
-                  </div>
-
-                  <ProfileCard icon="flag" title="Immediate Priorities" sub="We will begin to address these priorities with immediate effect">{renderPlanItems(immediateItems)}</ProfileCard>
-
-                  <ProfileCard icon="lock" title="Parked Priorities" sub="We will reconsider these parked priorities at our next Partners In Planning Meeting">{renderPlanItems(parkedItems)}</ProfileCard>
-                </div>
-              ) : (
-                <div>
-                  {snapshots.length === 0
-                    ? <div style={{ textAlign: 'center', padding: '40px', color: 'var(--vfo-muted)' }}>No history yet. Snapshots are saved each time priorities are updated.</div>
-                    : snapshots.map(snap => (
-                      <div key={snap.id} onClick={() => setSelectedSnapshot(snap)} style={ciqRowStyle}>
-                        <div>
-                          <div style={{ fontSize: '14px', color: 'var(--vfo-ink)' }}>{formatDate(snap.saved_at)} at {snap.saved_at?.split('T')[1]?.substring(0, 5)}</div>
-                          <div style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Saved by {snap.saved_by}</div>
-                        </div>
-                        {isPhone ? <PhoneChevron /> : <span style={{ color: 'var(--vfo-link)', fontWeight: 600, fontSize: '12px' }}>View →</span>}
-                      </div>
-                    ))
-                  }
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )
     }

@@ -8,6 +8,19 @@
 
 ---
 
+## 2026-12-16 — CIQ History gets its own page on the CIQ hub — by Paxton
+
+**Why.** Paxton's VFO Workbench card *CIQ History as its own hub page* and its spec (Portal Backlog #104). A CIQ's past One Page Plan versions sat behind a History pill inside the One Page Plan; the Growth Plan already has its history as a hub card and its own page.
+
+**What changed** (website only).
+- The CIQ hub has a fifth card, **CIQ History** (locked until Prioritize is complete, "N saved versions"), opening a new page, `src/components/shared/CiqHistory.jsx`: a hero and a **Past Versions** card, newest first, each row opening in place to its Immediate and Parked items, with a one-click Save as PDF for that version (`saveClientPlanPdf`, reused). Mirrored (read-only) members see the versions without the PDF button.
+- The One Page Plan lost its Latest Version / History pills and always shows the live plan; Update Progress and Save CIQ as PDF are unchanged. `oppSubTab` and `selectedSnapshot` are gone from `MemberCIQ.jsx`.
+- The client portal's My One Page Plan, Growth History, the tours, the backend and the schema are unchanged (action count stays 778). [flows/ciq.md](flows/ciq.md) Step 11.
+
+**Decided (Paxton, 2026-12-16).** No per-version PDF for a mirrored member. The spec's loading skeleton was not needed: the versions load with the CIQ.
+
+**Tested.** Paxton clicked through on the test site with test member 10002: the hub card and count, opening and closing rows, a version PDF, CIQ Menu back, the One Page Plan with no pills (Update Progress and Save CIQ as PDF), a mirrored client read-only (no PDF button), the admin member view, and the phone layout. **Not exercised:** the locked card (no completed CIQ on the test site has Prioritize undone; it uses the One Page Plan card's rule; Issue JLathamERT/vfo-edge-functions#779).
+
 ## 2026-12-16 — Growth Plan PDF: no Get Started section, scores drawn as circles — by Paxton
 
 **Why.** Paxton's VFO Workbench card *Growth Plan PDF: drop Get Started, score circles on Scoring Growth* and its spec (Portal Backlog #103, a follow-up to #44's Save as PDF). The admin's Growth Plan PDF offered a Get Started section that only repeated the Assigned MSM, which page 1's header already prints, and its Scoring Growth section listed the scores as plain rows instead of looking like the Growth Summary Score screen.
