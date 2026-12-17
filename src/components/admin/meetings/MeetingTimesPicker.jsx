@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { callApi } from '../../../lib/api'
 import { connectMyCalendar, GOOGLE_TICK_HINT, knownCalendar } from '../../../lib/calendarConnect'
-import { zoneLabel } from '../../../lib/meetingTimes'
 import DayTimePicker, { daysChosen } from '../../shared/DayTimePicker'
 import { FormGrid, formInput, formLabel } from '../../shared/ProfileKit'
 import { btnOutline, BTN_SMALL } from '../../shared/buttonStyles'
@@ -56,10 +55,11 @@ export default function MeetingTimesPicker({ search, hasClient, minDays, onMinDa
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const needed = res => Math.min(minDays, daysChosen(asTimes(res), res.slots, search.timezone))
+  const enough = (res, times) => times.length > 0 && daysChosen(asTimes(res), times, search.timezone) >= needed(res)
   const slots = useMemo(() => (found ? asTimes(found) : []), [found])
   function pick(times, res = found) {
     setChosen(times)
-    onChange({ ...range, times, ready: !res.problem && (!res.i_tick || daysChosen(asTimes(res), times, search.timezone) >= needed(res)) })
+    onChange({ ...range, times, ready: !res.problem && (!res.i_tick || enough(res, times)) })
   }
   // A different minimum can make the days already chosen enough, or not.
   useEffect(() => { if (found) pick(chosen) }, [minDays]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -103,7 +103,7 @@ export default function MeetingTimesPicker({ search, hasClient, minDays, onMinDa
           <div style={text}>
             {read.length > 0 && <div>Calendars read for {names(read)}: {found.slots.length} {found.slots.length === 1 ? 'time is' : 'times are'} free.</div>}
             {found.ask.length > 0 && <div>{names(found.ask)} {found.ask.length === 1 ? "hasn't" : "haven't"} connected a calendar, so {found.ask.length === 1 ? "they'll" : "they'll each"} be asked which times suit them.</div>}
-            {found.i_tick && <div>Choose your own times below.</div>}
+            {found.i_tick && <div>Choose your own hours below.</div>}
             {found.ask.length === 0 && !found.i_tick && hasClient && <div>The client will be asked straight away.</div>}
           </div>
         )}
@@ -113,11 +113,10 @@ export default function MeetingTimesPicker({ search, hasClient, minDays, onMinDa
       {!error && found && !found.problem && found.i_tick && (
         <div style={{ marginTop: '14px', ...faded, pointerEvents: busy ? 'none' : 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', padding: '12px 14px', borderRadius: '12px', background: 'var(--vfo-tint)', marginBottom: '12px' }}>
-            <span style={{ ...text, flex: '1 1 260px' }}>Your calendar isn't connected, so choose the times that suit you. Connect it once and you won't have to do this again. {GOOGLE_TICK_HINT}</span>
+            <span style={{ ...text, flex: '1 1 260px' }}>Your calendar isn't connected, so choose the hours you're free. Connect it once and you won't have to do this again. {GOOGLE_TICK_HINT}</span>
             <button type="button" disabled={connecting} onClick={connect} style={{ ...btnOutline, ...BTN_SMALL }}>{connecting ? 'Opening Google...' : 'Connect my calendar'}</button>
           </div>
           <DayTimePicker times={slots} minutes={search.minutes} chosen={chosen} zone={search.timezone} minDays={needed(found)} onChange={ids => pick(ids)} />
-          <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '12px' }}>Times are in {zoneLabel(search.timezone)}.</div>
         </div>
       )}
     </div>

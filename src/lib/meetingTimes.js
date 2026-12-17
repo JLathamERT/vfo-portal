@@ -12,6 +12,21 @@ export const MEETING_ZONES = [
   ['Pacific/Honolulu', 'Hawaii Time'],
 ]
 
+// Starts are offered every quarter hour (SLOT_STEP_MINUTES in the backend's utils/meeting-times.ts).
+const STEP_MS = 15 * 60000
+
+/** Starts (ms) as the blocks of time they fill: [{ from, to }], `to` being when the last one ends. */
+export function blocksOf(starts, minutes) {
+  const blocks = []
+  let last = -Infinity
+  for (const at of [...starts].sort((a, b) => a - b)) {
+    if (at - last > STEP_MS) blocks.push({ from: at, to: 0 })
+    blocks[blocks.length - 1].to = at + minutes * 60000
+    last = at
+  }
+  return blocks
+}
+
 /** The zone this browser is set to, or Eastern when it won't say. */
 export function browserZone() {
   try {
@@ -40,8 +55,32 @@ export const dayText = (iso, zone) => fmt(iso, zone, { weekday: 'long', month: '
 export const dateTile = (iso, zone) => ({ month: fmt(iso, zone, { month: 'short' }).toUpperCase(), day: fmt(iso, zone, { day: 'numeric' }) })
 /** "10:00 AM" */
 export const timeText = (iso, zone) => fmt(iso, zone, { hour: 'numeric', minute: '2-digit' })
+/** The day and time a zone's clock shows, as form fields hold them: { day: '2026-12-22', time: '14:30' } */
+export function clockAt(iso, zone) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso))
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]))
+  return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }
+}
 /** "Tuesday, January 12 at 10:00 AM" */
 export const whenText = (iso, zone) => `${dayText(iso, zone)} at ${timeText(iso, zone)}`
+
+/**
+ * A time as a client reads it, one line per zone with its start and end, the same as in the
+ * email (Jake, 2026-12-17): Eastern and Pacific always, after the reader's own zone when it is neither.
+ * [{ label: 'Eastern', text: '1:00 PM to 2:00 PM', own: true }]
+ */
+export function zoneLines(iso, minutes, zone) {
+  const end = new Date(Date.parse(iso) + minutes * 60000).toISOString()
+  const day = z => fmt(iso, z, { month: 'short', day: 'numeric' })
+  const lines = ['America/New_York', 'America/Los_Angeles'].map(z => [zoneLabel(z), z])
+  const own = zoneLabel(zone)
+  if (!lines.some(([label]) => label === own)) lines.unshift([own, zone])
+  return lines.map(([label, z]) => ({
+    label: label.replace(/ Time$/, ''),
+    text: `${day(z) === day(zone) ? '' : `${day(z)}, `}${timeText(iso, z)} to ${timeText(end, z)}`,
+    own: label === own,
+  }))
+}
 
 /** [{ day: 'Tuesday, January 12', times: [item] }] in time order. `get(item)` is its moment. */
 export function groupByDay(items, zone, get = t => t.start_at) {

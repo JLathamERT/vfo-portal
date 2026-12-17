@@ -1,24 +1,30 @@
-import { useEffect, useState } from 'react'
-import { groupByDay, timeText } from '../../lib/meetingTimes'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { blocksOf, groupByDay, timeText, zoneLabel } from '../../lib/meetingTimes'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import TimeDropdown from './TimeDropdown'
 
-// Saying when you could meet (2026-12-15, Jake): click the days you are free on a
-// calendar, then pick a start for each from a dropdown like Zoom's; the end is worked out
-// from the meeting's length. A day can have several starts, or All day for any of them. A
-// new day opens on the start of the day before it. At least `minDays` days. Used on the
-// emailed /meeting-times page and by an organizer whose own calendar isn't connected.
+// Saying when you are free (2026-12-16, Jake: "just do a normal format"), laid out like
+// Calendly's availability: every day on offer is a row, all on screen at once. Check a day
+// and set from and to; the + adds a second stretch to the same day. Any time of
+// day can be set: the first day only starts from 9:00 AM to 5:00 PM, and the next ones from
+// what was last set. A meeting can start anywhere it still
+// fits inside the hours. Used on the emailed /meeting-times page and by an organizer whose
+// own calendar isn't connected.
 //
-// times: [{ id, start_at }], the start times on offer; chosen: ids; onChange(ids). Days
-// and times are in `zone`. Keep `times` the same array between renders (useMemo).
+// times: [{ id, start_at, works_for? }], the starts on offer; chosen: ids; onChange(ids).
+// Days and times are in `zone`. Keep `times` the same array between renders (useMemo).
+// works_for = who else has said they are free then, shown on the day's row. `whole`: a day
+// always opens on everything on offer, for times somebody else has already narrowed down.
+// `keepHours`: after a change of zone 9:00 AM to 5:00 PM is still 9:00 AM to 5:00 PM, now on
+// the new zone's clock. Without it the moments stay put and the hours shown move.
 
-const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const NINE = 9 * 60, FIVE = 17 * 60
 const keyIn = (ms, zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms))
-const addDays = (key, n) => { const d = new Date(`${key}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-const weekday = key => new Date(`${key}T00:00:00Z`).getUTCDay()
 const inWords = (key, options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${key}T00:00:00Z`))
 const clock = (ms, zone) => timeText(new Date(ms).toISOString(), zone)
+const minsOf = (ms, zone) => { const [, h, m, half] = clock(ms, zone).match(/(\d+):(\d+)\s(AM|PM)/); return (h % 12 + (half === 'PM' ? 12 : 0)) * 60 + Number(m) }
 const ms = t => Date.parse(t.start_at)
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** How many different days these chosen times fall on. */
 export const daysChosen = (times, chosen, zone) => {
@@ -26,140 +32,125 @@ export const daysChosen = (times, chosen, zone) => {
   return new Set(times.filter(t => on.has(t.id)).map(t => keyIn(ms(t), zone))).size
 }
 
-// rows: { day, from } for one start, { day, all: true } for any start that day.
-const idsIn = (times, rows, zone) => times.filter(t => rows.some(r => (r.all ? keyIn(ms(t), zone) === r.day : ms(t) === r.from))).map(t => t.id)
-
-// Times answered before, put back as rows.
-function rowsOf(times, chosen, zone) {
+// blocks: [{ from, to }]. A start counts when the whole meeting fits inside one.
+const idsIn = (times, blocks, length) => times.filter(t => blocks.some(b => ms(t) >= b.from && ms(t) + length <= b.to)).map(t => t.id)
+// Each day by itself, so a block always belongs to the day it is listed under.
+function blocksFrom(times, chosen, minutes, zone) {
   const on = new Set(chosen)
-  return groupByDay(times, zone).flatMap(({ times: own }) => {
-    const day = keyIn(ms(own[0]), zone)
-    const picked = own.filter(t => on.has(t.id))
-    return picked.length === own.length && own.length > 1 ? [{ day, all: true }] : picked.map(t => ({ day, from: ms(t) }))
-  })
+  return groupByDay(times.filter(t => on.has(t.id)), zone).flatMap(d => blocksOf(d.times.map(ms), minutes))
 }
+const weekend = key => [0, 6].includes(new Date(`${key}T00:00:00Z`).getUTCDay())
 
-export default function DayTimePicker({ times, chosen, onChange, zone, minDays, minutes }) {
+export default function DayTimePicker({ times, chosen, onChange, zone, minDays, minutes, whole = false, keepHours = false }) {
   const isPhone = useIsPhone()
   const length = minutes * 60000
-  const [rows, setRows] = useState(() => rowsOf(times, chosen, zone))
-  // Other dates, people or length: what was picked is matched to the new times.
-  useEffect(() => { if (rows.length) onChange(idsIn(times, rows, zone)) }, [times]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Another time zone can put a start on a different day.
-  useEffect(() => { setRows(now => (now.length ? rowsOf(times, idsIn(times, now, zone), zone) : now)) }, [zone]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const days = groupByDay(times, zone).map(d => ({ key: keyIn(ms(d.times[0]), zone), starts: d.times.map(ms) }))
-  if (!days.length) return null
-  const byKey = Object.fromEntries(days.map(d => [d.key, d]))
-  const of = d => rows.filter(r => r.day === d.key).sort((a, b) => (a.from || 0) - (b.from || 0))
+  const [blocks, setBlocks] = useState(() => blocksFrom(times, chosen, minutes, zone))
+  const lastSet = useRef(null)
+  const shownIn = useRef(zone)
+  const allDays = groupByDay(times, zone).map(d => ({ key: keyIn(ms(d.times[0]), zone), times: d.times, starts: d.times.map(ms) }))
+  // Midnight on Monday in one zone is still Sunday in the next: those few hours are no day of their own.
+  const days = whole ? allDays : allDays.filter(d => !weekend(d.key))
+  const dayOf = b => keyIn(b.from, zone)
+  const of = d => blocks.filter(b => dayOf(b) === d.key).sort((a, b) => a.from - b.from)
+  const others = d => blocks.filter(b => dayOf(b) !== d.key)
   const picked = days.filter(d => of(d).length)
-  const done = daysChosen(times, chosen, zone)
-  const enough = done >= minDays
+  const least = Math.max(1, minDays)
+
+  // Other dates, people or length, or another zone: what was picked is matched to the new days.
+  // Before the screen is drawn, so the hours never show on the wrong clock for a moment.
+  useLayoutEffect(() => {
+    const was = shownIn.current
+    shownIn.current = zone
+    if (!blocks.length) return
+    if (!keepHours || whole || was === zone) { save(blocksFrom(times, idsIn(times, blocks, length), minutes, zone)); return }
+    save(blocks.flatMap(b => {
+      const d = days.find(x => x.key === keyIn(b.from, was))
+      return d ? fit(d, ...hoursOf(b, was)) : []
+    }))
+  }, [times, zone]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!days.length) return null
 
   function save(next) {
-    setRows(next)
-    onChange(idsIn(times, next, zone))
+    setBlocks(next)
+    onChange(idsIn(times, next, length))
   }
-  const others = d => rows.filter(r => r.day !== d.key)
-  // The start on this day nearest a clock time, leaving out ones already used.
-  function nearest(d, time, used = []) {
-    const mins = label => { const [, h, m, half] = label.match(/(\d+):(\d+) (AM|PM)/); return (h % 12 + (half === 'PM' ? 12 : 0)) * 60 + Number(m) }
-    const free = d.starts.filter(q => !used.includes(q))
-    return free.reduce((best, q) => (best === undefined || Math.abs(mins(clock(q, zone)) - mins(time)) < Math.abs(mins(clock(best, zone)) - mins(time)) ? q : best), undefined)
+  // A block as minutes past midnight: [from, to].
+  function hoursOf(b, z) { const from = minsOf(b.from, z); return [from, from + (b.to - b.from) / 60000] }
+  // These hours of this day, as far as it has them.
+  function fit(d, from, to) {
+    const inside = d.starts.filter(s => minsOf(s, zone) >= from && minsOf(s, zone) + minutes <= to)
+    return inside.length ? [{ from: inside[0], to: inside[inside.length - 1] + length }] : []
   }
-  function oneStart(d) {
-    const timed = rows.filter(r => r.from && r.day !== d.key).sort((a, b) => a.from - b.from)
-    const before = timed.filter(r => r.day < d.key).pop() || timed[0]
-    return { day: d.key, from: nearest(d, before ? clock(before.from, zone) : '9:00 AM') }
+  function opening(d) {
+    const all = blocksOf(d.starts, minutes)
+    if (whole) return all
+    const model = picked.find(p => p.key === lastSet.current) || picked[picked.length - 1]
+    const hours = model ? of(model).map(b => hoursOf(b, zone)) : [[NINE, FIVE]]
+    const copied = hours.flatMap(h => fit(d, ...h))
+    return copied.length ? copied : all
   }
-  const toggleDay = d => save(of(d).length ? others(d) : [...rows, oneStart(d)])
-  function addRow(d) {
-    const own = of(d)
-    const from = nearest(d, clock(own[own.length - 1].from + length, zone), own.map(r => r.from))
-    if (from !== undefined) save([...rows, { day: d.key, from }])
+  const toggleDay = d => save(of(d).length ? others(d) : [...blocks, ...opening(d)])
+  // Where a block on this day can start and end without running into its others.
+  const startsFor = (d, b) => d.starts.filter(s => of(d).every(o => o === b || s + length <= o.from || s >= o.to))
+  function endsFor(d, b) {
+    const next = Math.min(...of(d).filter(o => o.from > b.from).map(o => o.from))
+    return d.starts.filter(s => s >= b.from && s + length <= next).map(s => s + length)
+  }
+  function change(d, b, to) { lastSet.current = d.key; save(blocks.map(x => (x === b ? to : x))) }
+  function setStart(d, b, from) {
+    const ends = endsFor(d, { ...b, from })
+    change(d, b, { from, to: ends.includes(b.to) ? b.to : ends[0] })
+  }
+  function addBlock(d) {
+    const own = of(d), open = startsFor(d, null), end = own[own.length - 1].to
+    const from = open.find(s => s >= end + 60 * 60000) ?? open.find(s => s >= end) ?? open[0]
+    lastSet.current = d.key
+    save([...blocks, { from, to: from + length }])
+  }
+  // Who else is free that day, and when.
+  function othersOn(d) {
+    const who = [...new Set(d.times.flatMap(t => t.works_for || []))]
+    return who.map(name => `${name} is free ${blocksOf(d.times.filter(t => t.works_for?.includes(name)).map(ms), minutes).map(b => `${clock(b.from, zone)} to ${clock(b.to, zone)}`).join(', ')}`)
   }
 
-  // Whole weeks, Sunday to Saturday, from the first day asked about to the last.
-  const first = addDays(days[0].key, -weekday(days[0].key))
-  const last = addDays(days[days.length - 1].key, 6 - weekday(days[days.length - 1].key))
-  const cells = []
-  for (let k = first; k <= last; k = addDays(k, 1)) cells.push(k)
-  const months = [...new Set(days.map(d => inWords(d.key, { month: 'long' })))].join(' and ')
-
-  const heading = { fontSize: '14.5px', fontWeight: 700, color: 'var(--vfo-ink)' }
-  const textButton = { border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 600, color: 'var(--vfo-link)' }
+  const iconButton = { border: 'none', background: 'transparent', color: 'var(--vfo-muted)', fontSize: '20px', lineHeight: 1, width: '30px', height: '34px', padding: 0, cursor: 'pointer', flexShrink: 0, fontFamily: 'Inter, sans-serif' }
   return (
     <div>
-      <div role="status" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
-        <span style={{ fontSize: '14px', color: 'var(--vfo-muted)' }}>Click at least {minDays} {minDays === 1 ? 'day' : 'days'} you're free, then set your start times.</span>
-        <span style={{ fontSize: '14px', fontWeight: 700, color: enough ? 'var(--vfo-success-text)' : 'var(--vfo-ink)' }}>{enough ? `${done} ${done === 1 ? 'day' : 'days'} chosen` : `${done} of ${minDays} days`}</span>
+      <div role="status" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '6px 16px', flexWrap: 'wrap', marginBottom: '12px' }}>
+        <span style={{ fontSize: '14px', color: 'var(--vfo-muted)', lineHeight: 1.5 }}>{whole ? 'Check the days you could do, then set the hours that work.' : `Check at least ${plural(least, 'day')} and set the hours you're free.`} We'll book {minutes} minutes somewhere in them.</span>
+        {minDays > 0 && <span style={{ fontSize: '14px', fontWeight: 700, color: picked.length >= least ? 'var(--vfo-success-text)' : 'var(--vfo-ink)' }}>{picked.length >= least ? `${plural(picked.length, 'day')} chosen` : `${picked.length} of ${plural(least, 'day')}`}</span>}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: isPhone ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr)', gap: isPhone ? '22px' : '30px' }}>
-        <div>
-          <div style={{ ...heading, marginBottom: '10px' }}>{months}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: '4px' }}>
-            {WEEK.map(d => <div key={d} aria-hidden="true" style={{ textAlign: 'center', fontSize: '11px', fontWeight: 700, color: 'var(--vfo-faint)', paddingBottom: '4px' }}>{d}</div>)}
-            {cells.map((k, i) => {
-              const d = byKey[k]
-              const number = Number(k.slice(8))
-              if (!d) return <div key={k} aria-hidden="true" style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px', color: 'var(--vfo-faint)', opacity: 0.45 }}>{number}</div>
-              const on = rows.some(r => r.day === k)
-              return (
-                <button key={k} type="button" onClick={() => toggleDay(d)} aria-pressed={on} aria-label={inWords(k, { weekday: 'long', month: 'long', day: 'numeric' })}
-                  style={{ height: '44px', padding: 0, borderRadius: '8px', cursor: 'pointer', fontFamily: 'Inter, sans-serif', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', border: `1px solid ${on ? '#125ecc' : 'var(--vfo-border-strong)'}`, background: on ? '#125ecc' : 'var(--vfo-card)', color: on ? '#fff' : 'var(--vfo-ink)' }}>
-                  <span style={{ fontSize: '15px', fontWeight: 700, lineHeight: 1.15 }}>{number}</span>
-                  {/* The month is named where it starts, as on a wall calendar. */}
-                  {i > 0 && number === 1 && <span style={{ fontSize: '10px', lineHeight: 1.1 }}>{inWords(k, { month: 'short' })}</span>}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
-        <div>
-          <div style={{ ...heading, marginBottom: '10px' }}>Your times</div>
-          {!picked.length && <div style={{ fontSize: '14px', color: 'var(--vfo-faint)', lineHeight: 1.55 }}>Click a day on the calendar and its times show here.</div>}
-          {picked.map((d, n) => {
-            const own = of(d)
-            const all = !!own[0].all
-            const used = own.map(r => r.from)
-            return (
-              <div key={d.key} style={{ borderTop: n ? '1px solid var(--vfo-border)' : 'none', padding: n ? '13px 0' : '0 0 13px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '8px' }}>
-                  <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--vfo-ink)' }}>{inWords(d.key, { weekday: 'long', month: 'short', day: 'numeric' })}</span>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--vfo-ink)', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                    <input type="checkbox" checked={all} onChange={() => save([...others(d), all ? oneStart(d) : { day: d.key, all: true }])} style={{ width: '15px', height: '15px', margin: 0, accentColor: 'var(--vfo-primary)' }} />
-                    All day
-                  </label>
+      {days.map(d => {
+        const own = of(d), on = own.length > 0
+        const name = inWords(d.key, { weekday: 'long', month: 'long', day: 'numeric' })
+        return (
+          <div key={d.key} style={{ display: 'flex', flexDirection: isPhone ? 'column' : 'row', gap: isPhone ? '0' : '16px', borderTop: '1px solid var(--vfo-border)', padding: '9px 0' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '12px', width: isPhone ? '100%' : '190px', height: '40px', flexShrink: 0, cursor: 'pointer' }}>
+              <input type="checkbox" checked={on} onChange={() => toggleDay(d)} aria-label={name} style={{ width: '18px', height: '18px', accentColor: 'var(--vfo-primary)', flexShrink: 0, margin: 0 }} />
+              <span>
+                <span style={{ display: 'block', fontSize: '14.5px', fontWeight: 700, lineHeight: 1.3, color: 'var(--vfo-ink)' }}>{inWords(d.key, { weekday: 'short', month: 'short', day: 'numeric' })}</span>
+                {on && <span style={{ display: 'block', fontSize: '12px', lineHeight: 1.3, color: 'var(--vfo-muted)' }}>{zoneLabel(zone)}</span>}
+              </span>
+            </label>
+            <div style={{ flex: 1, minWidth: 0, paddingLeft: isPhone ? '30px' : 0 }}>
+              {!on && !isPhone && <div style={{ fontSize: '14px', lineHeight: '40px', color: 'var(--vfo-faint)' }}>Not free</div>}
+              {own.map((b, n) => (
+                <div key={n} style={{ display: 'flex', alignItems: 'center', gap: '9px', minHeight: '40px', marginBottom: n < own.length - 1 ? '6px' : 0 }}>
+                  <TimeDropdown label={`${name}, free from`} value={b.from} options={startsFor(d, b).map(q => ({ value: q, label: clock(q, zone) }))} onChange={from => setStart(d, b, from)} />
+                  <span style={{ fontSize: '14px', color: 'var(--vfo-muted)' }}>to</span>
+                  <TimeDropdown label={`${name}, free until`} value={b.to} options={endsFor(d, b).map(q => ({ value: q, label: clock(q, zone) }))} onChange={to => change(d, b, { ...b, to })} />
+                  {own.length > 1 && <button type="button" onClick={() => save(blocks.filter(x => x !== b))} aria-label={`Remove ${clock(b.from, zone)} to ${clock(b.to, zone)} on ${name}`} title="Remove these hours" style={iconButton}>×</button>}
+                  {n === own.length - 1 && startsFor(d, null).length > 0 && <button type="button" onClick={() => addBlock(d)} aria-label={`Add more hours on ${name}`} title="Add more hours on this day" style={iconButton}>+</button>}
+                  {n < own.length - 1 && <span aria-hidden="true" style={{ width: '30px', flexShrink: 0 }} />}
                 </div>
-                {all && (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '9px', minHeight: '38px' }}>
-                    <span style={{ fontSize: '14px', color: 'var(--vfo-muted)' }}>Any time that day</span>
-                    <Remove onClick={() => save(others(d))} label={`Remove ${inWords(d.key, { month: 'long', day: 'numeric' })}`} />
-                  </div>
-                )}
-                {!all && own.map(r => (
-                  <div key={r.from} style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '7px' }}>
-                    <TimeDropdown label="Start" value={r.from} options={d.starts.filter(q => q === r.from || !used.includes(q)).map(q => ({ value: q, label: clock(q, zone) }))} onChange={from => save(rows.map(x => (x === r ? { ...x, from } : x)))} />
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--vfo-muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }} role="img" aria-label="to"><path d="M4 12h16M14 6l6 6-6 6" /></svg>
-                    <span style={{ flex: '1 1 0', minWidth: 0, maxWidth: '116px', boxSizing: 'border-box', padding: '10px 4px', textAlign: 'center', fontSize: '14px', fontWeight: 600, whiteSpace: 'nowrap', color: 'var(--vfo-muted)', background: 'var(--vfo-tint)', borderRadius: '10px' }}>{clock(r.from + length, zone)}</span>
-                    <Remove onClick={() => save(rows.filter(x => x !== r))} label={`Remove ${clock(r.from, zone)} on ${inWords(d.key, { month: 'long', day: 'numeric' })}`} />
-                  </div>
-                ))}
-                {!all && own.length < d.starts.length && <button type="button" onClick={() => addRow(d)} style={textButton}>Add another time</button>}
-              </div>
-            )
-          })}
-        </div>
-      </div>
+              ))}
+              {!whole && othersOn(d).map(text => <div key={text} style={{ fontSize: '13px', color: 'var(--vfo-success-text)', lineHeight: 1.45, padding: '2px 0 4px' }}>{text}</div>)}
+            </div>
+          </div>
+        )
+      })}
     </div>
-  )
-}
-
-function Remove({ onClick, label }) {
-  return (
-    <button type="button" onClick={onClick} aria-label={label} title="Remove"
-      style={{ border: 'none', background: 'transparent', color: 'var(--vfo-muted)', fontSize: '20px', lineHeight: 1, width: '30px', height: '34px', padding: 0, cursor: 'pointer', flexShrink: 0 }}>×</button>
   )
 }

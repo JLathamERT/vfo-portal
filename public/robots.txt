@@ -16,5 +16,7 @@ Disallow: /connect-card
 Disallow: /membership-pay
 Disallow: /set-password
 Disallow: /vfo-certified-vote
+Disallow: /meeting-times
+Disallow: /calendar-connected
 
 Sitemap: https://vfoportal.com/sitemap.xml

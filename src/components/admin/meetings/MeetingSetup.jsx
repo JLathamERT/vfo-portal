@@ -79,7 +79,7 @@ export default function MeetingSetup({ onBack, onCreated }) {
           </div>
           {/* One line whatever the answer, so nothing below it moves when Zoom replies. */}
           <div style={{ gridColumn: '1 / -1', fontSize: '13px', lineHeight: 1.5, color: zoom && !zoom.ready ? 'var(--vfo-gold-text)' : 'var(--vfo-muted)' }}>
-            {!zoom ? 'Checking Zoom...' : zoom.ready ? 'The Zoom meeting is made when a time is booked.' : `No Zoom link yet: ${zoom.error}. You can still set the meeting up and add the link later.`}
+            {!zoom ? 'Checking Zoom...' : zoom.ready ? 'The Zoom meeting is made under your Zoom email when a time is booked.' : `No Zoom link yet: ${zoom.error}. Set your Zoom email in Settings, or set the meeting up and add the link later.`}
           </div>
         </FormGrid>
       </ProfileCard>
