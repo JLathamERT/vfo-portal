@@ -8,6 +8,19 @@
 
 ---
 
+## 2026-12-17 — Set to Lost stops every reminder — by Jake
+
+**Why.** Ian asked how to stop the reminders for an accountant who accepted Partnership Fast Track Meeting 2 and then pulled out. There was no way: once the Meeting 2 email is sent the step only offers Reschedule, and Set to Lost stopped payments, Holistic and Tax Planning reminders but not the Partnership Fast Track ones. Jake chose no new decline button: Lost stops all of them.
+
+**What changed.**
+- New `withoutLostClients` (`utils/client-lost.ts`): every ladder that chases a client, by email or by a "hasn't answered" bell, drops a Lost client's rows with it. Newly covered: Partnership Fast Track and Tailored Route (discovery form, decision), the MAP 4 follow-up, reminder and bell, scheduled meetings with a Lost client, and any Holistic or tax plan left open because it was paid in full. If the Lost list can't be read, that run sends no reminder.
+- Not stopped, on purpose: the bells about a check that hasn't cleared (money already handed over) and the member's own $25 licence emails.
+- The client profile's confirm, result message and status line say that reminders stop. The result no longer reads "0 scheduled payments cancelled, 0 plans stopped" when there was nothing to cancel.
+- Undo Lost: a reminder that came due meanwhile goes out on the next run.
+- No migration, no new action (801). GOTCHAS #852.
+
+**Tested on the test site** (Jake's test backend v261). Two clients with the same overdue reminders, one Lost: the Active one was processed by every ladder run, the Lost one by none. Then Jake's own accountants, made the normal way: the discovery reminder arrived while Active; set to Lost, the overdue reminder and bell did not, including one set to Lost before any reminder. **Not exercised:** meetings, the Holistic first payment reminder, and some of the tax ladders (Issue JLathamERT/vfo-edge-functions#796).
+
 ## 2026-12-17 — Membership card fee waived: one Yes / No on the member profile — by Jake
 
 **Why.** Who paid the 2.9% + $0.30 on a membership card payment followed the member's model (New Model) and, since 2026-10-30, the plan type (month to month Financial Collaborator / VFO Associate). No screen said so, and waiving it for one member was not possible. Jake wanted it to be a clear profile setting.

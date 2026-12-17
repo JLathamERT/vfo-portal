@@ -52,7 +52,7 @@ Pipeline `MEETINGS`, all sent (`send_mode`), every one **Cc Tracy and Tray, Bcc 
 | `MEETINGS_reminder` | not a bell: the 2 business days between reminders (`delay_days`), and their on / off |
 | `MEETINGS_no_answer` | Tracy and Tray, 2 business days after the last reminder |
 
-**`automation_MEETINGS_sweep`** (`actions/meetings/sweep.ts`): service-role only, `meetings-sweep-hourly`, 8 AM to 6 PM Eastern on weekdays. A client is reminded once, everyone else twice, then one bell and nothing more. *Send again* by hand restarts the wait, not the count; a new ask restarts both. It also moves on a meeting whose remaining times have all passed. It does nothing while the switch is Off. Hourly and not daily on purpose (#848).
+**`automation_MEETINGS_sweep`** (`actions/meetings/sweep.ts`): service-role only, `meetings-sweep-hourly`, 8 AM to 6 PM Eastern on weekdays. A client is reminded once, everyone else twice, then one bell and nothing more. *Send again* by hand restarts the wait, not the count; a new ask restarts both. It also moves on a meeting whose remaining times have all passed. Nobody is chased about a meeting with a client set to Lost (2026-12-17). It does nothing while the switch is Off. Hourly and not daily on purpose (#848).
 
 ## The emailed page
 
