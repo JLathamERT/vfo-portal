@@ -8,6 +8,74 @@
 
 ---
 
+## 2026-12-17 — Members can have several company names and websites — by Paxton
+
+**Why.** Lindsay's request, Portal Backlog #18, built from Paxton's VFO Workbench card *Members can have multiple company names and website URLs* and its spec ([specs/member-multiple-companies-websites.md](specs/member-multiple-companies-websites.md)). A member could list one company name and one website only.
+
+**What changed.**
+- **Two columns** (migration `20261217200000_member_extra_companies_websites.sql`): `members.extra_company_names` and `extra_website_urls`, `text[]`, default empty, at most 15 each. The MAIN name and website stay in `trading_name` / `website_url`, so agreements, branding, the tax intake and the ROI logo are unchanged.
+- **One set of rules for both writers**, `utils/member-companies.ts` `normalizeCompanyLists`, used by `member_self_profile_save` (the member's own row) and `member_profile_save` (admin): each value cleaned like the single fields, blanks and case-insensitive repeats dropped, a blank main entry takes the first extra, more than 15 extras → 400. The agreement-name refusal (`contract_name_mode = 'company'`) judges the main name after that promotion. The admin save runs the rules only when the payload carries one of the four fields (the CIQ switches send a partial profile).
+- **Who reads them:** `load_data`'s members whitelist (#207), for the list search and the CSV; `tax_planner_member_view`; `member_profile_load` already returns `*`.
+- **Screens:** a new shared field, `shared/MultiValueInput.jsx` (main box, extra rows with ×, a "+ Add …" link), on the member's Edit Profile and the admin Edit Profile. The Member Details box (admin, member and tax planner views) gains the headings Companies & Websites, Emails, Membership, with one entry per line. The Advisors / Accountants / Strategic Members search also matches company names ("Search by name, number or company..."); the CSV's Trading Name and Website columns join every entry with "; ". `HOUSE_STYLE.md` §7 names the new field.
+- Action count stays 778. Test build `vfo-admin-api-paxton` v41. [tables/members.md](tables/members.md).
+
+**Decided (Paxton, 2026-12-17).** The "+ Add …" controls are small text links, as the spec asked. The spec's open question for Jake (could an agreement ever name a company other than the main one) stays out of scope.
+
+**Tested.** Paxton clicked through on the test site with test member 10002 and as admin: adding, ordering, removing and de-duplicating entries, promotion into the main box with the agreement name following it, the agreement-name refusal, the 15-extra cap, a free-text website, the list search (company names only), the admin edit, the CSV export, and the phone layout. **Not exercised:** the tax planner's member view, and a member's save sent with another member's number (the handler only ever reads the session's own row). Both are in Issue JLathamERT/vfo-edge-functions#784.
+
+## 2026-12-17 — Test-site reset clears VFO Certified nominations — by Paxton
+
+**Why.** Paxton's **Reset my data** on the test site stopped with "removing your test member: ... violates foreign key constraint `vfo_certified_nominations_member_number_fkey`". The VFO Certified build (#93) never added its two tables to the test-site resets, so a test member with a nomination could not be deleted, and **Reset everyone** would have refused to start (both tables were on neither list).
+
+**What changed** (backend, test site only; live never runs either reset).
+- `deleteStagingTestMember` deletes the vote rows, then every nomination of the tester's test member, before the member.
+- `STAGING_WIPE_TABLES` gains `vfo_certified_nomination_votes` then `vfo_certified_nominations`, before `members`.
+- Action count stays 778. Test build `vfo-admin-api-paxton` v39. GOTCHAS #846. [flows/vfo-certified.md](flows/vfo-certified.md).
+
+**Tested.** Paxton's Reset my data on the test site finished: member 10002's four nominations and their votes were removed, the member was re-made, and other testers' nominations were kept. **Not exercised:** Reset everyone (it wipes every tester's data).
+
+## 2026-12-16 — VFO Certified Nominations: vote rounds, a portal-style vote email, the date set on a pass — by Paxton
+
+**Why.** Jake's VFO Workbench card *VFO Certified Nominations - round 2 updates* and its spec (Portal Backlog #105), after the first build (#93). A split executive vote closed the nomination as Not approved; Jake wants the two executives to talk and vote again until they agree.
+
+**What changed.**
+- **Vote rounds** (migration `20261216200000_vfo_certified_vote_rounds.sql`): `vfo_certified_nominations.vote_round` and `vfo_certified_nomination_votes.round`, both default 1; the votes' unique rule is now `(nomination_id, round, voter_email)`. A split (one Yes, one No) opens the next round at once (new vote rows, tokens, bells and emails; `outcome.ts`), with no limit; both Yes passes, both No closes. Every round is kept. Split votes stay private: a voter never sees an earlier round, superadmins see every round. An earlier round's link answers `superseded` ("A newer vote has started").
+- **The vote email** (migration `20261216200100_vfo_certified_vote_email_round2.sql`, wording approved by Paxton): a portal-style card (navy header, details table, notes, green / red vote buttons, Open the nomination), an amber round banner from round 2, and " (Round N)" before the subject's colon so it still ends with the voter's name (#679; the card had " - Round 2" at the end).
+- **The date is set on a pass:** Approved sets `members.vfo_certified_date` to today (New York) only when blank; the outcome bells say "now set to" or "already had ... so it was kept".
+- **The form** fills the MSM from `members.assigned_msm` when it is on the list, with a hint otherwise; **Started by** shows the name only.
+- **The test site names Jena, Anton and Paul like live** (the stand-ins are gone). A superadmin tester approves the review and votes with the emailed links; the two vote bells sit side by side, each cleared on its own. **No email may reach Anton or Paul there** (Paxton 2026-12-16): a round opened from an emailed link runs as the nomination's creator, and the vote email refuses to send on the test site with no tester or a tester who is Jena, Anton or Paul.
+- Action count stays 778. Test build `vfo-admin-api-paxton` v38. [flows/vfo-certified.md](flows/vfo-certified.md), [tables/vfo-certified.md](tables/vfo-certified.md).
+
+**Decided.** Jake's open questions take the spec's defaults: other admins never see the round, only the two voters are told about a split, an existing date is kept. Test nominations #2 and #4 (old stand-in votes) were closed as Not approved on the test site.
+
+**Tested.** Paxton clicked through on the test site with test members 10002 and 10003: the MSM prefill and hint, Started by, Approve, the two bells cleared one at a time, the emails reaching only the tester, a split opening round 2, the old link's newer-vote page, the superadmin round history, a round-2 Not approved, an Approved setting today's date, and an existing date kept. The function logs and bells showed nothing sent to Anton or Paul. **Not exercised:** a voter's own portal view and portal vote, and the date "could not be set" path (Issue JLathamERT/vfo-edge-functions#781).
+
+## 2026-12-16 — CIQ History gets its own page on the CIQ hub — by Paxton
+
+**Why.** Paxton's VFO Workbench card *CIQ History as its own hub page* and its spec (Portal Backlog #104). A CIQ's past One Page Plan versions sat behind a History pill inside the One Page Plan; the Growth Plan already has its history as a hub card and its own page.
+
+**What changed** (website only).
+- The CIQ hub has a fifth card, **CIQ History** (locked until Prioritize is complete, "N saved versions"), opening a new page, `src/components/shared/CiqHistory.jsx`: a hero and a **Past Versions** card, newest first, each row opening in place to its Immediate and Parked items, with a one-click Save as PDF for that version (`saveClientPlanPdf`, reused). Mirrored (read-only) members see the versions without the PDF button.
+- The One Page Plan lost its Latest Version / History pills and always shows the live plan; Update Progress and Save CIQ as PDF are unchanged. `oppSubTab` and `selectedSnapshot` are gone from `MemberCIQ.jsx`.
+- The client portal's My One Page Plan, Growth History, the tours, the backend and the schema are unchanged (action count stays 778). [flows/ciq.md](flows/ciq.md) Step 11.
+
+**Decided (Paxton, 2026-12-16).** No per-version PDF for a mirrored member. The spec's loading skeleton was not needed: the versions load with the CIQ.
+
+**Tested.** Paxton clicked through on the test site with test member 10002: the hub card and count, opening and closing rows, a version PDF, CIQ Menu back, the One Page Plan with no pills (Update Progress and Save CIQ as PDF), a mirrored client read-only (no PDF button), the admin member view, and the phone layout. **Not exercised:** the locked card (no completed CIQ on the test site has Prioritize undone; it uses the One Page Plan card's rule; Issue JLathamERT/vfo-edge-functions#779).
+
+## 2026-12-16 — Growth Plan PDF: no Get Started section, scores drawn as circles — by Paxton
+
+**Why.** Paxton's VFO Workbench card *Growth Plan PDF: drop Get Started, score circles on Scoring Growth* and its spec (Portal Backlog #103, a follow-up to #44's Save as PDF). The admin's Growth Plan PDF offered a Get Started section that only repeated the Assigned MSM, which page 1's header already prints, and its Scoring Growth section listed the scores as plain rows instead of looking like the Growth Summary Score screen.
+
+**What changed** (website only, `src/components/growth/growthPdf.js`).
+- **Save Growth Plan as PDF** lists five sections: 4 Ways, Scoring Growth, Prioritize Growth Actions, One Page Growth Plan, Growth History. `startSection()` is gone; `msmName()` stays for the header. A browser that saved "start" among its picks just drops it (`PdfExportButton`'s `initialPicks` already filters saved keys).
+- **Scoring Growth** draws the screen's `ScoreRing` with jsPDF circles (`scoreRings()` / `scoreCircle()`): the Overall Growth Score in one big circle with a pale ring standing in for the screen's shadow, then "BY SECTION" between hairlines and one smaller circle per section scored on, centred for 1, 2 or 3, each with its label under it. A section switched off under *Scoring on* gets no circle (the old "Not included in the score" row is gone); with all off, the big circle reads N/A over "No sections are included in the score." Numbers stay text, so they are still selectable. The question-by-question answers follow as before.
+- The member's one-click One Page Growth Plan PDF, the screens, and the CIQ PDF are unchanged. No backend, action or schema change (count stays 778).
+
+**Decided (Paxton, 2026-12-16).** Switched-off sections are hidden in the PDF, as on screen (the spec's open question for Jake). The pale tint ring for the shadow.
+
+**Tested.** Five sample PDFs rendered locally from the real builder (advisor with 3 / 2 / 1 / 0 sections on, an accountant with an N/A section and the `"Compliance Factory"` label). Paxton clicked through on the test site with test member 10002 (advisor): the five-section picker, the circles matching the screen, one section off, all off, and the header's Assigned MSM. **Not exercised:** a real accountant member's Growth Plan PDF, still owed in JLathamERT/vfo-edge-functions#763.
+
 ## 2026-12-15 — Suspending a member emails them, behind a switch that ships Off — by Paxton
 
 **Why.** Jake's VFO Workbench card *Email members when their membership is suspended* (Portal Backlog #94) and its spec: a member switched to Suspended was never told, so they didn't know their revenue shares were being held or how to fix it. Jake asked for a warning before suspending, friendly wording like the missed-payment email, and a switch kept Off until he has checked it.

@@ -38,6 +38,7 @@ import { MemberEditProfileSkeleton, MemberProfileDetailsSkeleton, MemberTabSkele
 import { CORPORATE_TYPES, leadMemberNumberOf, findLeadMember } from '../components/shared/corporateMember'
 import { formatDate } from '../lib/dates'
 import MemberBrandingCard from '../components/shared/MemberBrandingCard'
+import MultiValueInput from '../components/shared/MultiValueInput'
 import MemberProfileDetails, { PayoutStatusLine } from '../components/shared/MemberProfileDetails'
 import ImageCropModal from '../components/admin/ImageCropModal'
 import PasswordInput from '../components/shared/PasswordInput'
@@ -270,7 +271,10 @@ export default function MemberPortal() {
 // member_self_profile_save (the member's own row only; revenue decision, status
 // and the rest stay admin-owned); Branding saves through member_branding_save.
 // The form to fill from a profile row.
-const editForm = p => ({ email: p.email || '', preferred_name: p.preferred_name || '', trading_name: p.trading_name || '', website_url: p.website_url || '' })
+const editForm = p => ({
+  email: p.email || '', preferred_name: p.preferred_name || '', trading_name: p.trading_name || '', website_url: p.website_url || '',
+  extra_company_names: p.extra_company_names || [], extra_website_urls: p.extra_website_urls || [],
+})
 
 function MemberEditProfile({ member, onSaved }) {
   // Drawn at once from the Profile page's last load (memberportalprofile:<n>, the
@@ -314,7 +318,10 @@ function MemberEditProfile({ member, onSaved }) {
   async function save() {
     setSaving(true); setStatus('')
     try {
-      const payload = { email: form.email, preferred_name: form.preferred_name, trading_name: form.trading_name, website_url: form.website_url }
+      const payload = {
+        email: form.email, preferred_name: form.preferred_name, trading_name: form.trading_name, website_url: form.website_url,
+        extra_company_names: form.extra_company_names, extra_website_urls: form.extra_website_urls,
+      }
       if (photoPreview) payload.headshot_base64 = photoPreview.split(',')[1]
       await callApi('member_self_profile_save', payload)
       setPhotoPreview(null)
@@ -360,11 +367,19 @@ function MemberEditProfile({ member, onSaved }) {
 
       <ProfileCard icon="building" title={'Contact & Company'}>
         <FormGrid min={240}>
-          <div><label style={labelStyle}>Company Name</label><input value={form.trading_name} onChange={e => update('trading_name', e.target.value)} style={inputStyle} /></div>
+          <MultiValueInput label="Company Name" noun="company name" addLabel="+ Add Company Name"
+            main={form.trading_name} onMainChange={v => update('trading_name', v)}
+            extras={form.extra_company_names} onExtrasChange={v => update('extra_company_names', v)}
+            inputStyle={inputStyle} labelStyle={labelStyle} />
           <div><label style={labelStyle}>Preferred Name (optional)</label><input value={form.preferred_name} onChange={e => update('preferred_name', e.target.value)} maxLength={60} placeholder="If different from your first name" style={inputStyle} /></div>
           <div><label style={labelStyle}>Work email (emails sent here)</label><input value={form.email} onChange={e => update('email', e.target.value)} type="email" style={inputStyle} /></div>
           <div><label style={labelStyle}>Personal email (not emailed)</label><input value={row.personal_email || ''} readOnly title="Ask the VFO team to change this" style={formReadOnly} /></div>
-          <div style={{ gridColumn: '1 / -1' }}><label style={labelStyle}>Website</label><input value={form.website_url} onChange={e => update('website_url', e.target.value)} placeholder="https://example.com" style={inputStyle} /></div>
+          <div style={{ gridColumn: '1 / -1' }}>
+            <MultiValueInput label="Website" noun="website" addLabel="+ Add Website" placeholder="https://example.com"
+              main={form.website_url} onMainChange={v => update('website_url', v)}
+              extras={form.extra_website_urls} onExtrasChange={v => update('extra_website_urls', v)}
+              inputStyle={inputStyle} labelStyle={labelStyle} />
+          </div>
         </FormGrid>
       </ProfileCard>
 

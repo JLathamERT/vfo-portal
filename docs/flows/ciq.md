@@ -1,6 +1,6 @@
 # CIQ flow (Client Intake Questionnaire)
 
-A multi-step intake-and-prioritization process owned by a member, run for each of their clients. Lives entirely within the portal — no external integrations, no email or webhook chaining. *(Line refs re-checked 2026-10-16. Portal licensing L4 — the $25/month Premium client licence and a read-only One Page Plan for the client (the mirrored member's copy was retired 2026-10-20) — is BUILT behind the `ciq_licence` switch (2026-10-16) — flow of record [ciq-licence.md](ciq-licence.md). Within this flow it adds: `ciq_create` / `ciq_add_client_and_create` record the client's $0 CIQ licence row (fail-soft, only while the switch is on), and the admin *Allow Member to Start New CIQs* toggle reads *Member drives CIQ (training complete)* while the switch is on. Unswitched: Client Overview's **CIQ** pill (admin + member, one row per client with a CIQ, opening that client's CIQ — decision 50, `actions/clients/overview-ciq.ts`).)*
+A multi-step intake-and-prioritization process owned by a member, run for each of their clients. Lives entirely within the portal — no external integrations, no email or webhook chaining. *(Line refs re-checked 2026-12-16. Portal licensing L4 — the $25/month Premium client licence and a read-only One Page Plan for the client (the mirrored member's copy was retired 2026-10-20) — is BUILT behind the `ciq_licence` switch (2026-10-16) — flow of record [ciq-licence.md](ciq-licence.md). Within this flow it adds: `ciq_create` / `ciq_add_client_and_create` record the client's $0 CIQ licence row (fail-soft, only while the switch is on), and the admin *Allow Member to Start New CIQs* toggle reads *Member drives CIQ (training complete)* while the switch is on. Unswitched: Client Overview's **CIQ** pill (admin + member, one row per client with a CIQ, opening that client's CIQ — decision 50, `actions/clients/overview-ciq.ts`).)*
 
 ## Trigger
 
@@ -14,7 +14,7 @@ Members can **always view** their CIQs. The `members.ciq_enabled` flag (admin-co
 
 **Triggered on:** mount of `MemberCIQ`.
 
-**Handlers:** [MemberCIQ.jsx:51](src/components/shared/MemberCIQ.jsx) calls `ciq_load_settings`. Then [MemberCIQ.jsx:86-87](src/components/shared/MemberCIQ.jsx) parallels `ciq_load_list` and `load_member_contacts`. **`msm_load_member_clients` is NOT a mount load** — `loadExistingClients` is called lazily from `selectAddMode('existing')`, i.e. only once the user picks **"Existing Client"** in the add dialog.
+**Handlers:** [MemberCIQ.jsx:84](src/components/shared/MemberCIQ.jsx) calls `ciq_load_settings`. Then [MemberCIQ.jsx:125-126](src/components/shared/MemberCIQ.jsx) parallels `ciq_load_list` and `load_member_contacts`. **`msm_load_member_clients` is NOT a mount load** — `loadExistingClients` is called lazily from `selectAddMode('existing')`, i.e. only once the user picks **"Existing Client"** in the add dialog.
 
 **What it does:**
 - `ciq_load_settings` ([actions/ciq/load-settings.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/load-settings.ts)) — reads `members.ciq_enabled, ciq_vfos_managed`.
@@ -25,8 +25,8 @@ Members can **always view** their CIQs. The `members.ciq_enabled` flag (admin-co
 
 The member can either:
 
-- **Create against existing client** → `ciq_create({client_id, member_number})` ([MemberCIQ.jsx:125](src/components/shared/MemberCIQ.jsx) → [actions/ciq/create.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/create.ts)). Inserts a new `client_ciqs` row with `status='draft'`. Runs the start-gate **and** `denyIfNotOwnClient` on the body `client_id` (2026-09-12 — see *Admin vs member access*).
-- **Add a new client + create CIQ at once** → `ciq_add_client_and_create({member_number, first_name, last_name, email, additional_contact})` ([MemberCIQ.jsx:136](src/components/shared/MemberCIQ.jsx) → [actions/ciq/add-client-and-create.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/add-client-and-create.ts)). Inserts `clients`, optional `client_contacts`, and `client_ciqs` in sequence. Since 2026-10-19 (v1014, #636) the form is the shared `AddClientForm` (no phone box): an email already on ANY client → 409 (blocked), the same name under the member → 409 with **Add anyway** (`allow_duplicate_name`); names tidied, the additional contact needs both names.
+- **Create against existing client** → `ciq_create({client_id, member_number})` ([MemberCIQ.jsx:173](src/components/shared/MemberCIQ.jsx) → [actions/ciq/create.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/create.ts)). Inserts a new `client_ciqs` row with `status='draft'`. Runs the start-gate **and** `denyIfNotOwnClient` on the body `client_id` (2026-09-12 — see *Admin vs member access*).
+- **Add a new client + create CIQ at once** → `ciq_add_client_and_create({member_number, first_name, last_name, email, additional_contact})` ([MemberCIQ.jsx:183](src/components/shared/MemberCIQ.jsx) → [actions/ciq/add-client-and-create.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/add-client-and-create.ts)). Inserts `clients`, optional `client_contacts`, and `client_ciqs` in sequence. Since 2026-10-19 (v1014, #636) the form is the shared `AddClientForm` (no phone box): an email already on ANY client → 409 (blocked), the same name under the member → 409 with **Add anyway** (`allow_duplicate_name`); names tidied, the additional contact needs both names.
   - **It writes NO `client_enrollments` row.** The client exists and owns a CIQ, but it is attached to no program enrollment — so it does **not** appear on any program Clients tab in the member portal or the admin MSM tab until an admin links it with `msm_link_existing_client`. **Since 2026-10-12 it is listed on Client Overview → **Unassigned**** (admin Client Overview, `section: 'unassigned'`; the member Client Overview, since 2026-10-19, lists it on **Clients** with *No program yet*), where an admin adds it to a program from the row's **Add to program** dropdown — nothing is assigned automatically (Jake's decision; auto-linking was proposed and rejected). See [client-mirroring.md](client-mirroring.md) §4 for the member tab and the catalog's `client_overview_load` row.
   - `client_ref` is now minted by the shared **`utils/client-ref.ts` `nextClientRef`** (highest existing suffix **+ 1**, zero-padded to three) — the same helper `msm_add_client` uses, so the two paths can no longer disagree. `client_ref` is UNIQUE and a count-based ref collides with a surviving higher number as soon as a non-last client is deleted (gotcha #139).
   - **As of 2026-09-12 this is the ONLY member path to create a client** — `msm_add_client` / `msm_link_existing_client` went ADMIN_ONLY and the member "+ Add Client" button was removed from the program Clients tabs. It always mints a non-PFT ref, so a member cannot create a **Partnership Fast Track** accountant at all. See [msm-tracking.md](msm-tracking.md#member-side-view).
@@ -35,7 +35,7 @@ The member can either:
 
 **Trigger:** member clicks a CIQ in the list.
 
-**Handlers:** [MemberCIQ.jsx:147-149](src/components/shared/MemberCIQ.jsx) parallels three reads:
+**Handlers:** [MemberCIQ.jsx:191-193](src/components/shared/MemberCIQ.jsx) parallels three reads:
 - `ciq_load({ciq_id})` ([actions/ciq/load.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/load.ts)) — joins `client_ciqs`, `clients`, `ciq_answers` (the answer key/value pairs).
 - `ciq_load_priorities({ciq_id})` ([actions/ciq/load-priorities.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/load-priorities.ts)) — reads `ciq_priorities`.
 - `ciq_load_priority_snapshots({ciq_id})` ([actions/ciq/load-priority-snapshots.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/load-priority-snapshots.ts)) — reads `ciq_priority_snapshots`.
@@ -44,13 +44,13 @@ The member can either:
 
 **Trigger:** the member clicks **"Save Draft"** (`saveAnswers`). **There is NO auto-save** — no blur handler, no debounce, no interval; answers live in component state until a save button is pressed, so a closed tab loses them. The finalize path saves first, so the only unsaved-work window is abandoning the form mid-edit.
 
-**Handler:** `ciq_save({ciq_id, answers})` ([MemberCIQ.jsx:166, 179](src/components/shared/MemberCIQ.jsx) → [actions/ciq/save.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/save.ts)). Upserts `ciq_answers` rows by `(ciq_id, question_key)`.
+**Handler:** `ciq_save({ciq_id, answers})` ([MemberCIQ.jsx:209, 222](src/components/shared/MemberCIQ.jsx) → [actions/ciq/save.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/save.ts)). Upserts `ciq_answers` rows by `(ciq_id, question_key)`.
 
 ## Step 5 — Mark CIQ complete
 
 **Trigger:** member clicks the **"Finalize CIQ"** button, then confirms in the dialog with **"Finalize CIQ Diagnostic"**. (There is no button labelled "Complete CIQ".)
 
-**Handler:** `ciq_save` (final write of any pending answers) followed by `ciq_complete({ciq_id})` ([MemberCIQ.jsx:179-180](src/components/shared/MemberCIQ.jsx) → [actions/ciq/complete.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/complete.ts)).
+**Handler:** `ciq_save` (final write of any pending answers) followed by `ciq_complete({ciq_id})` ([MemberCIQ.jsx:222-223](src/components/shared/MemberCIQ.jsx) → [actions/ciq/complete.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/complete.ts)).
 
 `ciq_complete` UPDATEs `client_ciqs.status='completed'`, `client_ciqs.completed_at=now()`. The status CHECK constraint is the only DB-level validation — `'completed'` is the only valid alternate value to `'draft'`.
 
@@ -93,19 +93,19 @@ The body is `MemberCIQ.jsx` with the **`client` prop**, which locks it to that o
 
 **Trigger:** the priorities phase of the UI surfaces all CIQ-derived items as draggable / decision-tagged cards. Each item has a `decision` field constrained by DB CHECK to `'drop'`, `'park'`, or `'prioritize'`.
 
-**Handler:** `ciq_save_priorities({ciq_id, priorities})` ([MemberCIQ.jsx:431](src/components/shared/MemberCIQ.jsx) → [actions/ciq/save-priorities.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/save-priorities.ts)). Upserts `ciq_priorities` rows.
+**Handler:** `ciq_save_priorities({ciq_id, priorities})` ([MemberCIQ.jsx:517](src/components/shared/MemberCIQ.jsx) → [actions/ciq/save-priorities.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/save-priorities.ts)). Upserts `ciq_priorities` rows.
 
 ## Step 7 — Save snapshot (immutable history)
 
 **Trigger:** every priority save also writes an immutable JSONB snapshot.
 
-**Handler:** `ciq_save_priority_snapshot({ciq_id, snapshot, saved_by})` ([MemberCIQ.jsx:433](src/components/shared/MemberCIQ.jsx) → [actions/ciq/save-priority-snapshot.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/save-priority-snapshot.ts)). INSERTs into `ciq_priority_snapshots` (append-only — there is no update or delete handler).
+**Handler:** `ciq_save_priority_snapshot({ciq_id, snapshot, saved_by})` ([MemberCIQ.jsx:519](src/components/shared/MemberCIQ.jsx) → [actions/ciq/save-priority-snapshot.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/save-priority-snapshot.ts)). INSERTs into `ciq_priority_snapshots` (append-only — there is no update or delete handler).
 
-The snapshot list is reloaded after each save via `ciq_load_priority_snapshots` ([MemberCIQ.jsx:438](src/components/shared/MemberCIQ.jsx)).
+The snapshot list is reloaded after each save via `ciq_load_priority_snapshots` ([MemberCIQ.jsx:524](src/components/shared/MemberCIQ.jsx)). The snapshots are shown on the **CIQ History** page (Step 11).
 
 ## Step 8 — Mark priorities complete
 
-**Trigger:** member clicks **"Save & Continue to One Page Plan →"** ([MemberCIQ.jsx:505](src/components/shared/MemberCIQ.jsx)) — it saves the priorities, completes them, and switches the view to the One Page Plan. (There is no button labelled "Complete Priorities".)
+**Trigger:** member clicks **"Save & Continue to One Page Plan →"** ([MemberCIQ.jsx:602](src/components/shared/MemberCIQ.jsx)) — it saves the priorities, completes them, and switches the view to the One Page Plan. (There is no button labelled "Complete Priorities".)
 
 **Handler:** `ciq_complete_priorities({ciq_id})` ([actions/ciq/complete-priorities.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/complete-priorities.ts)). UPDATEs `client_ciqs.priorities_completed_at=now()`. Note: this is a separate timestamp from `completed_at` — a CIQ can be marked "done" with answers but priorities still pending.
 
@@ -119,13 +119,13 @@ Once priorities are completed, the One Page Plan view (`ciqView === 'onePagePlan
 
 **Handlers:**
 - `ciq_set_accountability({ciq_id, enabled})` ([actions/ciq/set-accountability.ts](C:/vfo-edge-functions/supabase/functions/vfo-admin-api/actions/ciq/set-accountability.ts)) — UPDATEs `client_ciqs.accountability_mode`. AUTH; admin + member.
-- `ciq_save_priorities` — the existing upsert, now also persisting `progress_status`. Each control click sends a single-item array (optimistic local update, revert on error). Controls render only on the live "Latest Version", never on historical snapshots.
+- `ciq_save_priorities` — the existing upsert, now also persisting `progress_status`. Each control click sends a single-item array (optimistic local update, revert on error). The One Page Plan always shows the live plan (its Latest Version / History pills were removed 2026-12-16); past versions are on CIQ History (Step 11), which never shows these controls.
 
 No snapshots are written for progress updates (snapshots stay tied to the Prioritize step). No notifications/cron — unlike the Growth Plan accountability feature this mirrors.
 
 ## Step 10 — Save as PDF (2026-12-14, Portal Backlog #44)
 
-A **Save as PDF** button (`shared/PdfExportButton.jsx`, the Export button's look; "PDF" on a phone) sits in the One Page Plan's "Latest Version" row, beside Update Progress. Admin and the owning member only: it is inside the `!readOnly` block, so a mirrored member never sees it (a UI rule, not a security line: the mirror can already read every section on screen). Tax planners and specialists never get the CIQ tab.
+A **Save as PDF** button (`shared/PdfExportButton.jsx`, the Export button's look; "PDF" on a phone) sits in the One Page Plan's top row, beside Update Progress. Admin and the owning member only: it is inside the `!readOnly` block, so a mirrored member never sees it (a UI rule, not a security line: the mirror can already read every section on screen). Tax planners and specialists never get the CIQ tab.
 
 - **The window** "Save CIQ as PDF" ticks sections in this order: Diagnostic answers, Report, Prioritization decisions, One Page Plan (latest version), One Page Plan history. The first time only One Page Plan is ticked; after that the picks are remembered per browser in `localStorage` `vfo-pdf-sections:ciq`. Download is grey with nothing ticked; an error shows in the window and it stays open.
 - **The file** is made in the browser and saved at once (no print dialog): `CIQ - {client first last} - {YYYY-MM-DD}.pdf`. Header: the VFO Services logo (2026-12-15), then the client, "working with {member}", the plan date, and "Powered by VFO Services" when the CIQ is VFOS-managed. Each section starts a new page; every page has "Generated {date}" and "Page X of Y".
@@ -133,6 +133,15 @@ A **Save as PDF** button (`shared/PdfExportButton.jsx`, the Export button's look
 - **Second copy, keep in step:** `shared/ciqPdf.js` holds a copy of the questionnaire wording and keys and of the Report rows from `MemberCIQ.jsx`. A question or Report row changed on screen must be changed there too.
 - **The client's copy** is on the client portal's My One Page Plan: see [ciq-licence.md](ciq-licence.md).
 - Builder: `src/lib/exportPdf.js` (the page writer; jsPDF loaded by a dynamic import on the first click, so it is never in the main bundle; every string goes through `pdfText()` because the PDF font draws Latin-1 only, so dashes, curly quotes and arrows become plain ones).
+
+## Step 11 — CIQ History (2026-12-16, Portal Backlog #104)
+
+The CIQ hub (`ciqView === 'chooser'`) has a fifth card, **CIQ History** (accent `#5a6b85`, the Growth History card's). Like One Page Plan, it is locked with "Complete Prioritize first" until `client_ciqs.priorities_completed_at` is set; then it reads "N saved versions" (no status when there are none) and opens `ciqView === 'history'`, the page in [shared/CiqHistory.jsx](src/components/shared/CiqHistory.jsx), laid out like Growth Plan › Growth History.
+
+- **The page:** the CIQ Menu bar, a hero ("CIQ History"), and one **Past Versions** card listing every `ciq_priority_snapshots` row, newest first: date and time, "Saved by" (the stored text as is, which on older rows can be a member number), and "N immediate · N parked". A row opens in place (several can be open) to show its Immediate (`decision='prioritize'`, not completed) and Parked (`decision='park'`) items, labelled by the One Page Plan's rules. No progress controls.
+- **Save as PDF per version:** each open row has a one-click Save as PDF (`saveClientPlanPdf` in `shared/ciqPdf.js`, the same file the client's My One Page Plan uses: "One Page Plan for {client}", "working with {member}", "Version from {date}", Immediate and Parked only). Admin and the owning member only; a mirrored member (`readOnly`) sees the versions but no button (Paxton 2026-12-16, matching Step 10).
+- **Data:** the snapshots MemberCIQ already loaded when the CIQ opened (`ciq_load_priority_snapshots`, fenced by `denyIfNotOwnOrMirroredCiq`), so the page has no load of its own. Nothing new on the server.
+- The client portal's My One Page Plan (`OnePagePlanView.jsx`) is unchanged and keeps its own Latest Version / History pills ([ciq-licence.md](ciq-licence.md)).
 
 ## Tables touched
 

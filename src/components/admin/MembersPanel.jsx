@@ -53,6 +53,7 @@ import { DISCUSSING_DAYS, isGoneStatus, isStillDiscussing, memberStatusText, swi
 import PhoneInput from '../shared/PhoneInput'
 import MemberBrandingCard from '../shared/MemberBrandingCard'
 import MemberProfileDetails from '../shared/MemberProfileDetails'
+import MultiValueInput from '../shared/MultiValueInput'
 import StripeAccountField from '../shared/StripeAccountField'
 import { STATUS_COLORS, STANDING_COLORS, statusColor } from '../shared/statusColors'
 import PauseMemberModal from './PauseMemberModal'
@@ -356,8 +357,8 @@ const MEMBER_EXPORT_COLUMNS = [
   { header: 'Leave Date', value: m => exportDate(m.leave_date), default: false },
   { header: 'VFO Certified', value: m => exportDate(m.vfo_certified_date), default: false },
   { header: 'VFO Accredited', value: m => exportDate(m.vfo_accredited_date), default: false },
-  { header: 'Trading Name', value: m => m.trading_name || '', default: false },
-  { header: 'Website', value: m => m.website_url || '', default: false },
+  { header: 'Trading Name', value: m => [m.trading_name, ...(m.extra_company_names || [])].filter(Boolean).join('; '), default: false },
+  { header: 'Website', value: m => [m.website_url, ...(m.extra_website_urls || [])].filter(Boolean).join('; '), default: false },
   { header: 'Introduced By #', value: m => m.introduced_by_member_number || '', default: false },
 ]
 // The Connections column (Jake 2026-12-03): everyone a member is paired with in
@@ -487,7 +488,8 @@ function MemberDirectoryView({
   const inputStyle = formInput
 
   const searched = memberSearch
-    ? displayMembers.filter(m => m.name?.toLowerCase().includes(memberSearch) || m.plugin_member_number?.toLowerCase().includes(memberSearch))
+    ? displayMembers.filter(m => m.name?.toLowerCase().includes(memberSearch) || m.plugin_member_number?.toLowerCase().includes(memberSearch)
+      || [m.trading_name, ...(m.extra_company_names || [])].some(c => (c || '').toLowerCase().includes(memberSearch)))
     : displayMembers
   const filteredMembers = searched.filter(m => matchesFilter(m, filterGroups, listFilter))
 
@@ -512,7 +514,7 @@ function MemberDirectoryView({
         <>
           <ListHeader title={listTitle} count={filteredMembers.length} action={<ExportButton title={listTitle} columns={memberExportColumns(memberConnections, allMembers)} rows={sortMembers(searched, listSort)} filterGroups={filterGroups} filterValue={listFilter} />} />
           <div style={{ display: 'flex', gap: '10px', marginBottom: '16px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <input type="search" name="search" autoComplete="off" placeholder="Search by name or number..." style={listSearchStyle} onChange={e => setMemberSearch(e.target.value.toLowerCase())} value={memberSearch} />
+            <input type="search" name="search" autoComplete="off" placeholder="Search by name, number or company..." style={listSearchStyle} onChange={e => setMemberSearch(e.target.value.toLowerCase())} value={memberSearch} />
             <ListFilterButton groups={filterGroups} value={listFilter} onChange={setListFilter} />
             <SortSelect value={listSort} onChange={setListSort} options={MEMBER_SORT_OPTIONS} />
           </div>
@@ -1372,10 +1374,10 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                   <label style={labelStyle}>Bio</label>
                   <textarea value={profile.bio || ''} onChange={e => update('bio', e.target.value)} rows={5} placeholder="A short professional biography for this member." style={{ ...inputStyle, resize: 'vertical' }} />
                 </div>
-                <div>
-                  <label style={labelStyle}>Website URL</label>
-                  <input value={profile.website_url || ''} onChange={e => update('website_url', e.target.value)} placeholder="https://example.com" style={inputStyle} />
-                </div>
+                <MultiValueInput label="Website URL" noun="website" addLabel="+ Add Website" placeholder="https://example.com"
+                  main={profile.website_url} onMainChange={v => update('website_url', v)}
+                  extras={profile.extra_website_urls} onExtrasChange={v => update('extra_website_urls', v)}
+                  inputStyle={inputStyle} labelStyle={labelStyle} />
               </div>
             </div>
           </ProfileCard>
@@ -1389,7 +1391,12 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
             </div>
             {(isAccountant || isAdvisor) && (
               <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
-                <div style={{ flex: 1, minWidth: '200px' }}><label style={labelStyle}>Company Name</label><input value={profile.trading_name || ''} onChange={e => update('trading_name', e.target.value)} style={inputStyle} /></div>
+                <div style={{ flex: 1, minWidth: '200px' }}>
+                  <MultiValueInput label="Company Name" noun="company name" addLabel="+ Add Company Name"
+                    main={profile.trading_name} onMainChange={v => update('trading_name', v)}
+                    extras={profile.extra_company_names} onExtrasChange={v => update('extra_company_names', v)}
+                    inputStyle={inputStyle} labelStyle={labelStyle} />
+                </div>
               </div>
             )}
             <div style={{ display: 'flex', gap: '12px', marginBottom: '0', flexWrap: 'wrap' }}>

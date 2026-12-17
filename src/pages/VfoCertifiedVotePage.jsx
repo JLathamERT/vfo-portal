@@ -7,7 +7,8 @@ import { formatDate } from '../lib/dates'
 // Opening it records the vote at once: no sign-in and no confirm click (the spec's
 // one-click design, kept by Paxton 2026-12-15). The server reads everything from
 // the token; this page only shows the answer. One call per page open, even under
-// React StrictMode's double effect (the ref).
+// React StrictMode's double effect (the ref). A link from an earlier round of the
+// vote answers 'superseded' and records nothing (round 2 updates, 2026-12-16).
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://ejpsprsmhpufwogbmxjv.supabase.co/functions/v1/vfo-admin-api'
 const WORD = { yes: 'Yes', no: 'No' }
@@ -32,6 +33,8 @@ function view(res) {
       return { kind: 'info', title: 'Already voted', message: `You already voted ${WORD[res.vote] || ''} on ${formatDate(res.voted_at) || 'an earlier date'} for ${who}'s VFO Certified nomination. Nothing has changed.` }
     case 'closed':
       return { kind: 'info', title: 'Voting has closed', message: `Voting on ${who}'s VFO Certified nomination has closed. Nothing has changed.` }
+    case 'superseded':
+      return { kind: 'info', title: 'A newer vote has started', message: 'Please use the links in the latest email. Nothing was recorded from this link.', link: portal }
     case 'expired':
       return { kind: 'bad', title: 'This link has expired', message: 'Vote links work for 30 days. You can still vote in the portal.', link: portal }
     case 'busy':
