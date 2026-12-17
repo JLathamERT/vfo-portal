@@ -24,6 +24,26 @@
 
 ---
 
+## Credit notes by calendar year *(2026-12-17, GitHub Issue 780; Paul + Jake)*
+
+A member's credit note runs **January to December of one calendar year**, whatever their renewal date, and is never carried into the next year. It is entered on **Membership Fees → Credit Notes** (advisor and accountant pages alike): pick the year, the member, the whole-dollar amount and an optional reason. One credit per member per year; **Change** replaces it, **Remove** takes it away (the record is kept, `removed_at`), and every year stays listed under its year. Table `member_credit_notes` ([tables/membership-fees.md](../tables/membership-fees.md)); actions `membership_credit_notes_load` / `_note_save` / `_note_remove` (Accounting grant). The Set Up Membership and *Edit next year's terms* forms no longer take a credit: **a plan always holds the full price**, and old pages that still send one are ignored.
+
+**How it comes off** (`utils/membership-credit-notes.ts`, `applyMemberCredits`, the one place the sum lives):
+- Each calendar month carries a twelfth of the year's credit in whole dollars, the odd dollars on December. A payment covering several months (a catch-up) carries their twelfths; an annual payment carries the year's whole credit.
+- A month already paid at a higher price is made up on the next payment still to be taken that year (Paul: January paid, then February takes two months).
+- A payment never goes below $0: what it cannot take moves to the next one. Whatever is left when the year's payments run out is not paid out (a member who leaves loses the rest).
+- Only `scheduled` payments change; `credit_applied` holds the part the credit covers. Paid, clearing, missed, waived and canceled payments are never touched.
+- A credit bigger than the member's annual price is refused: the member moves up to Fusion for the year instead (Paul).
+- Not for month-to-month VFO Associate / Financial Collaborator plans, Growth Credit plans, or plans tracked on the old system (their payments are typed in as the old system charges them). A credit for a member with no plan here is kept on record only.
+
+**When it runs:** on every save or removal, when a plan starts (`activate.ts`) or renews (sweep pass 1, built at the full price first), and every night for every member with a credit this year or next (sweep **pass 1b**, before anything is charged), so any path that writes payments is put right before they are taken.
+
+**Emails** (wording approved by Jake, 2026-12-17; Draft mode, To the member with the renewal notice's Cc and Bcc; never for a plan tracked on the old system, in Growth Credits or month to month; `utils/membership-credit-note-email.ts`): `MEMBERSHIP_credit_note_confirmed` when a credit is saved or changed and payments are left that year, listing each one; `MEMBERSHIP_credit_note_ending` in December (sweep pass 1b, business hours, once per credit, `ending_notice_sent_at`) to a monthly member with no credit for the next year, quoting January's full amount. **Removing a credit sends nothing** (Jake). The renewal notice has a line saying the price is the full price and credit notes are agreed per calendar year.
+
+**Quoted prices:** the renewal notice, the next-year terms email and the renewal pass all use the **full** price now (#506: still three places, all full). The invoice's *Credit Note* line is the credit the year's payments carry.
+
+**Live data at release:** the two plans holding a credit in the old field (Diron Insley 59073, $6,000; Todd Villarrubia 59376, $2,400; both 2026 credits, their 2027 payments already at full price) get a 2026 record each, and their plan fields `credit_note`, `credit_note_memo` and `next_year_credit_note` are cleared, with `net_annual` set to the full price.
+
 ## Card fee waived *(2026-12-17, Jake)*
 
 `members.membership_card_fee_waived` is the only thing that decides the 2.9% + $0.30 on a membership

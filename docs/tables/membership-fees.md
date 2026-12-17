@@ -24,7 +24,7 @@ blocked a new one (gotcha #283) *(v: 2026-11-19)*.
 | `category` | `'advisor'` \| `'accountant'` — which Accounting panel owns it |
 | `advisor_model` | snapshot. It decided the card fee until 2026-12-17; now `members.membership_card_fee_waived` does, and nothing charges by this |
 | `frequency` | `'monthly'` \| `'annual'` |
-| `annual_amount` / `credit_note` / `credit_note_memo` / `net_annual` | terms; credit is FIRST-YEAR only |
+| `annual_amount` / `credit_note` / `credit_note_memo` / `net_annual` | terms. Since 2026-12-17 always the full price: `credit_note` stays 0 and `net_annual` = `annual_amount`. Credits are in `member_credit_notes` |
 | `per_pull_amount` | whole-dollar charge per pull (round half up), computed at plan-save |
 | `charge_day` | 1–15 (annual plans store 15). **TWO writers as of 2026-08-21 / v776 — which one filled it decides how the plan bills, and the column itself is the only record of that.** *Pay-derived (the original):* `activate.ts` stamps it from the day the member actually paid at the setup link. *Admin-entered (monthly transfers):* `plan-save.ts` writes it from the form — the day the member has always paid on — and `activate.ts` then **defers** to it instead of re-deriving (`chargeDayOut`). plan-save writes it **unconditionally** as `isTransfer && frequency === 'monthly' ? day : null`, so an edit to annual or away from transfer CLEARS it; it is **REQUIRED** on monthly transfers (400 *"Charge day must be a whole number between 1 and 15"*). **On a monthly transfer, NULL vs non-NULL is the switch between two billing models** — non-NULL = save-only link + the whole year scheduled on that day + catch-up folded into the first scheduled charge; NULL = the legacy pay-at-the-link model (`transferLinkPulls`). `transferDaySchedule()` returning null IS that switch, and nothing on screen announces which mode a plan is in, so **a missed backfill or an omitted form key silently selects the old money behaviour** (gotcha **#429**). All 15 live transfer plans were backfilled non-NULL on 2026-08-21 |
 | `start_date` | date of first payment (provisional = creation date until they pay) |
@@ -38,7 +38,7 @@ blocked a new one (gotcha #283) *(v: 2026-11-19)*.
 | `setup_token` / `setup_email_sent_at` | the /membership-pay link (doubles as the update-method link once active) |
 | `setup_reminder_sent_at` / `setup_stalled_notified_at` | **2026-09-15**, migration `20260915170000`. One-shot guards for the setup-link reminder ladder (pass 5 of the daily sweep, `utils/membership-setup-reminder.ts`): the reminder email 2 business days after `setup_email_sent_at` on a `setup_pending` plan, then the dismissible Tray FYI 2 business days after the REMINDER. NULL = not yet; each tier's query requires NULL so it can never repeat. Neither tier touches `setup_token` / `setup_email_sent_at` / `setup_link_expires_at` |
 | `setup_link_expires_at` | update-method links (ACTIVE plans only) expire 30 days after last emailed; re-stamped by every link emailer + activation; NULL/past = expired (gotcha #241) |
-| `next_year_amount` / `next_year_credit_note` | admin-editable renewal terms, consumed + cleared by the renewal pass |
+| `next_year_amount` / `next_year_credit_note` | admin-editable renewal terms, consumed + cleared by the renewal pass. `next_year_credit_note` is no longer set or read (2026-12-17) |
 | `next_year_member_type` | text, nullable. Added 2026-09-16 (`20260916130000_membership_next_year_member_type.sql`). **The member type the plan renews INTO** — set beside the two amounts by `membership_next_year_save` (trimmed, > 80 chars → 400). The renewal pass writes it to `members.member_type` **+ a `member_type_history` row** (`changed_by='membership-renewal-sweep'`) **only when it differs**, then clears it with the other two. **NULL = keep the current type.** Nothing about the money reads it — the renewal charge is tier-blind. |
 | `termination_fee` / `terminated_at` | set by `membership_terminate` |
 | `prior_payments_made` | transfers only: payments already collected this year under the OLD billing. Admin-entered on the transfer form (0–11) because the system holds no record of them; printed on the catch-up invoice. **REQUIRED on MONTHLY transfers as of 2026-07-31 / v691** (`plan-save.ts` 400s with *"Enter how many payments they already made this year (0-11)"*) — it is now the ONLY schedule input the admin gives; still optional on annual transfers. NULL falls back to `(12 − remaining)` (gotcha #280) |
@@ -102,6 +102,19 @@ sweep index `(status, due_date)`.
 **The bell is action-required and is cleared ONLY by `membership_renewal_meeting_outcome`** — on
 BOTH outcomes, matched on pipeline + `dismissible=false` + `read=false` + `link LIKE %member=N%`.
 Nothing else dismisses it (#179/#224 class). Gotcha **#333**.
+
+## member_credit_notes
+
+*(2026-12-17, migration `20261218130000_member_credit_notes`, GitHub Issue 780.)* One credit note per member per calendar year, entered on Membership Fees → Credit Notes. RLS on, deny-all. [flows/membership-fees.md](../flows/membership-fees.md) *Credit notes by calendar year*.
+
+| Column | Notes |
+|---|---|
+| `member_number` | FK `members` (no cascade: the staging reset deletes it first) |
+| `year` | the calendar year, January to December |
+| `amount` | whole dollars, more than 0 |
+| `reason` | optional text |
+| `created_by` / `created_at`, `updated_by` / `updated_at` | who entered and last changed it |
+| `removed_by` / `removed_at` | set by Remove; the row is kept. One live (not removed) row per member and year (`member_credit_notes_one_per_year`) |
 
 ## member_payment_plan_pauses
 

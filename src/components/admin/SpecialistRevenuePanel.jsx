@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useLayoutEffect } from 'react'
 import { CARD_FEE_COL, CARD_FEE_LABEL } from './cardFeeColumn'
 import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
-import { money, requestDate, RequestRow, MarkReceivedButton, DeleteRequestButton, canDeleteSpecrevRequest, memberShareNote, shareNoteStyle, isHeldLine, isInterCompanyRequest } from './specialistRevenueShared'
+import { money, requestDate, specRevCounts, RequestRow, MarkReceivedButton, DeleteRequestButton, canDeleteSpecrevRequest, memberShareNote, shareNoteStyle, isHeldLine, isInterCompanyRequest } from './specialistRevenueShared'
 import { PENDING_COLOR } from './shareLegState'
 import { AccountingTableSkeleton } from '../shared/Skeleton'
 import { MemberNameLink, SpecialistNameLink } from '../shared/personLinks'
@@ -71,11 +71,11 @@ export default function SpecialistRevenuePanel({ allExperts = [], allMembers = [
   }), [requests, year, month])
 
   // Money totals + the By-member rollup count only requests whose payment has been
-  // received — pending/requested requests are expected money, not real revenue yet.
+  // received (or, from 2027, is clearing: specRevCounts) — pending/requested requests are expected money, not real revenue yet.
   // (The By-specialist list below still shows every request, incl. pending, so you can
   // mark them received.) No-money deal records ('recorded') ride along: every money
   // column on them is 0, so they add deals and nothing else.
-  const receivedFiltered = useMemo(() => filtered.filter(r => r.payment_status === 'received' || r.payment_status === 'recorded'), [filtered])
+  const receivedFiltered = useMemo(() => filtered.filter(r => specRevCounts(r) || r.payment_status === 'recorded'), [filtered])
 
   // Member view: every recipient line across ALL specialists in the period, grouped
   // by recipient (so a member's deals are together no matter which specialist billed).
@@ -140,7 +140,7 @@ export default function SpecialistRevenuePanel({ allExperts = [], allMembers = [
             <span>Specialist</span><span>Date</span><span style={{ textAlign: 'right' }}>Recipients</span><span style={{ textAlign: 'right' }}>Deals</span><span style={{ textAlign: 'right' }}>Member $</span><span style={{ textAlign: 'right' }}>ERT $</span><span style={{ textAlign: 'right' }}>VFOS $</span><span style={{ textAlign: 'right' }}>Gross</span><span style={{ textAlign: 'right' }}>{CARD_FEE_LABEL}</span><span style={{ textAlign: 'right' }}>Status</span>
           </div>
           <div style={{ ...totalsRowStyle, gridTemplateColumns: SPECIALIST_GRID }}>
-            <span style={totalsLabelStyle}>Totals<span style={totalsSubStyle}>{periodLabel} · received + recorded deals</span></span>
+            <span style={totalsLabelStyle}>Totals<span style={totalsSubStyle}>{periodLabel} · received{year >= 2027 ? ' + clearing' : ''} + recorded deals</span></span>
             <span /><span /><span />
             <span style={{ textAlign: 'right' }}>{money(periodMember)}</span>
             <span style={{ textAlign: 'right' }}>{money(periodErt)}</span>
@@ -173,7 +173,7 @@ export default function SpecialistRevenuePanel({ allExperts = [], allMembers = [
             <span>Recipient</span><span>Decision</span><span style={{ textAlign: 'right' }}>Deals</span><span style={{ textAlign: 'right' }}>Member $</span><span style={{ textAlign: 'right' }}>ERT $</span><span style={{ textAlign: 'right' }}>VFOS $</span>
           </div>
           <div style={{ ...totalsRowStyle, gridTemplateColumns: MEMBER_GRID }}>
-            <span style={totalsLabelStyle}>Totals<span style={totalsSubStyle}>{periodLabel} · received + recorded deals</span></span>
+            <span style={totalsLabelStyle}>Totals<span style={totalsSubStyle}>{periodLabel} · received{year >= 2027 ? ' + clearing' : ''} + recorded deals</span></span>
             <span />
             <span style={{ textAlign: 'right' }}>{memberDeals}</span>
             <span style={{ textAlign: 'right' }}>
