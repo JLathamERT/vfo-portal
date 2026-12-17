@@ -6,8 +6,8 @@ import TokenShell from '../components/shared/TokenShell'
 // Card and pays their FIRST membership payment at the Stripe Checkout — the
 // method is saved and future payments auto-charge on the same day each period.
 // (Annual transfers / fully-credited plans have nothing due now: save-only.)
-// Legacy members pay the same on card and ACH (no fee); New Model members see
-// the standard 2.9% + $0.30 gross-up on the card option.
+// The card option shows the standard 2.9% + $0.30 gross-up unless the member's card fee
+// is waived on their profile (the server's `card_fee_applies`).
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://ejpsprsmhpufwogbmxjv.supabase.co/functions/v1/vfo-admin-api'
 

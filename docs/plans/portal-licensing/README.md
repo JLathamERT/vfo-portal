@@ -367,7 +367,7 @@ Gates: `deno check` 0 · action count 567 → 569 · build exit 0 · advisor STR
 
 **What it is, in one line (decision 94):** a new VFO Associate (accountant) or Financial Collaborator (advisor) goes through the same onboarding as a VFO FT accountant up to the signed agreement, is created as a member of the right **member type** — which sets their **Tier 1** portal by itself (L6, `memberTier(member_type)`) — and then pays monthly through the existing **Membership Fees** system like any other member. No new billing system. Nothing changes for the 196 existing FC / Associate members (decision 90).
 
-**Who pays what, every month** (whole dollars, Membership Fees' own card rule: New Model members pay 2.9% + $0.30 by card, bank no fee — decision 85; Create already stamps new accountants `advisor_model='New Model'`):
+**Who pays what, every month** (since 2026-12-17 the card fee is a Yes / No on the member's profile, see flows/membership-fees.md; as planned: whole dollars, Membership Fees' own card rule: New Model members pay 2.9% + $0.30 by card, bank no fee — decision 85; Create already stamps new accountants `advisor_model='New Model'`):
 
 | Member | Membership Fees plan | Invoice / receipt lines | Bank | Card |
 |---|---|---|---|---|

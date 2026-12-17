@@ -229,6 +229,8 @@ export default function MemberProfileDetails({
             <FieldGrid min={360}>
               <Field label="Join Date">{profile.join_date ? formatDate(profile.join_date) : null}</Field>
               {shows('renewal') && <Field label="Renewal Date">{profile.membership_renewal_date ? formatDate(profile.membership_renewal_date) : null}</Field>}
+              {/* Only the admin's profile carries it. */}
+              {typeof profile.membership_card_fee_waived === 'boolean' && <Field label="Membership Card Fee">{profile.membership_card_fee_waived ? 'Waived' : 'Charged'}</Field>}
               {lost && <Field label="Leave Date">{profile.leave_date ? formatDate(profile.leave_date) : null}</Field>}
             </FieldGrid>
             {(profile.vfo_certified_date || profile.vfo_accredited_date) && <>

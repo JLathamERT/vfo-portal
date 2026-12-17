@@ -24,6 +24,26 @@
 
 ---
 
+## Card fee waived *(2026-12-17, Jake)*
+
+`members.membership_card_fee_waived` is the only thing that decides the 2.9% + $0.30 on a membership
+payment made by card: the setup link, the daily run, an overdue payment, a termination fee. Every
+charge site and document reads it through `utils/membership-card-fee.ts` at that moment, so a
+change counts from the next payment. It replaced two rules no screen showed: New Model members, and
+the month to month types.
+
+- **Where:** Edit Profile > *Membership Card Fee* (`CardFeeWaiverControl`, `MembersPanel.jsx`), Yes / No,
+  saved at once by `member_card_fee_waiver_set`. Accounting access to change, any admin to see, never
+  sent to a member. The plan card and Set Up Membership show it.
+- **New members start at No** (charged). A change of member type never changes it, so a member moved
+  to a month to month type keeps what they had.
+- **Can't be read = nothing is charged:** the page says to try again; the daily run skips the plan,
+  bells, and retries the next day. The daily run's Stripe idempotency key leaves the setting out on
+  purpose: a retry of a charge that went through is refused, never charged twice.
+- Membership only. Tax has its own `client_tax_plans.card_fee_waived`.
+
+---
+
 ## Which Stripe account a plan bills on *(2026-09-11, v829)*
 
 Membership fees are one of the three money flows now billed on the **ERT** Stripe account (Elite Resource Team LLC); the other two are Growth Credit purchases and advisor/accountant onboarding. Full rules: [../integrations/stripe.md](../integrations/stripe.md#two-stripe-accounts-2026-09-11). Two of them apply here, and they answer different questions.
@@ -97,9 +117,8 @@ A **collapsed, superadmin-only "Move plans to ERT Stripe"** section at the botto
 - **Terms**: annual membership value + optional FIRST-YEAR credit note; paid monthly or annually.
   Every charge is a **whole dollar** (round half up — $8,000/12 → $667; small yearly drift accepted).
 - **First payment happens at the setup link** (`/membership-pay?token=`). Card or ACH.
-  **Card fee**: Legacy Model members pay face value on both rails (no fee — this system only);
-  New Model members' card payments gross up 2.9% + $0.30 (decided by the plan's `advisor_model`
-  snapshot; untagged members = Legacy). Corporate/untagged members are always advisors.
+  **Card fee**: by card, 2.9% + $0.30 is added unless the member's fee is waived; a bank payment
+  never has one. See "Card fee waived" below. Corporate/untagged members are always advisors.
 - **Charge day** = the day of the first payment when it's the 1st–15th (pay the 8th → the 8th
   forever). Paying after the 15th skips the next month, then bills the 1st (pay Jul 19 → Sep 1…).
   **EXCEPTION — a monthly TRANSFER may carry an admin-entered charge day (1–15), and then that day
@@ -256,7 +275,7 @@ A **collapsed, superadmin-only "Move plans to ERT Stripe"** section at the botto
     JLathamERT/vfo-edge-functions#776 (his answers, then the switch On on live) and #777 (the no-email
     path, not yet tested).
 - **Termination**: "Terminate member" (replaces cancel on active plans) → admin enters a fee →
-  charged to the saved method immediately (whole dollars; New Model card gross-up), remaining
+  charged to the saved method immediately (whole dollars; plus the card fee by card unless waived, stamped on its row), remaining
   scheduled rows voided, plan `terminated`. $0 fee just terminates. A failed fee charge still
   terminates and leaves a `declined` termination row visible for follow-up.
 - **Early termination, 90 days' notice** *(2026-11-20, Tracy's request)*: an ordinary active MONTHLY
@@ -282,7 +301,7 @@ A **collapsed, superadmin-only "Move plans to ERT Stripe"** section at the botto
   owed; when the plan carries missed/declined rows it is "Update Your Payment Method & Pay Now"
   (2026-09-15):** `setup-load` returns `pay_today:true` + `amount` + `arrears_months` from
   `loadPlanArrearsRows` (`utils/membership-arrears-payment.ts`), `setup-checkout` mints `mode=payment`
-  for the arrears total (New Model card gross-up as usual) with **SESSION** `payment_kind=membership_arrears_payment`
+  for the arrears total (plus the card fee as usual) with **SESSION** `payment_kind=membership_arrears_payment`
   + `row_ids`, and **PI** `payment_kind=membership_pull` so the webhook's settle / card-fee /
   invoice-receipt / late-ACH-bounce branches serve it like a sweep pull. `checkout.session.completed`
   → `settleMembershipArrearsPayment`: refreshes the method (`activateMembershipPlan` "refreshed" arm),
@@ -528,12 +547,15 @@ all Draft, all **To** member / **Cc** `tvaldes@elitert.com` / **Bcc** `platham@e
   admin-managed, member-read-only section, the same place signed agreements land. NOT Google
   Drive (unlike MAP 1). Paths recorded on the ledger row; a vault failure logs and never loses
   the already-sent email.
-- The **card fee is mentioned only when charged** (New Model + card). Legacy and every ACH payer
+- The **card fee is mentioned only when charged**. A waived member and every ACH payer
   see no fee wording anywhere — rows, footnote, breakdown box, email sentence and the schedule
   line's fee clause all omit. The figure shown is read from
   `member_payment_schedule.card_processing_fee`, stamped at settle time from Stripe's
   `amount_received` (the same convention as every other pipeline) — not re-derived. On a $1,500
   pull that is **$45.11**, charged as $1,545.11, netting ERT exactly $1,500 (gotcha #281).
+- **Each paid row on the invoice shows the fee THAT payment carried** (2026-12-17, #851): the
+  stamp on its row, shown once when one charge covered several rows. The notes about future
+  payments follow the member's setting now (`futureFee`), so the two can differ right after a change.
 - **EVERY member-facing COUNT IS IN MONTHS, NOT LEDGER ROWS (2026-07-31, v691, gotcha #316).**
   A catch-up row spans several months, so `rowsThisYear.length` stopped meaning "payments
   remaining" — it made the invoice say 6 where the setup email said 7 and ended the membership
@@ -888,7 +910,7 @@ Made by Create on a Tier 1 onboarding ([advisor-accountant-onboarding.md](adviso
 
 **What `tier1_monthly` changes in the sweep and the handlers:**
 - **Pass 0** (renewal notice) skips the plan. **Pass 1** rolls it into the next twelve months at the SAME price on its own day — no email, no next-year terms (decision 98).
-- **Pass 3** charges it like any plan, with the card fee keyed on the plan stamp (decision 103 — its members are Legacy Model), Stripe text `tier1PlanStripeDescription` (*ERT Membership + VFO Portal Licence ($25) - <type> - (<member#>) <name> - <Month YYYY>*; connected *VFO Portal Licence ($25) - VFO Associate (Advisor Partnership) - …* + *- paid by (<#>) <advisor>*) and `metadata[vfo_portal_licence_cents]` + `metadata[tier1]=1`. Receipt `MEMBERSHIP_receipt_email|monthly|tier1` (or `|tier1_advisor_pays`) with the two lines and no *Payment X of Y*; when the advisor pays, failure email `MEMBERSHIP_payment_failed|tier1_advisor_pays`. Arrears handling is the usual one (decision 93).
+- **Pass 3** charges it like any plan, with the card fee by the member's profile setting (by the plan stamp until 2026-12-17, decision 103), Stripe text `tier1PlanStripeDescription` (*ERT Membership + VFO Portal Licence ($25) - <type> - (<member#>) <name> - <Month YYYY>*; connected *VFO Portal Licence ($25) - VFO Associate (Advisor Partnership) - …* + *- paid by (<#>) <advisor>*) and `metadata[vfo_portal_licence_cents]` + `metadata[tier1]=1`. Receipt `MEMBERSHIP_receipt_email|monthly|tier1` (or `|tier1_advisor_pays`) with the two lines and no *Payment X of Y*; when the advisor pays, failure email `MEMBERSHIP_payment_failed|tier1_advisor_pays`. Arrears handling is the usual one (decision 93).
 - **Pass 3b (new):** an active plan whose `ending_on` has passed → `terminated` (as Terminate leaves one, no fee). Since 2026-11-20 the pass also closes Early-terminated ordinary plans, but only once nothing is still owed or clearing (*Early termination* above); a `tier1_monthly` plan still closes on the date alone.
 - **Pass 3c (new):** the $25 transfer backstop (below).
 - **End membership (30 days' notice)** — `membership_end_with_notice` (AUTH + `TAB_ACTIONS.accounting`, `actions/membership/end-with-notice.ts`): claims `ending_on` = today (ET) + 30 days and `auto_renew=false` first (two clicks cannot both run), cancels every scheduled row due after it (rows due on or before are still collected), drafts `MEMBERSHIP_end_of_membership|tier1` with the final-payment line. Refuses a plan that is not `tier1_monthly`, not active, or already ending.

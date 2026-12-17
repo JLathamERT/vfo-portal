@@ -181,6 +181,8 @@ function transferDaySchedule(basisIso, renewalIso, day, remaining) {
 // (backend TIER1_PAYING_MEMBER_TYPES, constants/member-tiers.ts).
 const TIER1_PAYING_TYPES = ['Financial Collaborator', 'VFO Associate (Direct)', 'VFO Associate (Advisor)']
 const PORTAL_LICENCE = 25
+// What a card is charged when the fee is not waived (the backend's 2.9% + $0.30 gross-up).
+const withCardFee = base => Math.round((base + 0.30) / (1 - 0.029) * 100) / 100
 
 function parseMoney(v) {
   const n = parseFloat(String(v ?? '').replace(/[,$]/g, ''))
@@ -208,15 +210,18 @@ function fmtMonthYear(dateIso) {
 // authority: it survives a pause, which stretches a membership year past 12
 // calendar months and would push late rows into the next 12-month window. Rows
 // written before year_start existed (legacy) still fall back to that window,
-// anchored on the earliest due date. Returns oldest → newest.
+// anchored on the earliest due date. A termination fee carries no year_start either: it goes
+// in the year it was charged in. Returns oldest → newest.
 function bucketByYear(schedule) {
   if (!schedule.length) return []
+  const starts = [...new Set(schedule.map(r => r.year_start ? String(r.year_start).slice(0, 10) : '').filter(Boolean))].sort()
   const firstDue = String(schedule[0].due_date).slice(0, 10)
   const groups = new Map()
   for (const row of schedule) {
     const due = String(row.due_date).slice(0, 10)
     const ys = row.year_start ? String(row.year_start).slice(0, 10) : null
-    const key = ys || addMonthsIso(firstDue, Math.max(0, Math.floor(monthsDiff(firstDue, due) / 12)) * 12)
+    const feeYear = row.kind === 'termination_fee' && starts.length ? starts.filter(s => s <= due).pop() || starts[0] : null
+    const key = ys || feeYear || addMonthsIso(firstDue, Math.max(0, Math.floor(monthsDiff(firstDue, due) / 12)) * 12)
     if (!groups.has(key)) groups.set(key, { start: key, end: due, rows: [] })
     const g = groups.get(key)
     if (due > g.end) g.end = due
@@ -477,7 +482,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
   // A row's face value: amount_due is only what the card / bank pays once a Money
   // Mapping balance has paid part of it (mm_applied, 2026-10-30).
   const faceOf = r => Number(r.amount_due || 0) + Number(r.mm_applied || 0)
-  const payable = currentRows.filter(r => (faceOf(r) > 0 || (plan.paid_with_gc && r.kind === 'membership'))
+  const payable = currentRows.filter(r => r.kind !== 'termination_fee' && (faceOf(r) > 0 || (plan.paid_with_gc && r.kind === 'membership'))
     && !(plan.ending_on && r.status === 'canceled'))
   const paidCount = payable.filter(r => r.status === 'paid').length
   const missedCount = currentRows.filter(r => r.status === 'missed' || r.status === 'declined').length
@@ -625,7 +630,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
         : plan.tracking_only
         ? `End ${plan.member_name}'s membership? The remaining scheduled payments are canceled and it will not renew. Nothing is charged or emailed.`
         : fee > 0
-        ? `Terminate ${plan.member_name}'s membership and charge a ${money(roundDollar(fee))} termination fee to their ${plan.payment_method_type === 'ach' ? 'bank account' : 'card'} on file right now?`
+        ? `Terminate ${plan.member_name}'s membership and charge a ${money(roundDollar(fee))} termination fee${plan.payment_method_type === 'card' && !m.membership_card_fee_waived ? ` (${money(withCardFee(roundDollar(fee)))} with the card fee)` : ''} to their ${plan.payment_method_type === 'ach' ? 'bank account' : 'card'} on file right now?`
         : `Terminate ${plan.member_name}'s membership with no termination fee? Remaining scheduled payments are voided.`)
     if (!res) return
     if (res.fee_status === 'declined') setMsg({ tone: 'amber', text: `Plan terminated, but the fee charge FAILED: ${res.fee_error || 'declined'}. The declined fee row stays in the grid for follow-up.` })
@@ -796,6 +801,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
             {payerNumber ? ` · Paid by ${payerName ? `${payerName} (${payerNumber})` : payerNumber}, Advisor Partner` : ''}
             {Number(plan.credit_note) > 0 ? ` · Credit note ${money(plan.credit_note)}` : ''}
             {plan.payment_method_type ? ` · ${plan.payment_method_type === 'ach' ? 'ACH' : 'Card'}${plan.acct_last4 ? ` ••${plan.acct_last4}` : ''}` : ''}
+            {!gc && !tracking ? (m.membership_card_fee_waived ? ' · Card fee waived' : ' · Card fee charged') : ''}
             {mmEligible && (mmOn || mmBalance > 0) ? ` · Money Mapping balance ${money(mmBalance)}` : ''}
             {plan.next_year_amount ? ` · Next year ${money(plan.next_year_amount)}${Number(plan.next_year_credit_note) > 0 ? ` − ${money(plan.next_year_credit_note)} credit` : ''}${plan.next_year_member_type ? ` · ${memberTypeLabel(plan.next_year_member_type)}` : ''}` : ''}
             {plan.sandbox ? ' · Sandbox' : ''}
@@ -1686,6 +1692,9 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
 
   const chip = (active) => ({ padding: '9px 18px', borderRadius: '8px', border: '1px solid ' + (active ? 'transparent' : 'var(--vfo-border-strong)'), background: active ? `linear-gradient(90deg, ${NAVY} 0%, ${BLUE} 100%)` : 'var(--vfo-card)', color: active ? '#fff' : 'var(--vfo-ink-2)', fontWeight: 700, fontSize: '13px', cursor: 'pointer', fontFamily: 'Inter, sans-serif' })
 
+  // One payment as typed so far, for the card fee line by the button.
+  const feeBase = (isTier1 ? (t1AmountValid ? t1Monthly : 0) : perPull) || 0
+
   return (
     <ProfileCard icon="dollar" title={editPlan ? 'Edit Membership' : 'Set Up Membership'}>
       {editPlan && (
@@ -1705,6 +1714,7 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
           <StatusPill label={selected.advisor_model || 'Model unknown'} color={selected.advisor_model === 'New Model' ? '#7c3aed' : '#0095ff'} />
           <StatusPill label={memberTypeLabel(selected.member_type) || 'Type —'} color="#6b7280" />
           <StatusPill label={selected.elite_status || 'Active'} color={(selected.elite_status || 'Active') === 'Active' ? '#16a34a' : '#e06717'} />
+          <StatusPill label={selected.membership_card_fee_waived ? 'Card fee waived' : 'Card fee charged'} color={selected.membership_card_fee_waived ? '#16a34a' : '#e06717'} />
         </div>
       )}
 
@@ -2086,8 +2096,11 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
             : isTracking
             ? 'Tracking only — no email, no payment link and no charge. The plan shows on the Members list straight away.'
             : useCardOnFile
-            ? 'No email now — the plan starts at once on the card on file. Legacy members pay no card fee; New Model card payments add the standard processing fee.'
-            : 'Creating the plan also emails the member their payment setup link (resend anytime from the Members list). Legacy members pay no card fee; New Model card payments add the standard processing fee.'}
+            ? 'No email now — the plan starts at once on the card on file.'
+            : 'Creating the plan also emails the member their payment setup link (resend anytime from the Members list).'}
+          {selected && !isTracking && !useGc ? (selected.membership_card_fee_waived
+            ? ' Their card fee is waived.'
+            : ` Their card fee is not waived: 2.9% + $0.30 is added to each card payment${feeBase > 0 ? `, so ${money(withCardFee(feeBase))} instead of ${money(feeBase)}` : ''}. Change it under Edit Profile on their member profile.`) : ''}
         </span>
       </div>
       {msg && <div style={{ marginTop: '10px', fontSize: '12.5px', padding: '8px 12px', borderRadius: '8px', color: msg.tone === 'error' ? '#b91c1c' : '#166534', border: `1px solid ${msg.tone === 'error' ? '#fecaca' : '#bbf7d0'}`, background: msg.tone === 'error' ? '#fef2f2' : '#f0fdf4' }}>{msg.text}</div>}

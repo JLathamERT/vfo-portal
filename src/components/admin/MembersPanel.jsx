@@ -922,6 +922,48 @@ function DiscussingChoice({ loaded, value, onChange, labelStyle }) {
   )
 }
 
+// Who pays 2.9% + $0.30 on a membership paid by card (Jake, 2026-12-17). The server reads
+// it at every charge, so it counts from the next payment.
+function CardFeeWaiverControl({ profile, memberNumber, memberName, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const waived = !!profile.membership_card_fee_waived
+  const canChange = canSeeAdminTab(getSession(), 'accounting')
+  const by = profile.membership_card_fee_waived_by
+  async function choose(next) {
+    if (busy || next === waived) return
+    const question = next
+      ? `Waive the card fee on ${memberName}'s membership?
+
+From the next payment, 2.9% + $0.30 is no longer added when they pay by card.`
+      : `Charge ${memberName} the card fee on their membership?
+
+From the next payment, 2.9% + $0.30 is added when they pay by card.`
+    if (!window.confirm(question)) return
+    setBusy(true); setError('')
+    try {
+      const res = await callApi('member_card_fee_waiver_set', { member_number: memberNumber, waived: next })
+      onChange({
+        membership_card_fee_waived: res.membership_card_fee_waived,
+        membership_card_fee_waived_by: res.membership_card_fee_waived_by,
+        membership_card_fee_waived_at: res.membership_card_fee_waived_at,
+      })
+    } catch (err) { setError(err?.message || 'Something went wrong') }
+    finally { setBusy(false) }
+  }
+  return (
+    <>
+      <ChoiceButtons options={[[true, 'Yes'], [false, 'No']]} value={waived} disabled={busy || !canChange} onChange={choose} />
+      <div style={{ marginTop: '8px', fontSize: '12px', color: 'var(--vfo-muted)', lineHeight: 1.45 }}>
+        {waived ? 'Nothing is added when they pay by card.' : '2.9% + $0.30 is added to each membership payment made by card.'} Bank payments never have a fee.
+        {canChange ? ' Saved as soon as you choose, and it counts from their next payment.' : ' Changing it needs Accounting access.'}
+        {by ? ` Last changed by ${by}, ${formatDate(profile.membership_card_fee_waived_at, '—')}.` : ''}
+      </div>
+      {error && <div role="alert" style={{ marginTop: '6px', fontSize: '12px', fontWeight: 600, color: '#d93025' }}>{error}</div>}
+    </>
+  )
+}
+
 function DirectApprovalControl({ standing, memberNumber, memberName, onChange }) {
   const [busy, setBusy] = useState(false)
   const on = !!standing?.approved
@@ -1517,6 +1559,14 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
               <label style={labelStyle}>Double Accreditation</label>
               <ChoiceButtons options={[[true, 'Yes'], [false, 'No']]} value={!!profile.double_accreditation} onChange={v => update('double_accreditation', v)} />
             </div>
+          </ProfileCard>
+          {/* Saves on its own (member_card_fee_waiver_set), not through Save Changes: it is
+              money, so it needs Accounting access and records who changed it. */}
+          <ProfileCard icon="calculator" title="Membership Card Fee">
+            <label style={labelStyle}>Membership card fee waived</label>
+            <CardFeeWaiverControl profile={profile} memberNumber={member.plugin_member_number}
+              memberName={`${profile.first_name || ''} ${profile.last_name || ''}`.trim() || member.name || 'this member'}
+              onChange={changed => { setProfile(p => ({ ...p, ...changed })); onDataChange() }} />
           </ProfileCard>
           {/* Branding saves on its own (member_branding_save), not through the
               Save Changes button below — member_profile_save ignores it. */}
