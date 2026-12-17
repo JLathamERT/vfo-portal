@@ -8,6 +8,21 @@
 
 ---
 
+## 2026-12-17 — Members can have several company names and websites — by Paxton
+
+**Why.** Lindsay's request, Portal Backlog #18, built from Paxton's VFO Workbench card *Members can have multiple company names and website URLs* and its spec ([specs/member-multiple-companies-websites.md](specs/member-multiple-companies-websites.md)). A member could list one company name and one website only.
+
+**What changed.**
+- **Two columns** (migration `20261217200000_member_extra_companies_websites.sql`): `members.extra_company_names` and `extra_website_urls`, `text[]`, default empty, at most 15 each. The MAIN name and website stay in `trading_name` / `website_url`, so agreements, branding, the tax intake and the ROI logo are unchanged.
+- **One set of rules for both writers**, `utils/member-companies.ts` `normalizeCompanyLists`, used by `member_self_profile_save` (the member's own row) and `member_profile_save` (admin): each value cleaned like the single fields, blanks and case-insensitive repeats dropped, a blank main entry takes the first extra, more than 15 extras → 400. The agreement-name refusal (`contract_name_mode = 'company'`) judges the main name after that promotion. The admin save runs the rules only when the payload carries one of the four fields (the CIQ switches send a partial profile).
+- **Who reads them:** `load_data`'s members whitelist (#207), for the list search and the CSV; `tax_planner_member_view`; `member_profile_load` already returns `*`.
+- **Screens:** a new shared field, `shared/MultiValueInput.jsx` (main box, extra rows with ×, a "+ Add …" link), on the member's Edit Profile and the admin Edit Profile. The Member Details box (admin, member and tax planner views) gains the headings Companies & Websites, Emails, Membership, with one entry per line. The Advisors / Accountants / Strategic Members search also matches company names ("Search by name, number or company..."); the CSV's Trading Name and Website columns join every entry with "; ". `HOUSE_STYLE.md` §7 names the new field.
+- Action count stays 778. Test build `vfo-admin-api-paxton` v41. [tables/members.md](tables/members.md).
+
+**Decided (Paxton, 2026-12-17).** The "+ Add …" controls are small text links, as the spec asked. The spec's open question for Jake (could an agreement ever name a company other than the main one) stays out of scope.
+
+**Tested.** Paxton clicked through on the test site with test member 10002 and as admin: adding, ordering, removing and de-duplicating entries, promotion into the main box with the agreement name following it, the agreement-name refusal, the 15-extra cap, a free-text website, the list search (company names only), the admin edit, the CSV export, and the phone layout. **Not exercised:** the tax planner's member view, and a member's save sent with another member's number (the handler only ever reads the session's own row). Both are in Issue JLathamERT/vfo-edge-functions#784.
+
 ## 2026-12-17 — Test-site reset clears VFO Certified nominations — by Paxton
 
 **Why.** Paxton's **Reset my data** on the test site stopped with "removing your test member: ... violates foreign key constraint `vfo_certified_nominations_member_number_fkey`". The VFO Certified build (#93) never added its two tables to the test-site resets, so a test member with a nomination could not be deleted, and **Reset everyone** would have refused to start (both tables were on neither list).
