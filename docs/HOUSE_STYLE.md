@@ -106,6 +106,7 @@ Buttons and tags never look alike, and tags are rare: the full rule is TEAM_RULE
 | On / off | `Switch` (ProfileKit) |
 | Tick one thing done, or pick several | a native checkbox |
 
+- **Say "check", never "tick"** (Jake, 2026-12-15): check the box, uncheck it, checked. Everywhere a person reads: screens, emails, bells and error messages.
 - **Never type a button's look out** (2026-11-28, Issue #661 part 6b): the 70 inline blue-gradient buttons became `btnPrimary`. One size (`btnPrimary`'s own, page actions such as "+ New Onboarding" included); only a full-width or tall call to action keeps its padding and text size on top of the house look (the sign-in pages, a pay or token page's Submit, a tracker form's full-width Submit).
 - **A button that cannot be pressed looks it:** `btnState(style, X)` with the SAME condition as its `disabled={X}`, never a narrower one (Create on New Onboarding is grey until the required fields are filled, not only while saving; Sign in is grey while it signs in).
 - **A field the form cannot submit without has a red asterisk after its label** (`#d93025`, Jake 2026-12-01, model: the Tax 3 decision form's `Req` in `TaxPrioritiesTab.jsx`): every one, not a few, and none on a field filled in automatically. With the asterisks and a greyed button, a blank field gets **no** "Enter … before submitting" line; a message under the form is only for what a field cannot show — a value filled in but wrong (a bad link, a split that does not add up), or something to do on another step (allocate the tax planner first).
@@ -127,6 +128,7 @@ Buttons and tags never look alike, and tags are rare: the full rule is TEAM_RULE
 ### Empty, loading and error states
 
 - **Empty:** one centred line inside the card, `var(--vfo-faint)`, 13px, naming what is missing in this view: "No payments cleared in this period."
+- **Nothing pops in late** (Jake, 2026-12-15, hard rule, TEAM_RULES §9): a card, tab, button or line never appears, vanishes or moves something else once the page is drawn. Not known yet = its skeleton, the same size, in its place; never `return null` until the data lands. Better still, fetch it when the portal opens so it is complete at once (model: `CalendarCard`). A refresh keeps what is on screen and swaps the values.
 - **Loading:** a skeleton shaped like the page, from `shared/skeletons/` (same width, same number of pills and columns as the live page). Never "Loading..." text or a spinner card.
 - **Error:** a red banner above the content.
 - **After an action:** a red (refused) or green (done) bar above the content that goes by itself after 5 seconds, with an × to close it sooner, stuck under the portal header so it is seen from far down the page (Jake, 2026-12-15; model: Portal Backlog's `useTimedMessage`).

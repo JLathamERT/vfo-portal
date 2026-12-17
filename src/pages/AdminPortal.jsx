@@ -65,7 +65,9 @@ import ManualConnectPaymentPanel from '../components/admin/ManualConnectPaymentP
 import NotificationsPage from '../components/admin/NotificationsPage'
 import GrowthCreditsRedemptionsPage from '../components/admin/GrowthCreditsRedemptionsPage'
 import EventsAdminPage from '../components/admin/EventsAdminPage'
+import MeetingsPage from '../components/admin/meetings/MeetingsPage'
 import { AccountingPageSkeleton, AccountingRowsSkeleton, AccountingTableSkeleton, DirectoryListSkeleton, KpiPageSkeleton, MemberEditFormSkeleton, MemberOverviewSkeleton, MemberPageSkeleton, OnboardingPageSkeleton, SearchFilterSkeleton, ShowroomSkeleton, Skeleton, SpecialistDirectorySkeleton, StrategicPartnersSkeleton } from '../components/shared/Skeleton'
+import { usePreloadMyCalendar } from '../lib/calendarConnect'
 
 // A staging build only: a live build holds none of this tab's code.
 const StagingPanel = IS_STAGING ? lazy(() => import('../components/admin/StagingPanel')) : null
@@ -97,6 +99,7 @@ const ACCOUNTING_SECTIONS = [
 const IAG_INTERCOMPANY_SECTIONS = ['iag_intercompany_revenue', 'iag_intercompany_payment_input', 'iag_intercompany_outstanding_links', 'iag_intercompany_held_payouts']
 
 export default function AdminPortal() {
+  usePreloadMyCalendar()
   const navigate = useNavigate()
   const location = useLocation()
   const session = getSession()
@@ -129,6 +132,8 @@ export default function AdminPortal() {
   const [backlogLink, setBacklogLink] = useState(null)
   // A VFO Certified bell (?tab=vfo_certified&nomination=): the nomination to open, stamped the same way.
   const [certLink, setCertLink] = useState(null)
+  // A Meetings bell (?tab=meetings&meeting=): the meeting to open, stamped the same way.
+  const [meetingLink, setMeetingLink] = useState(null)
   const [showEditor, setShowEditor] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [allExperts, setAllExperts] = useState([])
@@ -209,6 +214,9 @@ export default function AdminPortal() {
     }
     if (tab === 'portal_backlog' && params.get('request')) {
       setBacklogLink({ id: Number(params.get('request')), at: Date.now() })
+    }
+    if (tab === 'meetings' && params.get('meeting')) {
+      setMeetingLink({ id: Number(params.get('meeting')), at: Date.now() })
     }
     if (tab === 'vfo_certified' && params.get('nomination')) {
       setCertLink({ id: Number(params.get('nomination')), at: Date.now() })
@@ -448,6 +456,14 @@ export default function AdminPortal() {
     setShowSettings(false)
   }
 
+  function selectMeetings() {
+    setActiveTab('meetings')
+    sessionStorage.setItem('adminActiveTab', 'meetings')
+    setNavClickCount(c => c + 1)
+    setShowEditor(false)
+    setShowSettings(false)
+  }
+
   function selectFaqEditor() {
     setActiveTab('faq_editor')
     sessionStorage.setItem('adminActiveTab', 'faq_editor')
@@ -568,6 +584,7 @@ export default function AdminPortal() {
     if (tab === 'client_overview') return selectClientOverview()
     if (tab === 'growth_credits') return selectGrowthCredits()
     if (tab === 'events') return selectEvents()
+    if (tab === 'meetings') return selectMeetings()
     if (tab === 'faq_editor') return selectFaqEditor()
     if (tab === 'tax_diagnostics') return selectTaxDiagnostics()
     if (tab === 'sdp_atsg') return selectSdpAtsg()
@@ -768,6 +785,9 @@ export default function AdminPortal() {
           )}
           {activeTab === 'events' && (
             <EventsAdminPage />
+          )}
+          {activeTab === 'meetings' && (
+            <MeetingsPage link={meetingLink} onLinkUsed={() => setMeetingLink(null)} />
           )}
           {activeTab === 'automation' && automationSection === 'email_templates' && (
             <EmailTemplatesPanel />

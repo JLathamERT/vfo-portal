@@ -156,7 +156,7 @@ function CorporatePlace({ data, onSaved }) {
   const set = (patch) => { setForm(f => ({ ...f, ...patch })); setSaved(''); setError('') }
 
   async function save() {
-    if (!registered && !form.attending) { setError("Please tick I'm attending."); return }
+    if (!registered && !form.attending) { setError("Please check the I'm attending box."); return }
     setBusy(true); setError('')
     try {
       const res = await callApi('events_corporate_register', { attending: form.attending, designations: form.attending ? form.designations : [] }, 1)
@@ -255,7 +255,7 @@ function Registration({ data, memberNumber, token, preview, onSaved, isPhone }) 
   const total = (form.attending ? 1 : 0) + form.corporate.length + form.guests.length
   async function save() {
     if (preview) return
-    if (!reg && total === 0) { setError('Please tick who is coming.'); return }
+    if (!reg && total === 0) { setError('Please check the box for each person coming.'); return }
     if (form.attending && String(form.phone).replace(/\D/g, '').length < 10) { setError('Please enter your full phone number.'); return }
     const problem = guestsProblem(form.guests)
     if (problem) { setError(problem); return }

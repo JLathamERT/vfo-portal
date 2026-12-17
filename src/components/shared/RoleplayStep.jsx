@@ -90,7 +90,7 @@ export default function RoleplayStep({ task, enrollmentId, programId, inGroup, r
   const sendIntro = (variant, label) => run(
     'training_roleplay_send_intro',
     { enrollment_id: enrollmentId, task_id: task.id, variant },
-    `${label}?\n\nThis drafts the roleplay intro email to the member and ${FACILITATOR_FIRST[programId] || 'the Proactive Facilitator'} with the booking link, and ticks "Introduction to Proactive Facilitator" done.`,
+    `${label}?\n\nThis drafts the roleplay intro email to the member and ${FACILITATOR_FIRST[programId] || 'the Proactive Facilitator'} with the booking link, and marks "Introduction to Proactive Facilitator" done.`,
   )
 
   async function sendConfirmation() {

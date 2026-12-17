@@ -56,6 +56,7 @@ const ICONS = {
   flag: <><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></>,
   layers: <><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></>,
   calendar: <><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  video: <><rect x="2.5" y="6" width="13" height="12" rx="2.5" /><path d="M15.5 10.8l6-3.3v9l-6-3.3" /></>,
 }
 
 export function ProfileIcon({ name, size = 18 }) {

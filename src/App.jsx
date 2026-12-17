@@ -76,6 +76,8 @@ const GrowthCreditsPayPage = lazyPage(() => import('./pages/GrowthCreditsPayPage
 const EventsPage = lazyPage(() => import('./pages/EventsPage'))
 const EventsFusionPage = lazyPage(() => import('./pages/EventsFusionPage'))
 const EventPayPage = lazyPage(() => import('./pages/EventPayPage'))
+const CalendarConnectedPage = lazyPage(() => import('./pages/CalendarConnectedPage'))
+const MeetingTimesPage = lazyPage(() => import('./pages/MeetingTimesPage'))
 const VaultUploadPage = lazyPage(() => import('./pages/VaultUploadPage'))
 import ClientLogin from './pages/ClientLogin'
 const ClientSetupPage = lazyPage(() => import('./pages/ClientSetupPage'))
@@ -160,6 +162,8 @@ export default function App() {
       <Route path="/events" element={<EventsPage />} />
       <Route path="/events/fusion" element={<EventsFusionPage />} />
       <Route path="/event-pay" element={<EventPayPage />} />
+      <Route path="/calendar-connected" element={<CalendarConnectedPage />} />
+      <Route path="/meeting-times" element={<MeetingTimesPage />} />
       <Route path="/vault-upload" element={<VaultUploadPage />} />
       <Route path="/client/login" element={<ClientLogin />} />
       <Route path="/client-setup" element={<ClientSetupPage />} />

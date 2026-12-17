@@ -947,7 +947,7 @@ They will no longer be able to start new Direct cases. Direct cases already runn
   }
   return (
     <input type="checkbox" checked={on} disabled={locked || busy} onChange={toggle}
-      title={locked ? 'Available once they reach 2/2' : on ? 'Untick to switch Direct off' : 'Switch on Direct for this member'}
+      title={locked ? 'Available once they reach 2/2' : on ? 'Uncheck to switch Direct off' : 'Switch on Direct for this member'}
       aria-label="Switch on Direct for this member"
       style={{ width: '16px', height: '16px', margin: '2px 0 0', flexShrink: 0, cursor: locked || busy ? 'not-allowed' : 'pointer' }} />
   )

@@ -22,7 +22,7 @@ export default function EventRefundDialog({ row, onClose, onDone }) {
   const guestsChosen = ids.filter(id => !selfIds.includes(id)).length
   const keepProblem = !keep || !offer ? ''
     : guestsChosen > offer.free_left
-      ? (offer.free_left === 0 ? `${offer.lead_name} has no free guest places left, so these guests pay.` : `${offer.lead_name} has ${offer.free_left} free guest ${offer.free_left === 1 ? 'place' : 'places'} left. Untick ${guestsChosen - offer.free_left} ${guestsChosen - offer.free_left === 1 ? 'person' : 'people'}.`)
+      ? (offer.free_left === 0 ? `${offer.lead_name} has no free guest places left, so these guests pay.` : `${offer.lead_name} has ${offer.free_left} free guest ${offer.free_left === 1 ? 'place' : 'places'} left. Uncheck ${guestsChosen - offer.free_left} ${guestsChosen - offer.free_left === 1 ? 'person' : 'people'}.`)
       : ''
   const off = busy || !ids.length || !!err || !!keepProblem
 

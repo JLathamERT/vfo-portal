@@ -6,13 +6,16 @@ import PortalHeader from '../components/shared/PortalHeader'
 import PlannerNavBar from '../components/tax-planner/PlannerNavBar'
 import ChangePasswordCard from '../components/shared/ChangePasswordCard'
 import AppearanceCard from '../components/shared/AppearanceCard'
+import CalendarCard from '../components/shared/CalendarCard'
 import { SettingsHeader, SETTINGS_WIDTH, useSettingsReturn } from '../components/shared/ProfileKit'
 import PlannerClientsList from '../components/tax-planner/PlannerClientsList'
 import SdpAtsgPanel from '../components/sdp-atsg/SdpAtsgPanel'
 import { usePortalTheme } from '../lib/theme'
 import { usePreloadPages } from '../lib/preloadPages'
+import { usePreloadMyCalendar } from '../lib/calendarConnect'
 
 export default function TaxPlannerPortal() {
+  usePreloadMyCalendar()
   const navigate = useNavigate()
   // Settings' Back returns to the tab it was opened from (or the page that sent you).
   const settingsReturn = useSettingsReturn(navigate)
@@ -65,6 +68,7 @@ export default function TaxPlannerPortal() {
         <div style={{ maxWidth: SETTINGS_WIDTH, margin: '0 auto', padding: '28px 24px' }}>
           <SettingsHeader name={getSession()?.name} email={getSession()?.email} onBack={closeSettings} />
           <ChangePasswordCard action="tax_planner_update_login" />
+          <CalendarCard />
           <AppearanceCard />
         </div>
       )}

@@ -187,7 +187,7 @@ export default function SpecialistDepositsPanel({ embedded = false }) {
             {movements.length === 0 && <div style={{ textAlign: 'center', padding: '30px', color: 'var(--vfo-faint)', fontSize: '14px' }}>Nothing has been paid into this account yet.</div>}
           </div>
           {data.truncated && <p style={{ fontSize: '11.5px', color: 'var(--vfo-faint)', marginTop: '10px' }}>Showing the newest {movements.length} movements. Older ones are in Stripe.</p>}
-          <p style={footnoteStyle}>Every specialist pays into this one account, so Stripe doesn't know what a deposit is for. Find the payment above, click Mark payment received and tick the deposit or deposits that paid it, or enter the payment first in + New Payment as a Bank transfer with no email. One payment can take several deposits, and one deposit can pay several payments.</p>
+          <p style={footnoteStyle}>Every specialist pays into this one account, so Stripe doesn't know what a deposit is for. Find the payment above, click Mark payment received and check the deposit or deposits that paid it, or enter the payment first in + New Payment as a Bank transfer with no email. One payment can take several deposits, and one deposit can pay several payments.</p>
         </>
       )}
     </div>

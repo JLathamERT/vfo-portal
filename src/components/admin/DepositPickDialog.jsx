@@ -82,7 +82,7 @@ export default function DepositPickDialog({ request, deposits, onConfirm, onClos
         </>
       )}>
       <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', marginBottom: '14px', lineHeight: 1.5 }}>
-        Tick the deposit or deposits in the bank transfer account that paid this {money(request.gross_amount)}{request.specialist_name ? ` from ${request.specialist_name}` : ''}. It pulls {money(request.gross_amount)} from the VFO account and pays out the member shares.
+        Check the box next to the deposit or deposits in the bank transfer account that paid this {money(request.gross_amount)}{request.specialist_name ? ` from ${request.specialist_name}` : ''}. It pulls {money(request.gross_amount)} from the VFO account and pays out the member shares.
       </div>
 
       {deposits.length === 0
@@ -112,12 +112,12 @@ export default function DepositPickDialog({ request, deposits, onConfirm, onClos
 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginTop: '12px', fontSize: '13px' }}>
         <span style={{ color: 'var(--vfo-muted)' }}>
-          Ticked: <b style={{ color: 'var(--vfo-heading)' }}>{money(tickedTotal / 100)}</b> of {money(request.gross_amount)}
+          Checked: <b style={{ color: 'var(--vfo-heading)' }}>{money(tickedTotal / 100)}</b> of {money(request.gross_amount)}
           {short > 0 && tickedList.length > 0 && <span style={{ color: '#b45309' }}> · {money(short / 100)} still to cover</span>}
         </span>
         {newest && short === 0 && <span style={{ color: 'var(--vfo-muted)' }}>Accounting files it on {formatDate(newest.created_at)}</span>}
       </div>
-      {idle.length > 0 && <div style={{ fontSize: '12.5px', color: '#b45309', marginTop: '8px' }}>The older ticked deposits already cover the payment. Untick the one marked Not needed.</div>}
+      {idle.length > 0 && <div style={{ fontSize: '12.5px', color: '#b45309', marginTop: '8px' }}>The older checked deposits already cover the payment. Uncheck the one marked Not needed.</div>}
       {tickedTotal > neededCents && idle.length === 0 && newest && <div style={{ fontSize: '12px', color: 'var(--vfo-faint)', marginTop: '8px' }}>The {money((tickedTotal - neededCents) / 100)} left of the {formatDate(newest.created_at)} deposit stays open for another payment.</div>}
       {error && <div style={errorText}>{error}</div>}
     </Modal>

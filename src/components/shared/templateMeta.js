@@ -300,7 +300,7 @@ export const TEMPLATE_META = {
     ['PFT_decision_vfo_ft_reminder', 'Retired 2026-12-01, no longer sent — reminder on the Fast Track follow-up', 'To: Accountant'],
     ['PFT_decision_vfo_associate', 'Retired 2026-12-01, no longer sent — the follow-up after VFO Associate (confirm / another meeting)', 'To: Accountant'],
     ['PFT_decision_vfo_associate_reminder', 'Retired 2026-12-01, no longer sent — reminder on the VFO Associate follow-up', 'To: Accountant'],
-    ['TRA_decision', 'Tailored Route + Partnership Fast Track: the Post Meeting Decision Email — the team’s typed message, each ticked path as No Meeting Needed / Meeting Requested, No, I have questions, the matching sample agreements attached', 'To: Accountant'],
+    ['TRA_decision', 'Tailored Route + Partnership Fast Track: the Post Meeting Decision Email — the team’s typed message, each checked path as No Meeting Needed / Meeting Requested, No, I have questions, the matching sample agreements attached', 'To: Accountant'],
     ['TRA_decision_reminder', 'Tailored Route + PFT: 2-business-day reminder — the decision email is still unanswered (paused while a question awaits our reply)', 'To: Accountant'],
     ['TRA_question_reply', 'Tailored Route + PFT: our reply to the accountant’s “I have questions”, with the same buttons again', 'To: Accountant'],
     ['TRA_decision_no', 'Tailored Route + PFT: the accountant picked No — close-out', 'To: Accountant'],
@@ -327,6 +327,16 @@ export const TEMPLATE_META = {
     ['EVENT_ticket_invoicereceipt', 'Tickets bought — confirmation with the invoice and receipt PDFs (card straight away, bank transfer once it clears)', 'To: Buyer'],
     ['EVENT_registration_confirmation', 'Complimentary registration saved or changed', 'To: Member'],
     ['EVENT_refund_confirmation', 'Tickets refunded', 'To: Buyer'],
+  ],
+  // Meeting scheduling (2026-12-15): More > Meetings.
+  'MEETINGS': [
+    ['MEETINGS_choose_times', 'Which times suit you? Sent to everyone in the meeting except the client and the team', 'To: the member, tax planner, specialist or other guest'],
+    ['MEETINGS_more_times', 'Too few times suit everyone, so each person is asked once about the times the others gave', 'To: the member, tax planner, specialist or other guest'],
+    ['MEETINGS_new_dates', 'No time suited everyone, so whoever set the meeting up offered new dates', 'To: the member, tax planner, specialist or other guest'],
+    ['MEETINGS_reminder', 'Someone asked for their times has not answered after 2 business days. Sent up to twice', 'To: whoever has not answered'],
+    ['MEETINGS_client_reminder', 'The client has not chosen a time after 2 business days. Sent once', 'To: Client'],
+    ['MEETINGS_calendar_connected', 'Someone\'s Google calendar was connected from an emailed meeting link, with a button to disconnect it', 'To: the person whose calendar it is'],
+    ['MEETINGS_client_times', 'The client chooses one of the times that suit everyone else', 'To: Client'],
   ],
   // VFO Certified Nominations (2026-12-15): the one team email, sent to each executive voter.
   'VFO_CERTIFIED': [

@@ -267,7 +267,7 @@ const accountingSubmenus = [
   },
 ]
 
-const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'vfo_certified', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'leaderboards']
+const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'meetings', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'vfo_certified', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'leaderboards']
 
 // The five key tabs, for the bar and the narrow-window menu.
 const KEY_TABS = [
@@ -307,6 +307,7 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
     ...(canSeeTab('accounting') ? [{ key: 'more_lb', options: [{ key: '__leaderboards', label: 'Leaderboards' }] }] : []),
     { key: 'more_gc', options: [{ key: '__growth_credits', label: 'Growth Credits' }] },
     { key: 'more_events', options: [{ key: '__events', label: 'Events' }] },
+    { key: 'more_meetings', options: [{ key: '__meetings', label: 'Meetings' }] },
     { key: 'more_diag', options: [{ key: '__tax_diagnostics', label: 'Tax Diagnostics' }] },
     { key: 'more_vfocert', options: [{ key: '__vfo_certified', label: 'VFO Certified Nominations' }] },
     { key: 'more_faq', options: [{ key: '__faq_editor', label: 'FAQ Editor' }] },
