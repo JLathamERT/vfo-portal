@@ -8,6 +8,22 @@
 
 ---
 
+## 2026-12-17 — Membership card fee waived: one Yes / No on the member profile — by Jake
+
+**Why.** Who paid the 2.9% + $0.30 on a membership card payment followed the member's model (New Model) and, since 2026-10-30, the plan type (month to month Financial Collaborator / VFO Associate). No screen said so, and waiving it for one member was not possible. Jake wanted it to be a clear profile setting.
+
+**What changed.**
+- **Edit Profile > Membership Card Fee** (admin): *Membership card fee waived* Yes / No, saved at once after a confirm, with who last changed it and when. Any admin sees it; changing it needs Accounting access. A member never receives it.
+- **It is the only rule**, read at each charge (`utils/membership-card-fee.ts`): the setup link, the daily run, an overdue payment, a termination fee, and the emails, invoices and receipts. A change counts from the next payment. If it can't be read, nothing is charged: the page says try again, the daily run skips the plan with a bell and retries the next day.
+- **Start state**, so that nobody's next payment changes: No (charged) for New Model members, Financial Collaborators and VFO Associates; Yes (waived) for everyone else. New members start at No. Changing a member's type never changes it. Of live's 72 open plans, none is charged differently.
+- The plan card and Set Up Membership say *Card fee waived* / *Card fee charged*, with the real amount on the form.
+- **Invoice:** each paid row shows the fee that payment carried. It used one fee for every paid row, which was only right while a member's rule never changed (Jake found it). A card payment without a fee is now stamped 0, so a document never falls back to a setting that changed since. GOTCHAS #851.
+- **Termination fee:** its card fee is stamped and shown, the confirm says the amount with the fee, and its row sits in the year it was charged instead of a year of its own.
+- Migration `20261218100000_membership_card_fee_waived.sql` (three `members` columns + the start state). New action `member_card_fee_waiver_set`; count 800 → **801**.
+- Only membership: tax, Growth Credits, events and onboarding keep their own rules.
+
+**Tested on the test site** (test backend v258 and v260, shared v247 and v249, main put back after). Jake: the setting, the plan card, the member portal without it, a first card payment at the setup link, a termination fee with the card fee. The daily run charged the same card waived (no fee) and not waived (with it), and Jake checked the four invoices and receipts. **Not exercised:** a waived termination fee, an overdue payment, a catch-up charge over several months, a month to month plan, a bank payer, an admin without Accounting (Issue JLathamERT/vfo-edge-functions#794).
+
 ## 2026-12-17 — Client Overview lost the newest tax steps past 1,000 rows — by Jake
 
 **Why.** Jake saw a client's next step in Client Overview reading "Client decision 2" two days after it was answered. The client's own tax page was right.
