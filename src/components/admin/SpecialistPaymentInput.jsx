@@ -2,8 +2,9 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { callApi } from '../../lib/api'
 import { readable } from '../shared/readableColor'
 import { MarkReceivedButton } from './specialistRevenueShared'
-import { cardBox, ProfileCard, Switch } from '../shared/ProfileKit'
+import { cardBox, ProfileCard, Switch, tintBox } from '../shared/ProfileKit'
 import { previewCommission } from '../../lib/specialistCommission'
+import { QUARTER_CYCLES, cycleMonths, joinMonths, longDate, nextChargeDates } from '../../lib/recurringSchedule'
 
 // Accounting → VFO Specialist Payment Input.
 // Pick a specialist to charge, add recipient lines (recipient + ERT share + VFOS share +
@@ -112,6 +113,7 @@ let lineSeq = 1
 const PAYMENT_METHODS = [
   { key: 'link', title: 'Payment link', tag: 'Card or ACH', desc: 'Specialist gets an email with a secure Stripe link and pays by ACH (no fee) or card (2.9% + $0.30).' },
   { key: 'recurring', title: 'Recurring monthly', tag: 'Send setup link', desc: 'Emails the specialist a setup link to authorize an automatic monthly payment by ACH or card on a day you choose.' },
+  { key: 'recurring_quarterly', title: 'Recurring quarterly', tag: 'Send setup link', desc: 'Emails the specialist a setup link to authorize an automatic quarterly payment by ACH or card on the day and months you choose.' },
   { key: 'pending', title: 'Bank transfer', tag: 'Email our details, or no email', desc: 'The specialist pushes the money to our bank transfer account. You mark it received once the money has cleared, and the invoice, receipt and shares go out.' },
   { key: 'external', title: 'Already paid', tag: 'Send revenue shares only', desc: 'We have the money somewhere else (an old account, a check). Nothing is requested and the specialist gets no email, invoice or receipt; the shares are paid out now from the VFO Services Stripe balance.' },
   { key: 'none', title: 'Record deals', tag: 'No payment', desc: 'Records deals where no money changed hands. All money columns are $0. Nothing is charged and no email is sent.' },
@@ -137,6 +139,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
   const [paymentMethod, setPaymentMethod] = useState(startMethod)
   const [bankChoice, setBankChoice] = useState('email')
   const [chargeDay, setChargeDay] = useState(1)
+  const [quarterCycle, setQuarterCycle] = useState(1)
   const [lines, setLines] = useState([])
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState(null)
@@ -224,6 +227,8 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
   const allLinesComplete = lines.length > 0 && lines.every(lineComplete)
   // Already-paid emails nobody, so it is the one method that does not need the specialist's email.
   const alreadyPaid = paymentMethod === 'external'
+  const isQuarterlyMethod = paymentMethod === 'recurring_quarterly'
+  const isRecurring = paymentMethod === 'recurring' || isQuarterlyMethod
   const canSend = !!selectedExpert && (alreadyPaid || !!selectedExpert.email) && allLinesComplete && (noMoney ? totals.deals > 0 : totals.gross > 0) && !sending
 
   async function send() {
@@ -242,9 +247,10 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
         }
       })
       let res
-      if (paymentMethod === 'recurring') {
+      if (isRecurring) {
         res = await callApi('specialist_revenue_recurring_create', {
           expert_id: selectedExpert.id, charge_day: chargeDay, lines: mappedLines,
+          ...(isQuarterlyMethod ? { billing_interval: 'quarter', quarter_cycle: quarterCycle } : null),
         })
       } else {
         res = await callApi('specialist_revenue_send_request', {
@@ -254,7 +260,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
       }
       if (res?.error) { setError(res.error); return }
       setResult(res)
-      setLines([]); setExpertKey(''); setPaymentMethod(startMethod); setBankChoice('email'); setChargeDay(1)
+      setLines([]); setExpertKey(''); setPaymentMethod(startMethod); setBankChoice('email'); setChargeDay(1); setQuarterCycle(1)
       onSent?.(res)
     } catch (e) {
       setError(e?.message || 'Failed to send payment request')
@@ -313,7 +319,13 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
       {result && result.recurring && (
         <div style={{ ...card, borderColor: '#bbf7d0', background: '#f0fdf4' }}>
           <div style={{ fontSize: '14px', fontWeight: 700, color: '#166534', marginBottom: '4px' }}>Recurring payment plan created{result.sandbox ? ' (sandbox)' : ''}</div>
-          <div style={{ fontSize: '13px', color: '#166534' }}>A setup email was drafted to <strong>{result.to_email}</strong>. The first charge of {money(result.monthly_amount)} lands on the {ordinal(result.charge_day)} after the specialist completes setup (ACH or card), then monthly on that day. Track it in Accounting → VFO Specialist Recurring Revenue Payments.</div>
+          <div style={{ fontSize: '13px', color: '#166534' }}>
+            A setup email was drafted to <strong>{result.to_email}</strong>.{' '}
+            {result.billing_interval === 'quarter'
+              ? <>The first charge of {money(result.monthly_amount)} lands on the next of the {ordinal(result.charge_day)} of {joinMonths(result.charge_months || cycleMonths(result.quarter_cycle))} after the specialist completes setup (ACH or card), then quarterly on those dates.</>
+              : <>The first charge of {money(result.monthly_amount)} lands on the {ordinal(result.charge_day)} after the specialist completes setup (ACH or card), then monthly on that day.</>}
+            {' '}Track it in Accounting → VFO Specialist Recurring Revenue Payments.
+          </div>
           {result.email_skipped && (
             <div style={{ fontSize: '12.5px', color: '#b45309', marginTop: '10px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #fde68a', background: '#fffbeb' }}>The recurring setup email template is not seeded yet, so no email was drafted. Seed <strong>SPECREV_recurring_setup</strong> in Email Templates, then re-send the link.</div>
           )}
@@ -415,6 +427,37 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
             </div>
           </div>
         )}
+        {isQuarterlyMethod && (
+          <div style={{ marginTop: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 320px) minmax(0, 160px)', gap: '12px' }}>
+              <div>
+                <div style={{ ...colLabel, marginBottom: '6px' }}>Charge months</div>
+                <select value={quarterCycle} onChange={e => setQuarterCycle(Number(e.target.value))}
+                  style={{ ...numInput, cursor: 'pointer', background: 'var(--vfo-card)', color: 'var(--vfo-ink)' }}>
+                  {QUARTER_CYCLES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </div>
+              <div>
+                <div style={{ ...colLabel, marginBottom: '6px' }}>Charge day of month</div>
+                <select value={chargeDay} onChange={e => setChargeDay(Number(e.target.value))}
+                  style={{ ...numInput, cursor: 'pointer', background: 'var(--vfo-card)', color: 'var(--vfo-ink)' }}>
+                  {Array.from({ length: 20 }, (_, i) => i + 1).map(d => (
+                    <option key={d} value={d}>{ordinal(d)}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div style={{ ...tintBox, marginTop: '12px', marginBottom: 0, padding: '12px 14px' }}>
+              <div style={{ ...colLabel, marginBottom: '6px' }}>Charge schedule</div>
+              <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: 1.45 }}>
+                Charges on the {ordinal(chargeDay)} of {joinMonths(cycleMonths(quarterCycle))}. The first charge lands on the next of these dates after the specialist completes setup.
+              </div>
+              <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '6px' }}>
+                If set up today: {nextChargeDates('quarter', quarterCycle, chargeDay, 4).map(longDate).join(' · ')}
+              </div>
+            </div>
+          </div>
+        )}
       </ProfileCard>
 
       {/* Recipient lines */}
@@ -504,7 +547,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
           <button type="button" disabled={!canSend} onClick={send}
             style={{ padding: '14px 28px', borderRadius: '10px', border: 'none', background: canSend ? `linear-gradient(90deg, ${NAVY} 0%, ${BLUE} 100%)` : '#c7d2e4', color: '#fff', fontWeight: 700, fontSize: '15px', cursor: canSend ? 'pointer' : 'not-allowed', fontFamily: 'Inter, sans-serif' }}>
-            {sending ? 'Sending…' : noMoney ? `Record ${totals.deals} deal${totals.deals === 1 ? '' : 's'} — no payment` : (paymentMethod === 'pending' ? (bankChoice === 'direct' ? `Record bank transfer, no email — ${money(totals.gross)}` : `Email bank details — ${money(totals.gross)}`) : alreadyPaid ? `Send revenue shares — ${money(totals.gross)}` : interCompany ? `Send transfer request to IAG — ${money(totals.gross)}` : paymentMethod === 'recurring' ? `Send recurring payment link — ${money(totals.gross)}/mo` : `Send Payment Request — ${money(totals.gross)}`)}
+            {sending ? 'Sending…' : noMoney ? `Record ${totals.deals} deal${totals.deals === 1 ? '' : 's'} — no payment` : (paymentMethod === 'pending' ? (bankChoice === 'direct' ? `Record bank transfer, no email — ${money(totals.gross)}` : `Email bank details — ${money(totals.gross)}`) : alreadyPaid ? `Send revenue shares — ${money(totals.gross)}` : interCompany ? `Send transfer request to IAG — ${money(totals.gross)}` : paymentMethod === 'recurring' ? `Send recurring payment link — ${money(totals.gross)}/mo` : isQuarterlyMethod ? `Send recurring payment link — ${money(totals.gross)}/qtr` : `Send Payment Request — ${money(totals.gross)}`)}
           </button>
           {lines.length > 0 && !allLinesComplete && (
             <div style={{ fontSize: '12px', color: '#b45309' }}>{noMoney ? 'Pick a recipient and enter at least 1 deal on every line before recording.' : interCompany ? 'Fill in a recipient, Member $, and Deals for every line before sending.' : 'Fill in a recipient, an ERT $ or VFOS $ (not both), Member $, and Deals for every line before sending.'}</div>
