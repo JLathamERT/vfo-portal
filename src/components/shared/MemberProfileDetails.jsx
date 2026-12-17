@@ -22,6 +22,44 @@ function normalizeUrl(u) {
   return /^https?:\/\//i.test(u) ? u : `https://${u}`
 }
 
+// The main value first, then the extras, blanks left out.
+function listOf(main, extras) {
+  return [main, ...(Array.isArray(extras) ? extras : [])].map(v => (v || '').trim()).filter(Boolean)
+}
+
+const lineEllipsis = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+const websiteLink = { color: 'var(--vfo-link)', textDecoration: 'none' }
+
+// One company keeps the original single-value tile; several are one per line.
+function CompanyField({ companies }) {
+  if (companies.length <= 1) return <Field label="Company Name">{companies[0] || null}</Field>
+  return (
+    <Field label="Company Name">
+      {companies.map((c, i) => <div key={i} style={lineEllipsis} title={c}>{c}</div>)}
+    </Field>
+  )
+}
+
+function WebsiteField({ websites }) {
+  if (websites.length <= 1) {
+    const w = websites[0]
+    return (
+      <Field label="Website" nowrap>
+        {w ? <a href={normalizeUrl(w)} target="_blank" rel="noopener noreferrer" style={websiteLink} title={w}>{w}</a> : null}
+      </Field>
+    )
+  }
+  return (
+    <Field label="Website" wide={websites.some(w => w.length > 34)}>
+      {websites.map((w, i) => (
+        <div key={i} style={lineEllipsis}>
+          <a href={normalizeUrl(w)} target="_blank" rel="noopener noreferrer" style={websiteLink} title={w}>{w}</a>
+        </div>
+      ))}
+    </Field>
+  )
+}
+
 function initials(name) {
   return (name || '').split(' ').map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
 }
@@ -174,14 +212,16 @@ export default function MemberProfileDetails({
       <div style={row}>
         <div style={col('100%', '0px')}>
           <ProfileCard icon="id" title="Member Details" style={card}>
-            {/* Who they are and how to reach them, then their membership dates. */}
+            {/* Their businesses, how to reach them, then their membership dates.
+                Companies and websites list the main one first, then the extras
+                (Portal Backlog #18). */}
+            <div style={{ ...subLabel, margin: '0 0 9px' }}>{'Companies & Websites'}</div>
             <FieldGrid min={360} phoneCols={1}>
-              <Field label="Company Name">{profile.trading_name}</Field>
-              <Field label="Website" nowrap>
-                {profile.website_url
-                  ? <a href={normalizeUrl(profile.website_url)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--vfo-link)', textDecoration: 'none' }} title={profile.website_url}>{profile.website_url}</a>
-                  : null}
-              </Field>
+              <CompanyField companies={listOf(profile.trading_name, profile.extra_company_names)} />
+              <WebsiteField websites={listOf(profile.website_url, profile.extra_website_urls)} />
+            </FieldGrid>
+            <div style={{ ...subLabel, margin: '18px 0 9px' }}>Emails</div>
+            <FieldGrid min={360} phoneCols={1}>
               <Field label="Work email" nowrap pair>{profile.email}</Field>
               <Field label="Personal email" nowrap pair>{profile.personal_email}</Field>
             </FieldGrid>

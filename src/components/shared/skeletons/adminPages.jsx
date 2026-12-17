@@ -19,7 +19,10 @@ export function MemberProfileDetailsSkeleton({ hero = false }) {
       <div style={row}>
         <div style={col('100%', '0px')}>
           <ProfileCardSkeleton titleWidth={130} style={card}>
-            <TileGridSkeleton fields={5} min={360} phoneCols={1} />
+            <Skeleton width={130} height={10} style={{ margin: '0 0 10px' }} />
+            <TileGridSkeleton fields={2} min={360} phoneCols={1} />
+            <Skeleton width={50} height={10} style={{ margin: '20px 0 10px' }} />
+            <TileGridSkeleton fields={2} min={360} phoneCols={1} />
             <Skeleton width={80} height={10} style={{ margin: '20px 0 10px' }} />
             <TileGridSkeleton fields={2} min={360} />
           </ProfileCardSkeleton>
