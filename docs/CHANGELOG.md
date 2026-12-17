@@ -8,6 +8,20 @@
 
 ---
 
+## 2026-12-17 — Members write their own bio — by Paxton
+
+**Why.** Jena's request, Portal Backlog #1, built from Paxton's VFO Workbench card *Members can upload their own bio* and its spec ([specs/member-edit-own-bio.md](specs/member-edit-own-bio.md)). Only an admin could type a member's bio, so members had to ask the team to change it.
+
+**What changed.**
+- **`member_self_profile_save`** also takes `bio`: multi-line, so line breaks are kept (not `cleanLine`), ends trimmed, empty or `null` clears it, anything else → 400 "Bio must be text", no length limit, as on the admin side. It returns `bio` in the profile. Still members only, own row only. No migration, no new action (800).
+- **The member's Edit Profile** opens with **Photo, Bio & Website**, laid out like the admin card of the same name: photo on the left, the Bio box and the website list (main + extras, from #18) on the right, dropping under the photo on a phone. Contact & Company keeps Company Name, Preferred Name and the two emails. The skeleton matches the new shape.
+- The bio goes live on save, with no review and no bell. It shows where it already did: the member's Profile, the admin Profile and the tax planner's member view. Saving logs "Edited profile" in Activity, as before.
+- The Edit Profile tour step now names the bio. Test build `vfo-admin-api-paxton` v43. [tables/members.md](tables/members.md).
+
+**Tested.** Paxton, on the test site: a two-paragraph bio saved and shown with its break, reopened, edited by an admin and seen by the member, seen by the tax planner, `<script>` shown as plain text, spaces-only and empty both stored as NULL, the website saved from its new place, the Activity entry; `bio: 123` refused; 1280, 390 and 360 wide. **Not clicked:** an admin calling the action (403 by reading; the check runs first and is untouched).
+
+**Open for Jake.** Tax planners now see member-written bios without review (Paxton chose live at once). Release the backend before the website: an older backend drops `bio` without an error. Both in Issue JLathamERT/vfo-edge-functions#790.
+
 ## 2026-12-17 — Meetings: find a time across companies, ask the client last — by Jake
 
 **Why.** Portal Backlog #102. A tax meeting is usually a tax planner, a member and a client who work at three companies and share no calendar, and arranging it took a chain of emails with the client in the middle of it. Jake's three rules: any mix of people whatever calendar they use, nobody gives up their own booking link, and the client is bothered once, last, with only times everyone else can make.

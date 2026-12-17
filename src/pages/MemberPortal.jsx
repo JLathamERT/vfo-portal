@@ -273,7 +273,7 @@ export default function MemberPortal() {
 // The form to fill from a profile row.
 const editForm = p => ({
   email: p.email || '', preferred_name: p.preferred_name || '', trading_name: p.trading_name || '', website_url: p.website_url || '',
-  extra_company_names: p.extra_company_names || [], extra_website_urls: p.extra_website_urls || [],
+  extra_company_names: p.extra_company_names || [], extra_website_urls: p.extra_website_urls || [], bio: p.bio || '',
 })
 
 function MemberEditProfile({ member, onSaved }) {
@@ -320,7 +320,7 @@ function MemberEditProfile({ member, onSaved }) {
     try {
       const payload = {
         email: form.email, preferred_name: form.preferred_name, trading_name: form.trading_name, website_url: form.website_url,
-        extra_company_names: form.extra_company_names, extra_website_urls: form.extra_website_urls,
+        extra_company_names: form.extra_company_names, extra_website_urls: form.extra_website_urls, bio: form.bio,
       }
       if (photoPreview) payload.headshot_base64 = photoPreview.split(',')[1]
       await callApi('member_self_profile_save', payload)
@@ -345,21 +345,32 @@ function MemberEditProfile({ member, onSaved }) {
 
   return (
     <div style={{ maxWidth: '980px', margin: '0 auto', padding: 'var(--vfo-gutter)' }}>
-      <ProfileCard icon="camera" title="Profile Picture">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
-          <div style={{ borderRadius: '50%', padding: '3px', background: 'var(--vfo-card)', boxShadow: '0 6px 18px rgba(18,94,204,0.22)', flexShrink: 0, display: 'flex' }}>
-            <div style={{ width: '104px', height: '104px', borderRadius: '50%', overflow: 'hidden', background: currentPhoto ? 'var(--vfo-tint)' : 'linear-gradient(135deg, #125ecc 0%, #0a85e8 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      {/* Laid out like the admin Edit Profile's card of the same name (MembersPanel). */}
+      <ProfileCard icon="camera" title={'Photo, Bio & Website'}>
+        <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <div style={{ textAlign: 'center', flexShrink: 0, margin: '0 auto' }}>
+            <div onClick={() => { if (currentPhoto) setCropState({ src: currentPhoto }) }}
+              style={{ width: '104px', height: '104px', borderRadius: '50%', overflow: 'hidden', background: currentPhoto ? 'var(--vfo-tint)' : 'linear-gradient(135deg, #125ecc 0%, #0a85e8 100%)', border: '3px solid var(--vfo-card)', boxShadow: '0 6px 18px rgba(18,94,204,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: currentPhoto ? 'pointer' : 'default', margin: '0 auto' }}>
               {currentPhoto
                 ? <img src={currentPhoto} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 : <span style={{ color: '#fff', fontSize: '30px', fontWeight: 700 }}>{initials || '?'}</span>}
             </div>
-          </div>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <label style={{ ...btnPrimary, display: 'inline-block' }}>
+            <label style={{ ...btnPrimary, display: 'inline-block', marginTop: '12px' }}>
               {currentPhoto ? 'Change photo' : 'Upload photo'}
               <input type="file" accept="image/*" onChange={pickPhoto} style={{ display: 'none' }} />
             </label>
-            {currentPhoto && <button type="button" onClick={() => setCropState({ src: currentPhoto })} style={btnSecondary}>Adjust / Zoom</button>}
+            {currentPhoto && <button type="button" onClick={() => setCropState({ src: currentPhoto })} style={{ ...btnSecondary, display: 'block', margin: '8px auto 0' }}>Adjust / Zoom</button>}
+          </div>
+          <div style={{ flex: 1, minWidth: 'min(260px, 100%)' }}>
+            <div style={{ marginBottom: '16px' }}>
+              <label style={labelStyle}>Bio</label>
+              <textarea value={form.bio} onChange={e => update('bio', e.target.value)} rows={7} placeholder="A short professional biography. It shows on your Profile page." style={{ ...inputStyle, resize: 'vertical' }} />
+              <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '6px' }}>Line breaks are kept. Leave it empty to remove your bio.</div>
+            </div>
+            <MultiValueInput label="Website" noun="website" addLabel="+ Add Website" placeholder="https://example.com"
+              main={form.website_url} onMainChange={v => update('website_url', v)}
+              extras={form.extra_website_urls} onExtrasChange={v => update('extra_website_urls', v)}
+              inputStyle={inputStyle} labelStyle={labelStyle} />
           </div>
         </div>
         {photoPreview && <div style={{ fontSize: '12.5px', color: 'var(--vfo-gold-text)', fontWeight: 600, marginTop: '12px' }}>New photo selected. Click Save Changes to use it.</div>}
@@ -374,12 +385,6 @@ function MemberEditProfile({ member, onSaved }) {
           <div><label style={labelStyle}>Preferred Name (optional)</label><input value={form.preferred_name} onChange={e => update('preferred_name', e.target.value)} maxLength={60} placeholder="If different from your first name" style={inputStyle} /></div>
           <div><label style={labelStyle}>Work email (emails sent here)</label><input value={form.email} onChange={e => update('email', e.target.value)} type="email" style={inputStyle} /></div>
           <div><label style={labelStyle}>Personal email (not emailed)</label><input value={row.personal_email || ''} readOnly title="Ask the VFO team to change this" style={formReadOnly} /></div>
-          <div style={{ gridColumn: '1 / -1' }}>
-            <MultiValueInput label="Website" noun="website" addLabel="+ Add Website" placeholder="https://example.com"
-              main={form.website_url} onMainChange={v => update('website_url', v)}
-              extras={form.extra_website_urls} onExtrasChange={v => update('extra_website_urls', v)}
-              inputStyle={inputStyle} labelStyle={labelStyle} />
-          </div>
         </FormGrid>
       </ProfileCard>
 

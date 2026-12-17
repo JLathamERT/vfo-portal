@@ -71,7 +71,7 @@ export const MEMBER_TOUR_STEPS = [
   {
     id: 'm_edit_profile', tab: 'profile_edit', anchor: 'tab',
     title: 'Edit your profile',
-    text: 'Open Edit Profile any time from the Profile menu. Keep your photo, company name, work email and website up to date, and add your logo, which appears on your clients\' ROI presentations.',
+    text: 'Open Edit Profile any time from the Profile menu. Keep your photo, bio, company name, work email and website up to date, and add your logo, which appears on your clients\' ROI presentations.',
   },
   {
     id: 'm_vault', tab: 'vault', anchor: 'tab',
