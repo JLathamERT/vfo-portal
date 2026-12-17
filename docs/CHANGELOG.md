@@ -8,6 +8,23 @@
 
 ---
 
+## 2026-12-17 — Recurring quarterly specialist payments — by Paxton
+
+**Why.** Tracy asked for a quarterly option on VFO Specialist Revenue → New Payment (Portal Backlog #49): some specialists pay every quarter, and the only recurring choice was monthly. Built from the Workbench card's spec; Paxton chose option A for the months (one of three fixed sets).
+
+**What changed.**
+- **New Payment:** a sixth method, *Recurring quarterly*, after Recurring monthly. The admin picks the charge months (Jan/Apr/Jul/Oct, Feb/May/Aug/Nov or Mar/Jun/Sep/Dec) and a charge day (1st to 20th), sees the next four charge dates, and the button ends `/qtr`.
+- **Stripe:** the same subscription with `interval_count=3`. The first charge is the next chosen day in one of the chosen months, under the same same-day rule as monthly; the anchor's limit is one interval (3 months) out.
+- **Plan columns** `billing_interval` (`month` default | `quarter`) and `quarter_cycle` (1-3), migration `20261217210000_specrev_recurring_quarterly.sql`, with three checks. `monthly_amount` keeps its name and holds the amount per charge. Existing plans read as monthly.
+- **Words:** one helper per repo (`utils/recurring-schedule.ts`, `src/lib/recurringSchedule.js`). The setup page, the Recurring tab (periods like Jan 2027 – Mar 2027, "per quarter"), Outstanding Payment Links, the success message, the 48-hour reminder, the 96-hour bell, the abandoned-checkout bell and the failed-payment bell say quarterly or `/qtr` on a quarterly plan.
+- **Emails:** the three `SPECREV_recurring_*` templates use three new merge fields, `[Frequency]`, `[Amount Label]`, `[Charge Schedule]` (wording approved by Paxton), migration `20261217220000_specrev_recurring_quarterly_emails.sql`. For a monthly plan the subjects and the confirmation read as before; the setup and reminder emails reword one sentence ("charged automatically on the 1st of each month, starting on the next of these dates after you complete setup").
+- **Live order:** the column migration before the backend release (the new code reads the columns, even for monthly plans); the email migration after it (the old code would print `[Frequency]`).
+- No new action (801). GOTCHAS #853.
+
+**Tested on the test site** (Paxton's test backend v44-v48, shared v252 and v254 with main put back after, by GitHub as v253 and v255). Paxton: the form, the four-date preview, the `/qtr` button and message, the database row, the Recurring tab and Outstanding Payment Links (setup pending), the setup page on desktop and phone, the setup emails. Setup finished through Stripe's sandbox for a quarterly card plan (Jan/Apr/Jul/Oct, the 1st: active, next billing 2027-01-01, and the Stripe dashboard shows every 3 months), a quarterly ACH plan (Mar/Jun/Sep/Dec, the 7th: next billing 2027-03-07, nearly 3 months out) and a monthly card plan (the 1st), each with its confirmation email. One monthly ACH setup finished after another merge had put main back on the shared backend, so main's code sent its confirmation (#853); Paxton re-ran it on the branch. **Not exercised:** a real quarterly charge, the 48-hour reminder and 96-hour bell for a quarterly plan, the abandoned-checkout and failed-payment bells, and the Recurring tab's schedule for an active quarterly plan. They are on Issue JLathamERT/vfo-edge-functions#798, with the first charge on 2027-01-01.
+
+---
+
 ## 2026-12-17 — Set to Lost stops every reminder — by Jake
 
 **Why.** Ian asked how to stop the reminders for an accountant who accepted Partnership Fast Track Meeting 2 and then pulled out. There was no way: once the Meeting 2 email is sent the step only offers Reschedule, and Set to Lost stopped payments, Holistic and Tax Planning reminders but not the Partnership Fast Track ones. Jake chose no new decline button: Lost stops all of them.
