@@ -5,6 +5,7 @@ import { DiagnosticCard } from '../admin/TaxDiagnosticsPanel'
 import { useIsPhone } from '../../lib/useMediaQuery'
 import { TaxDiagnosticCardsSkeleton } from '../shared/Skeleton'
 import { cardBox } from '../shared/ProfileKit'
+import { useFlash } from '../../lib/flash'
 
 // The member portal's Tax Diagnostic tab (2026-10-14) — open to EVERY member, no
 // feature switch. Two views:
@@ -46,6 +47,7 @@ export default function MemberTaxDiagnostic({ member }) {
   const [formKey, setFormKey] = useState(0)
   const [doneMessage, setDoneMessage] = useState('')
   const [paidMessage, setPaidMessage] = useState('')
+  useFlash(paidMessage, () => setPaidMessage(''))
   const [forms, setForms] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [openKey, setOpenKey] = useState(null)

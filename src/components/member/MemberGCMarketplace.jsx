@@ -9,6 +9,7 @@ import { useGcPromo } from '../../lib/gcPromo'
 import { GC_PACKAGES, creditWord, gcMoney } from '../../lib/gcPackages'
 import { BF, BlackFridayBuyBanner } from '../shared/BlackFridayPromo'
 import { cardBox, ProfileCard } from '../shared/ProfileKit'
+import { FLASH_MS } from '../../lib/flash'
 
 // The member's Growth Credits marketplace. The packages are always on the
 // Dashboard as cards (2026-11-20, replacing the Buy Credits table behind a
@@ -120,7 +121,7 @@ export default function MemberGCMarketplace({ memberNumber, openBuyKey = 0 }) {
     navigate(`/growth-credits-pay?credits=${amount}${deal ? '&deal=1' : ''}`)
   }
 
-  function showBanner(msg) { setBanner(msg); setTimeout(() => setBanner(''), 5000) }
+  function showBanner(msg) { setBanner(msg); setTimeout(() => setBanner(''), FLASH_MS) }
 
   const subTabStyle = (active) => ({
     padding: '7px 16px', background: active ? '#125ecc' : 'transparent', border: 'none', borderRadius: '999px', boxShadow: active ? '0 2px 8px rgba(18,94,204,0.28)' : 'none', color: active ? '#ffffff' : 'var(--vfo-muted)', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'Inter, sans-serif', whiteSpace: 'nowrap', marginRight: '4px'

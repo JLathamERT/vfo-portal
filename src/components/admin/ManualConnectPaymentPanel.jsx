@@ -6,6 +6,7 @@ import { cardBox, PageHeading, ProfileCard } from '../shared/ProfileKit'
 import Tag from '../shared/Tag'
 import { emptyRowStyle, headerRowStyle, refreshBtnStyle, rowStyle, tableStyle } from './accountingTable'
 import { formatDateTime } from '../../lib/dates'
+import { useFlash } from '../../lib/flash'
 
 // Accounting > Manual Stripe Connect Transfer (was "Manually sent Stripe Connect Payment", renamed 2026-12-07). Pick anyone with a Stripe
 // Connect account, type an amount + memo, Send: the transfer happens at once from the
@@ -103,6 +104,7 @@ export default function ManualConnectPaymentPanel() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(null)
+  useFlash(done, () => setDone(null))
   // One idempotency key per submission: a double-click replays the same key (the
   // server's unique row refuses the second), and a new key is minted after every
   // answer so the next send is genuinely new.

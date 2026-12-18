@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fileSizeError } from '../lib/fileUpload'
 import TokenShell from '../components/shared/TokenShell'
+import { useFlash } from '../lib/flash'
 
 // "Questions for the client" (2026-10-15): the page a client reaches from the
 // "A question about your tax plan" email. A copy of TaxUploadPage (Jake: same look,
@@ -50,6 +51,7 @@ export default function TaxQuestionPage() {
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
   const [noteSent, setNoteSent] = useState(false)
+  useFlash(noteSent, () => setNoteSent(false))
   // Separate from `error` so a send failure surfaces next to the Send button
   // rather than up by the dropzone, off the bottom of the client's screen.
   const [noteError, setNoteError] = useState('')

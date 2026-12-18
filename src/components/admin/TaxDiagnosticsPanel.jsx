@@ -14,6 +14,7 @@ import SubTabs from '../shared/SubTabs'
 import { cardBox, ChoiceButtons, PageHeading } from '../shared/ProfileKit'
 import { btnOutline } from '../shared/buttonStyles'
 import { memberTypeLabel } from '../shared/memberTypes'
+import { useFlash } from '../../lib/flash'
 
 // Tax Diagnostics — the queue of public /tax-diagnostic submissions (grantable
 // tab `tax_diagnostics`, backend TAB_ACTIONS.tax_diagnostics).
@@ -913,6 +914,7 @@ function MemberAwaitingBox({ d, onChanged }) {
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
   const [note, setNote] = useState('')
+  useFlash(note, () => setNote(''))
   const intakeId = d.intake?.id
   const memberPays = d.deposit_payer === 'member'
   const clientName = `${d.client_first_name || ''} ${d.client_last_name || ''}`.trim() || 'your client'

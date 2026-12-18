@@ -15,6 +15,7 @@ import { innerTotalsStyle } from './accountingTable'
 import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
 import { easternMonthKey, formatDate } from '../../lib/dates'
 import DepositPickDialog, { linkableDeposits } from './DepositPickDialog'
+import { useFlash } from '../../lib/flash'
 
 export const NAVY = '#002973'
 export const BLUE = '#125ecc'
@@ -141,6 +142,7 @@ export function StatusPill({ label, color }) {
 export function MarkReceivedButton({ request, onDone }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   const [dialog, setDialog] = useState(null)
   // Opens the deposit picker with the deposits that still have money to link, read live
   // from the Bank Transfer Account sub-tab's own load.
@@ -247,6 +249,7 @@ export function canDeleteSpecrevRequest(request) {
 export function DeleteRequestButton({ request, onDone }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   async function go() {
     const prompt = isNoMoneyRecord(request)
       ? `Delete this deal record for ${request.specialist_name || 'this specialist'} (${request.total_deals || 0} deal(s), no payment)? This cannot be undone.`

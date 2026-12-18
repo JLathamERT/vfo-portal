@@ -4,6 +4,7 @@ import { formatDate } from '../../lib/dates'
 import { btnPrimary, btnSecondary, btnDanger } from './buttonStyles'
 import { formInput, ProfileCard } from './ProfileKit'
 import { autoMirrorInfo } from './sharingInfo'
+import { useFlash } from '../../lib/flash'
 
 // Auto-Mirror (Portal Backlog #80, Jake 2026-12-11): opened from the member's
 // Client Overview (Clients, beside + Add Client) and drawn on the admin member
@@ -22,6 +23,7 @@ export default function AutoMirrorCard({ memberNumber, adminView = false, initia
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
+  useFlash(done, () => setDone(null))
   const [confirm, setConfirm] = useState(null)
   const [q, setQ] = useState('')
   const [results, setResults] = useState([])

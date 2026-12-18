@@ -24,6 +24,7 @@ import { exportDate } from '../../lib/exportXlsx'
 import { STATUS_COLORS, statusColor, statusPillStyle } from '../shared/statusColors'
 import { planTag } from './tax/TaxPlanStatus'
 import { HEADSHOTS_URL } from '../../lib/environment'
+import { useFlash, FLASH_MS } from '../../lib/flash'
 const HEADSHOT_SUPABASE = HEADSHOTS_URL
 
 const PLANNER_EXPORT_COLUMNS = [
@@ -147,8 +148,8 @@ export default function TaxPlannersPanel({ section }) {
   }, [])
 
   function showStatus(which, type, msg) {
-    if (which === 'add') { setAddStatusType(type); setAddStatus(msg); setTimeout(() => setAddStatus(''), 4000) }
-    if (which === 'edit') { setEditStatusType(type); setEditStatus(msg); setTimeout(() => setEditStatus(''), 4000) }
+    if (which === 'add') { setAddStatusType(type); setAddStatus(msg); setTimeout(() => setAddStatus(''), FLASH_MS) }
+    if (which === 'edit') { setEditStatusType(type); setEditStatus(msg); setTimeout(() => setEditStatus(''), FLASH_MS) }
   }
 
   function clearAddForm() {
@@ -852,6 +853,7 @@ function AddTaxPlanningGroupForm({ onGroupsChange }) {
   const [groupName, setGroupName] = useState('')
   const [status, setStatus] = useState('')
   const [statusType, setStatusType] = useState('success')
+  useFlash(status, () => setStatus(''), () => statusType === 'success')
   const [loading, setLoading] = useState(false)
 
 
@@ -932,14 +934,17 @@ function TaxPartnerCard({ group, onSaved, experts = [] }) {
   const [requesting, setRequesting] = useState(false)
   const [msg, setMsg] = useState('')
   const [msgType, setMsgType] = useState('success')
+  useFlash(msg, () => setMsg(''), () => msgType === 'success')
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(group.name || '')
   const [contactEmail, setContactEmail] = useState(group.contact_email || '')
   const [busy, setBusy] = useState(false)
   const [deliversPdf, setDeliversPdf] = useState(!!group.delivers_assessment_pdf)
   const [pdfMsg, setPdfMsg] = useState({ text: '', ok: true })
+  useFlash(pdfMsg, () => setPdfMsg({ text: '', ok: true }), m => !!m?.text && m.ok)
   const [linkedId, setLinkedId] = useState(group.linked_expert_id ?? '')
   const [linkMsg, setLinkMsg] = useState({ text: '', ok: true })
+  useFlash(linkMsg, () => setLinkMsg({ text: '', ok: true }), m => !!m?.text && m.ok)
   const [logoPending, setLogoPending] = useState(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const logoFileRef = useRef(null)

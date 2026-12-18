@@ -20,6 +20,7 @@ import BacklogTour from '../tours/PortalTour'
 import { PortalBacklogSkeleton } from '../shared/skeletons'
 import SubTabs from '../shared/SubTabs'
 import { PageHeading } from '../shared/ProfileKit'
+import { FLASH_MS } from '../../lib/flash'
 
 // More > Portal Backlog (2026-11-17): portal update requests, replacing the
 // "VFO Portal Update Requests" sheet. Every admin sees everything and can file a
@@ -39,7 +40,7 @@ async function call(action, payload) {
 
 // The red and green bars go by themselves after 5 seconds (Jake 2026-12-15); the
 // same message shown again starts its 5 seconds over.
-const MESSAGE_MS = 5000
+const MESSAGE_MS = FLASH_MS
 function useTimedMessage() {
   const [message, setMessage] = useState({ text: '' })
   useEffect(() => {

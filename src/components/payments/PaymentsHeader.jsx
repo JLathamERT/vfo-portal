@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { callApi, getSession } from '../../lib/api'
 import { ProfileCardHead, pullHead } from '../shared/ProfileKit'
 import { btnPrimary, btnState } from '../shared/buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // The "Payments" tab header: title on the left, and (superadmin/Jake only) a
 // "Send Email to Change Payment Method" button on the right. The result message
@@ -14,6 +15,7 @@ export default function PaymentsHeader({ personType, personRef }) {
   const isSuper = getSession()?.is_superadmin
   const [status, setStatus] = useState('idle') // idle | sending
   const [msg, setMsg] = useState(null)         // { tone, text }
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
 
   const showButton = isSuper && personRef != null && personRef !== ''
 

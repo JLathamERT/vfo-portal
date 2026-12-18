@@ -141,6 +141,16 @@ export const SECTIONS = [
       { key: 'mgmt', title: 'VFOS Management Charge to ERT', lines: [line('mgmt_charge', 'VFOS Management Charge to ERT', BOTH)] },
     ],
   },
+  // Money outside the portal that fits no other line, typed in on Add an entry (2026-12-18).
+  {
+    key: 'other', title: 'Other income and costs', total: 'Total other income and costs',
+    blocks: [{
+      key: 'other', lines: [
+        line('other_income', 'Other income', BOTH),
+        line('other_costs', 'Other costs', BOTH),
+      ],
+    }],
+  },
   {
     key: 'fees', title: 'Card fees',
     blocks: [{ key: 'fees', lines: [line('card_fees', 'Card fees collected from payers', BOTH)] }],
@@ -148,6 +158,18 @@ export const SECTIONS = [
 ]
 
 const KNOWN = new Set(SECTIONS.flatMap(s => s.blocks.flatMap(b => b.lines.map(l => l.key))))
+
+// A section's Add button (2026-12-18): a line's name with the heading it sits under
+// ("Holistic Planning: Gross revenue"), the section a line is in, and the lines of one
+// section a company can take, by block. `allowed` is the server's list for that company
+// (constants/company-account-entries.ts in the edge repo, sent with the P&L).
+const LABELS = Object.fromEntries(SECTIONS.flatMap(s => s.blocks.flatMap(b => b.lines.map(l => [l.key, { group: b.title || s.title, label: l.label }]))))
+export const lineLabel = key => (LABELS[key] ? `${LABELS[key].group}: ${LABELS[key].label}` : key)
+export const sectionOfLine = key => SECTIONS.find(s => s.blocks.some(b => b.lines.some(l => l.key === key))) || null
+export function sectionEntryLines(section, co, allowed) {
+  const ok = new Set(allowed)
+  return section.blocks.map(b => ({ label: b.title || null, lines: b.lines.filter(l => l.co.includes(co) && ok.has(l.key)) }))
+}
 const cents = n => Math.round(n * 100) / 100
 const sum = list => cents(list.reduce((a, e) => a + Number(e.amount || 0), 0))
 
@@ -201,4 +223,5 @@ export const STATES = {
   settled: { label: 'Settled on old system', color: '#6b7280' },
   held: { label: 'Held', color: '#b45309' },
   released: { label: 'Released', color: '#1b9254' },
+  entered: { label: 'Entered by hand', color: '#5b6b8c' },
 }

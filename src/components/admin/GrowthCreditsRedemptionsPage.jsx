@@ -10,6 +10,7 @@ import { formatDate } from '../../lib/dates'
 import Modal from '../shared/Modal'
 import { btnDanger, btnSecondary, btnState, BTN_SMALL } from '../shared/buttonStyles'
 import Tag from '../shared/Tag'
+import { FLASH_MS } from '../../lib/flash'
 
 // Growth Credits page (top-level admin tab, open to every admin since 2026-11-25).
 // Sub-tabs: Redemptions (every redemption, completed unless rejected since
@@ -74,7 +75,7 @@ export default function GrowthCreditsRedemptionsPage() {
     } catch (e) { if (quiet === true) console.error(e); else setServices([]) }
   }
 
-  function flash(msg) { setStatus(msg); setTimeout(() => setStatus(''), 4000) }
+  function flash(msg) { setStatus(msg); setTimeout(() => setStatus(''), FLASH_MS) }
 
   async function update(redemption_id, newStatus) {
     setBusy(true)

@@ -3,6 +3,7 @@ import { callApi } from '../../lib/api'
 import { TeamNotificationEmailsSkeleton } from '../shared/Skeleton'
 import { TEMPLATE_META } from '../shared/templateMeta'
 import { PageHeading } from '../shared/ProfileKit'
+import { FLASH_MS } from '../../lib/flash'
 
 // Team Notification Emails (2026-11-02) — the people the "Team" recipient on an
 // email template reaches (team_notification_recipients; the TEAM token in
@@ -98,7 +99,7 @@ export default function TeamNotificationEmailsPanel() {
       const data = await callApi('team_notify_list_save', payload)
       setPeople(data.recipients || [])
       setSavedMsg(doneMsg)
-      setTimeout(() => setSavedMsg(''), 2500)
+      setTimeout(() => setSavedMsg(''), FLASH_MS)
       return ''
     } catch (err) { return err.message || String(err) }
     finally { setBusy(false) }

@@ -9,6 +9,7 @@ import { useIsPhone } from '../../lib/useMediaQuery'
 import { BackLink, cardFrame, ProfileCard } from '../shared/ProfileKit'
 import { formatDate } from '../../lib/dates'
 import { btnPrimary, btnState } from '../shared/buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // SDP - Advanced Tax Strategy Governance (Jake, 2026-11-17). One screen for both
 // the planner portal tab (SDP's planners + team members) and the admin
@@ -499,6 +500,7 @@ function CaseView({ caseId, mode, onBack }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   const [expanded, setExpanded] = useState({})
   const isPhone = useIsPhone()
 

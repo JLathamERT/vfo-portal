@@ -5,6 +5,7 @@ import { SUPABASE_URL } from '../../lib/environment'
 import { ChoiceButtons, formInput, ProfileCard, SaveBar, SettingRow, Switch } from './ProfileKit'
 import { btnPrimary, btnSecondary, BTN_SMALL } from './buttonStyles'
 import NotReadyCard from './NotReadyCard'
+import { FLASH_MS } from '../../lib/flash'
 
 const PRESET_FONTS = ['Playfair Display','Lora','Merriweather','Raleway','Montserrat','Open Sans','Poppins','Cormorant Garamond','Libre Baskerville','Source Serif Pro']
 
@@ -43,7 +44,7 @@ export default function MemberWebsitePlugin({ member, onDataChange, readOnly = f
       if (onDataChange) await onDataChange()
       setDirty(false)
       setStatusType('success'); setStatus('Changes saved!')
-      setTimeout(() => setStatus(''), 4000)
+      setTimeout(() => setStatus(''), FLASH_MS)
     } catch (err) { setStatusType('error'); setStatus(err.message) }
     finally { setSaving(false) }
   }

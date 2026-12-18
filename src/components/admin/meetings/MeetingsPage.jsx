@@ -13,6 +13,7 @@ import SubTabs from '../../shared/SubTabs'
 import { btnDanger, btnOutline, btnPrimary, btnSecondary, btnState, BTN_SMALL } from '../../shared/buttonStyles'
 import MeetingSetup from './MeetingSetup'
 import MeetingTimesPicker from './MeetingTimesPicker'
+import { FLASH_MS } from '../../../lib/flash'
 
 // More > Meetings (2026-12-15), open to every admin: a Section page (HOUSE_STYLE §3,
 // model Events). Waiting = people are still choosing times; Booked = the invite has
@@ -39,7 +40,7 @@ function useTimedMessage() {
   const [message, setMessage] = useState(null)
   useEffect(() => {
     if (!message) return undefined
-    const t = setTimeout(() => setMessage(null), 5000)
+    const t = setTimeout(() => setMessage(null), FLASH_MS)
     return () => clearTimeout(t)
   }, [message])
   return [message, setMessage]

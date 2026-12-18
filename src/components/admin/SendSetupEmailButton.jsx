@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { callApi } from '../../lib/api'
 import { btnPrimary, btnState } from '../shared/buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // Admin "Send account-setup email" button — emails a /set-password link so the
 // person chooses their own passcode. Used in the member, specialist, tax planner
@@ -9,6 +10,7 @@ import { btnPrimary, btnState } from '../shared/buttonStyles'
 export default function SendSetupEmailButton({ loginType, subjectId, hint }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null) // { ok, text }
+  useFlash(msg, () => setMsg(null), m => m?.ok)
 
   async function send() {
     setBusy(true); setMsg(null)

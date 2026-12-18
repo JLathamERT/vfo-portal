@@ -3,6 +3,7 @@ import { callApi, getSession } from '../../lib/api'
 import PasswordInput from './PasswordInput'
 import { FormGrid, formInput, formLabel, ProfileCard } from './ProfileKit'
 import { btnPrimary, btnState } from './buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // Self-service change-passcode card for the specialist, client and tax-planner
 // portals. The action (specialist_update_login / client_update_login /
@@ -18,6 +19,7 @@ export default function ChangePasswordCard({ action }) {
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.ok)
 
   async function save(e) {
     e.preventDefault()

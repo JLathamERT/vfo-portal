@@ -9,6 +9,7 @@ import ExpandChevron from '../shared/ExpandChevron'
 import { formatDate } from '../../lib/dates'
 import { cardFrame, ProfileCard } from '../shared/ProfileKit'
 import { btnPrimary, btnState } from '../shared/buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // Accounting > Specialists > VFO Specialist Background Checks, laid out like License
 // Fees (Jake 2026-11-28): Specialists (one card per specialist, below), Request
@@ -277,6 +278,7 @@ function BgRequestForm({ allExperts = [], onSent }) {
   const [amount, setAmount] = useState('')
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState('')
+  useFlash(sent, () => setSent(''))
   const [error, setError] = useState('')
 
   const experts = useMemo(() => (

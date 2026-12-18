@@ -11,6 +11,7 @@ import { statusColor, AMBER } from '../shared/statusColors'
 import { formatDateTime } from '../../lib/dates'
 import { canSeeAdminTab } from './adminTabs'
 import { memberTypeLabel } from '../shared/memberTypes'
+import { useFlash } from '../../lib/flash'
 
 // Member Profile > Introductions (admin view, 2026-12-07, backlog #79): the members
 // this member introduced (their profile's "Introduced By" names this member) and the
@@ -40,6 +41,7 @@ export default function MemberIntroductionsTab({ member }) {
   const [open, setOpen] = useState({})
   const [paying, setPaying] = useState(null)
   const [notice, setNotice] = useState('')
+  useFlash(notice, () => setNotice(''))
 
   const load = useCallback(() => {
     if (!memberNumber) return Promise.resolve()

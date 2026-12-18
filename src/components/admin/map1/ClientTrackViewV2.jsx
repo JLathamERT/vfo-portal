@@ -16,6 +16,7 @@ import StepEmailsChip from '../../shared/StepEmailsChip'
 import { readable } from '../../shared/readableColor'
 import { useIsPhone } from '../../../lib/useMediaQuery'
 import { formatDate } from '../../../lib/dates'
+import { FLASH_MS } from '../../../lib/flash'
 
 // The Initial Contact "Who is completing the tracking…" gate step. When it is
 // NOT set to "Member" (unset or "VFOS"), the other steps in the phase are inert
@@ -286,7 +287,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
       setTimeout(() => {
         setCompletedPhases(p => ({ ...p, [phase.id]: null }))
         setExpanded(p => ({ ...p, [phase.id]: false }))
-      }, 2000)
+      }, FLASH_MS)
     } catch (err) { console.error(err); setCompletedPhases(p => ({ ...p, [phase.id]: null })) }
   }
 

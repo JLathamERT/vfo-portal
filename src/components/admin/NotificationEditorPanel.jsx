@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { callApi } from '../../lib/api'
 import { EmailTemplatesSkeleton } from '../shared/Skeleton'
 import { PageHeading } from '../shared/ProfileKit'
+import { FLASH_MS } from '../../lib/flash'
 
 // Notification Editor — the notifications sibling of Email Templates. Every
 // in-portal bell notification (and every sweep reminder email's timing) is a
@@ -105,7 +106,7 @@ function RuleCard({ rule, admins, adminsByEmail, onSaved }) {
         setDelay(rule.default_delay_days ?? '')
       }
       setSavedMsg(resetToDefault ? 'Reset to default' : 'Saved')
-      setTimeout(() => setSavedMsg(''), 2500)
+      setTimeout(() => setSavedMsg(''), FLASH_MS)
       onSaved()
     } catch (e) { setErr(e.message || String(e)) }
     finally { setSaving(false) }

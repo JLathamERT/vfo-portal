@@ -11,6 +11,7 @@ import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
 import ExpandChevron from '../shared/ExpandChevron'
 import { formatDate } from '../../lib/dates'
 import { cardFrame, ProfileCard } from '../shared/ProfileKit'
+import { useFlash } from '../../lib/flash'
 
 // Accounting > Specialists > VFO Specialist License Fees, laid out like Advisor
 // Membership Fees (2026-11-25). Specialists: one card per $99/mo licence — every
@@ -153,6 +154,7 @@ function LicenseCard({ plan, payments, onChanged }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   const meta = PLAN_STATUS[plan.state] || { label: plan.state || '—', color: 'var(--vfo-muted)' }
   const canceled = plan.state === 'canceled'
   const billing = plan.has_subscription && !canceled
@@ -310,6 +312,7 @@ export function LicenseSetupSection({ allExperts = [] }) {
   const [current, setCurrent] = useState(null)
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState('')
+  useFlash(sent, () => setSent(''))
   const [warn, setWarn] = useState('')
   const [error, setError] = useState('')
 

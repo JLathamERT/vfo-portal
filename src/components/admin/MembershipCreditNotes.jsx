@@ -9,6 +9,7 @@ import { memberTypeLabel } from '../shared/memberTypes'
 import { btnPrimary, btnSecondary, btnDanger, BTN_SMALL, btnState } from '../shared/buttonStyles'
 import { errorStyle, refreshBtnStyle, toolbarStyle } from './accountingTable'
 import { AccountingRowsSkeleton } from '../shared/Skeleton'
+import { useFlash } from '../../lib/flash'
 
 // Membership Fees > Credit Notes (2026-12-17, GitHub Issue 780). One credit per member
 // per calendar year, typed in here and kept year after year. A credit runs January to
@@ -55,6 +56,7 @@ export default function MembershipCreditNotes({ category }) {
   const [form, setForm] = useState({ member: '', amount: '', reason: '' })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
 
   useEffect(() => {
     let live = true

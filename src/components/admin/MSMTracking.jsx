@@ -26,6 +26,7 @@ import { MSM_MEETING_TYPES } from '../shared/msmMeetingTypes'
 import MsmMeetingsCounter from '../shared/MsmMeetingsCounter'
 import { isAccountantProgram, isAccountantRef, ACCOUNTANT_FEATURE_TAB, TAILORED_PROGRAM } from '../shared/accountantPrograms'
 import { planTabFor } from '../shared/personLinks'
+import { FLASH_MS } from '../../lib/flash'
 
 // In the one program order (shared/programOrder.js, 2026-11-26).
 const PROGRAMS = [
@@ -495,7 +496,7 @@ function EnrolledPanel({ member, enrollment, program, onDataChange }) {
   async function saveEnrollment() {
     try {
       await callApi('msm_update_enrollment', { enrollment_id: enrollment.id, program_status: programStatus })
-      setSaveStatus('Saved!'); setTimeout(() => setSaveStatus(''), 3000)
+      setSaveStatus('Saved!'); setTimeout(() => setSaveStatus(''), FLASH_MS)
       onDataChange()
     } catch (err) { setSaveStatus(err.message) }
   }
@@ -1210,7 +1211,7 @@ function MsmAssignment({ member, value, onChange, onSaved }) {
     try {
       await callApi('msm_update_assigned_msm', { member_number: member.plugin_member_number, assigned_msm: value })
       setStatus('Saved!')
-      setTimeout(() => setStatus(''), 3000)
+      setTimeout(() => setStatus(''), FLASH_MS)
       onSaved(value)
     } catch (err) { setStatus(err.message) }
     finally { setSaving(false) }

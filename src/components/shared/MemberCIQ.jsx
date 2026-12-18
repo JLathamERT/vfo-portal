@@ -14,6 +14,7 @@ import ListTable, { ListName, ListText } from './ListTable'
 import PdfExportButton from './PdfExportButton'
 import { CIQ_PDF_SECTIONS, saveCiqPdf } from './ciqPdf'
 import CiqHistory from './CiqHistory'
+import { FLASH_MS } from '../../lib/flash'
 
 // The house look (2026-11-27 refresh): a sub-tab is a round pill (the Accounting
 // pills), a page's big buttons are the primary / secondary buttons at the size of
@@ -97,7 +98,7 @@ export default function MemberCIQ({ memberNumber, memberName, ciqEnabled = true,
       await callApi('member_profile_save', { profile: { member_number: memberNumber, ciq_enabled: enabled, ciq_vfos_managed: vfosManaged } })
       setLocalCiqEnabled(enabled)
       setLocalCiqVfosManaged(vfosManaged)
-      setCiqSettingsStatus('Saved!'); setTimeout(() => setCiqSettingsStatus(''), 3000)
+      setCiqSettingsStatus('Saved!'); setTimeout(() => setCiqSettingsStatus(''), FLASH_MS)
     } catch (err) { setCiqSettingsStatus(err.message) }
   }
 

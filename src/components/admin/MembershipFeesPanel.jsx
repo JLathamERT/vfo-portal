@@ -19,6 +19,7 @@ import ExpandChevron from '../shared/ExpandChevron'
 import { formatDate } from '../../lib/dates'
 import { listSelectStyle } from '../shared/ListTable'
 import MembershipCreditNotes from './MembershipCreditNotes'
+import { useFlash } from '../../lib/flash'
 
 // Accounting > Members > Advisor/Accountant Membership Fees.
 //
@@ -309,6 +310,7 @@ export default function MembershipFeesPanel({ title, category, allMembers = [], 
   const [editPlan, setEditPlan] = useState(null)
   const [sandboxConfig, setSandboxConfig] = useState(null)
   const [notice, setNotice] = useState(null)
+  useFlash(notice, () => setNotice(null), n => n?.tone === 'success')
   // Deep link from the renewal-meeting bell: open that member's plan card once.
   // The ref keeps a later reload/refresh from re-expanding it.
   const [focusMember, setFocusMember] = useState(initialMemberNumber || null)
@@ -458,6 +460,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   const [outcomeFor, setOutcomeFor] = useState(null)
   const cardRef = useRef(null)
   const autoOpenedRef = useRef(false)
@@ -2275,6 +2278,7 @@ function OutstandingLinksSection({ plans, onChanged, onEdit, isSuperadmin }) {
 function OutstandingLinkRow({ plan, onChanged, onEdit, isSuperadmin }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
 
   const perPull = Number(plan.per_pull_amount) || 0
   // Annual transfers charge nothing now (they renew at the renewal date), and a
@@ -2345,6 +2349,7 @@ function OutstandingLinkRow({ plan, onChanged, onEdit, isSuperadmin }) {
 function OutstandingRow({ plan, overdue, total, isSuperadmin }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
 
   // Known-value substitution for the failure email (see StepEmailsChip). Only
   // the member first name is cleanly in scope here (the email's [Amount] uses a

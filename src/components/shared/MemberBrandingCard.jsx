@@ -4,6 +4,7 @@ import { fileToLogoPng, logoUrl } from './logoPng'
 import { BrandingBodySkeleton } from './Skeleton'
 import { ChoiceButtons, ProfileCard, SettingRow, Switch } from './ProfileKit'
 import { btnPrimary, btnSecondary, btnState } from './buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // The Branding card (editing): the member's logo (shown on their clients' ROI
 // presentations), the "show my logo" switch and the agreement-name choice.
@@ -61,6 +62,7 @@ export default function MemberBrandingCard({ memberNumber, mode = 'member', relo
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [msgType, setMsgType] = useState('success')
+  useFlash(msg, () => setMsg(''), () => msgType === 'success')
   const fileRef = useRef(null)
 
   useEffect(() => {

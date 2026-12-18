@@ -21,6 +21,7 @@ import { PageHeading } from '../shared/ProfileKit'
 import { formatDate } from '../../lib/dates'
 import { listSelectStyle } from '../shared/ListTable'
 import { btnPrimary, btnSecondary } from '../shared/buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // Client Overview — a mirror of Member Overview, but oriented around clients and
 // their program tracks. Four sub-tabs, each lazily loaded from the backend
@@ -228,6 +229,7 @@ export default function ClientOverviewPanel({ mode = 'admin', onOpenCiq, canAddC
   const [activeSection, setActiveSectionState] = useState(() => readSection(sectionKey, sections))
   const [showAddClient, setShowAddClient] = useState(false)
   const [addedMessage, setAddedMessage] = useState('')
+  useFlash(addedMessage, () => setAddedMessage(''))
   const [reloadTick, setReloadTick] = useState(0)
   // Auto-Mirror (2026-12-11, Portal Backlog #80): the button beside + Add Client
   // opens the card in place, as + Add Client opens its form. It shows at once for a

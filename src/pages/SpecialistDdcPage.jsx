@@ -4,6 +4,7 @@ import { fileSizeError } from '../lib/fileUpload'
 import { PublicFormSkeleton } from '../components/shared/Skeleton'
 import { formInput } from '../components/shared/ProfileKit'
 import { btnPrimary, btnState } from '../components/shared/buttonStyles'
+import { FLASH_MS } from '../lib/flash'
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://ejpsprsmhpufwogbmxjv.supabase.co/functions/v1/vfo-admin-api'
 
@@ -88,7 +89,7 @@ export default function SpecialistDdcPage() {
         body: JSON.stringify({ action: 'automation_SPECIALIST_saveddc', token, ddc: payload }),
       })
       const d = await res.json()
-      if (res.ok && d.success) { setSavedTick(true); setTimeout(() => setSavedTick(false), 2500) }
+      if (res.ok && d.success) { setSavedTick(true); setTimeout(() => setSavedTick(false), FLASH_MS) }
     } catch { /* keep local state; user can retry Save */ }
     setSaving(false)
   }

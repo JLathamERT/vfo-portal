@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { callApi } from '../../lib/api'
+import { FLASH_MS } from '../../lib/flash'
 
 // Admin-only "Request documentation" action for a vault section. Opens an inline
 // compose card that previews the email exactly as the recipient will see it —
@@ -26,7 +27,7 @@ export default function RequestDocsButton({ entityType, entityKey, section, reci
       })
       if (res?.error) { alert('Error: ' + res.error); setSending(false); return }
       setComposeOpen(false); setText(''); setSent(true)
-      setTimeout(() => setSent(false), 8000)
+      setTimeout(() => setSent(false), FLASH_MS)
     } catch (err) {
       alert('Failed to send email: ' + (err?.message || 'unknown error'))
     }

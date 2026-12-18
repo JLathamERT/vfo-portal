@@ -13,6 +13,7 @@ import { miniTabStyle as miniTab } from '../shared/SubTabs'
 import { tableStyle, headerRowStyle } from './SpecialistRevenuePanel'
 import { formatDateTime } from '../../lib/dates'
 import { listSelectStyle } from '../shared/ListTable'
+import { FLASH_MS } from '../../lib/flash'
 
 // Admin Notifications page (bell "View all"), in the house Accounting layout:
 // breadcrumb + title, pills (Current / Archive / Reminders), the filter row, the
@@ -291,7 +292,7 @@ function RemindersView() {
     } catch (e) { if (quiet === true) console.error(e); else setError(e?.message || 'Failed to load') }
   }
 
-  function flash(msg) { setStatus(msg); setTimeout(() => setStatus(''), 4000) }
+  function flash(msg) { setStatus(msg); setTimeout(() => setStatus(''), FLASH_MS) }
 
   async function create() {
     if (!form.message.trim() || !form.fire_date || !form.fire_time) { flash('Fill in the reminder text, date, and time.'); return }

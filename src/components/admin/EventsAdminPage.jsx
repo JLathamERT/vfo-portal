@@ -11,6 +11,7 @@ import EventCheckIn from './EventCheckIn'
 import SubTabs, { MiniTabs } from '../shared/SubTabs'
 import { cardBox, PageHeading } from '../shared/ProfileKit'
 import { btnOutline, btnSecondary, btnState, BTN_SMALL } from '../shared/buttonStyles'
+import { FLASH_MS } from '../../lib/flash'
 
 // More > Events (2026-11-25), open to every admin. The page and its sub-tab pills are
 // format-identical to the Growth Credits page (GrowthCreditsRedemptionsPage.jsx).
@@ -55,7 +56,7 @@ export default function EventsAdminPage() {
     } catch (e) { if (quiet === true) console.error(e); else setError(e?.message || 'Failed to load the event') }
   }
   function done(msg) {
-    if (msg) { setFlash(msg); setTimeout(() => setFlash(''), 6000) }
+    if (msg) { setFlash(msg); setTimeout(() => setFlash(''), FLASH_MS) }
     return load(true)
   }
 
