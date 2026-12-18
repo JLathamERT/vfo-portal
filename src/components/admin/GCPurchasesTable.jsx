@@ -7,6 +7,7 @@ import { formatDate } from '../../lib/dates'
 import { SearchFilterSkeleton, TableSkeleton } from '../shared/Skeleton'
 import { listSelectStyle } from '../shared/ListTable'
 import { BTN_SMALL, btnPrimary, btnSecondary, btnState } from '../shared/buttonStyles'
+import { FLASH_MS } from '../../lib/flash'
 
 // Growth Credits > Purchases (2026-11-20): every Growth Credits sale in the
 // Advisor Onboarding list's style (OnboardingListTable.jsx): search, filter,
@@ -164,7 +165,7 @@ export default function GCPurchasesTable() {
                 {r.bonus > 0 && <span style={{ display: 'block', fontSize: '11px', color: '#b45309', fontWeight: 600 }}>{r.credits} + {r.bonus} free</span>}
               </span>
               <span style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>{formatDate(r.date) || '—'}</span>
-              <MemberCell row={r} members={data.members || []} onDone={(msg) => { setFlash(msg); setTimeout(() => setFlash(''), 6000); load() }} />
+              <MemberCell row={r} members={data.members || []} onDone={(msg) => { setFlash(msg); setTimeout(() => setFlash(''), FLASH_MS); load() }} />
             </div>
           ))}
         </div>

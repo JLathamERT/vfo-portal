@@ -4,6 +4,7 @@
 // what is drawn.
 export const GATED_ADMIN_TABS = [
   { key: 'accounting', label: 'Accounting' },
+  { key: 'company_accounts', label: 'Company Accounts' },
   { key: 'automation', label: 'Automation & Config' },
   { key: 'sdp_atsg', label: 'SDP ATSG' },
   { key: 'feature_switches', label: 'Feature Switches' },

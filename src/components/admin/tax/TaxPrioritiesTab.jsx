@@ -26,6 +26,7 @@ import { PlanYearModal, StartPlanModal, TaxPlanCard, planTitle } from './TaxPlan
 import { retainerShareGrossFor } from '../taxShared'
 import { BackLink, cardBox, ChoiceButtons, formInput, tintBox } from '../../shared/ProfileKit'
 import { PrioritiesNotStarted } from '../../shared/NotReadyCard'
+import { useFlash } from '../../../lib/flash'
 
 // The automated cascade card. The STORED program_client_tasks.name is a lookup
 // key on both sides of the wire — the two cards below switch on it, MAP 1 keys
@@ -2587,6 +2588,7 @@ function ClientQuestionsCard({ planId, act }) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
+  useFlash(notice, () => setNotice(''))
 
   async function load() {
     try {

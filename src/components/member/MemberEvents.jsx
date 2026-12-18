@@ -9,6 +9,7 @@ import { formatDate } from '../../lib/dates'
 import { EVENT_ORDER_KEY, eventMoney2, guestsProblem, openTicketOf, readSession, ticketLastDay, writeSession } from '../../lib/events'
 import { CheckLine, DesignationsNote, DesignationsPicker, ErrorLine, EVENT_KEYFRAMES, EventBand, EventFacts, evInput, evLabel, GuestList, OrderTotal, TicketCards } from '../events/EventParts'
 import { ProfileCard } from '../shared/ProfileKit'
+import { useFlash } from '../../lib/flash'
 
 // The member portal's Events tab (2026-11-25), in the Growth Credits marketplace's
 // style. A paying member buys tickets (bank or card on /event-pay); a complimentary
@@ -42,6 +43,7 @@ function MemberEventsMain({ memberNumber, preview = null, previewEvent = null, t
     : null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(null) // { method } back from Stripe
+  useFlash(notice, () => setNotice(null), n => n?.method !== 'ach')
 
   useLayoutEffect(() => {
     if (preview) return
@@ -150,6 +152,7 @@ function CorporatePlace({ data, onSaved }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
+  useFlash(saved, () => setSaved(''))
   const key = JSON.stringify([registered, data.designations])
   const lastKey = useRef(key)
   useEffect(() => { if (lastKey.current !== key) { lastKey.current = key; setForm(initial()) } }, [key])
@@ -246,6 +249,7 @@ function Registration({ data, memberNumber, token, preview, onSaved, isPhone }) 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState('')
+  useFlash(saved, () => setSaved(''))
   const key = JSON.stringify(reg)
   const lastKey = useRef(key)
   // What the server holds changed (a save, another window): start from it again.

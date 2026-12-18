@@ -4,6 +4,7 @@ import { STRATEGIC_SPLITS } from '../../lib/strategicSplits'
 import { StrategicPartnersSkeleton } from '../shared/Skeleton'
 import { cardBox, formInput, PageHeading } from '../shared/ProfileKit'
 import { btnPrimary, btnState } from '../shared/buttonStyles'
+import { useFlash } from '../../lib/flash'
 
 // Strategic Partners (the "companies": Action Coach, Tax Plan IQ, …). Each has a
 // profile showing its holistic/tax split blurb + a Stripe Connect payout account
@@ -47,6 +48,7 @@ function PartnerCard({ group, onSaved }) {
   const [requesting, setRequesting] = useState(false)
   const [msg, setMsg] = useState('')
   const [msgType, setMsgType] = useState('success')
+  useFlash(msg, () => setMsg(''), () => msgType === 'success')
   const cfg = STRATEGIC_SPLITS[group.name]
   const connected = (group.stripe_account_id || '').trim()
 

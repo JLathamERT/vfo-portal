@@ -7,6 +7,7 @@ import { PageHeading } from '../shared/ProfileKit'
 import ExpandChevron from '../shared/ExpandChevron'
 import { errorStyle, headerRowStyle, refreshBtnStyle, rowStyle, tableStyle, toolbarStyle } from './accountingTable'
 import { formatDate } from '../../lib/dates'
+import { useFlash } from '../../lib/flash'
 
 // Accounting > Members > Money Mapping (2026-10-30). Every member who has earned
 // Money Mapping on the portal (credited automatically from their Money Mapping
@@ -49,6 +50,7 @@ export default function MoneyMappingAccountingPanel() {
   const [adjustFor, setAdjustFor] = useState(null)
   const [showAdd, setShowAdd] = useState(false)
   const [notice, setNotice] = useState(null)
+  useFlash(notice, () => setNotice(null), n => n?.tone === 'success')
 
   // Re-open draws the last figures at once, refreshes behind them.
   useLayoutEffect(() => {

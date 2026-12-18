@@ -13,8 +13,9 @@ import Tag from '../shared/Tag'
 import ExpandChevron from '../shared/ExpandChevron'
 import { innerTotalsStyle } from './accountingTable'
 import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
-import { formatDate } from '../../lib/dates'
+import { easternMonthKey, formatDate } from '../../lib/dates'
 import DepositPickDialog, { linkableDeposits } from './DepositPickDialog'
+import { useFlash } from '../../lib/flash'
 
 export const NAVY = '#002973'
 export const BLUE = '#125ecc'
@@ -27,6 +28,16 @@ export function money(n) {
 
 export function requestDate(r) {
   return r.payment_made_at || r.payment_completed_at || r.payment_requested_at || r.created_at
+}
+
+// Whether a payment is in the Revenue and Reconciliation totals: once received, and from
+// 1 January 2027 as soon as it is clearing (Paul and Jake, 2026-12-17; every payment made
+// before then keeps the old rule). Mirrors specRevCounts in the edge repo's
+// utils/profit-loss.ts, so these totals agree with Company Accounts: change both together.
+const CLEARING_COUNTS_FROM = '2027-01'
+export function specRevCounts(r) {
+  if (r?.payment_status === 'received') return true
+  return r?.payment_status === 'processing' && (easternMonthKey(r.payment_made_at) || '') >= CLEARING_COUNTS_FROM
 }
 
 const REQ_STATUS = {
@@ -131,6 +142,7 @@ export function StatusPill({ label, color }) {
 export function MarkReceivedButton({ request, onDone }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   const [dialog, setDialog] = useState(null)
   // Opens the deposit picker with the deposits that still have money to link, read live
   // from the Bank Transfer Account sub-tab's own load.
@@ -237,6 +249,7 @@ export function canDeleteSpecrevRequest(request) {
 export function DeleteRequestButton({ request, onDone }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   async function go() {
     const prompt = isNoMoneyRecord(request)
       ? `Delete this deal record for ${request.specialist_name || 'this specialist'} (${request.total_deals || 0} deal(s), no payment)? This cannot be undone.`

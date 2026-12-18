@@ -11,6 +11,7 @@ import ExpandChevron from '../shared/ExpandChevron'
 import { refreshBtnStyle, emptyCardStyle } from './accountingTable'
 import { formatDate } from '../../lib/dates'
 import { cycleMonths } from '../../lib/recurringSchedule'
+import { useFlash } from '../../lib/flash'
 
 // Where a map1 / tax card's "Open plan" goes. MAP 1 lives under Holistic (program 1).
 // A tax card needs the plan's program_id or the client page opens the wrong program
@@ -104,6 +105,7 @@ const rowBtn = { ...btnOutline, ...BTN_SMALL }
 // every control here.
 function ResendButton({ send, onDone }) {
   const [stage, setStage] = useState('idle') // idle | busy | done
+  useFlash(stage, () => setStage('idle'), s => s === 'done')
   const [err, setErr] = useState('')
 
   async function fire(e) {

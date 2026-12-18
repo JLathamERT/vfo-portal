@@ -4,6 +4,7 @@ import { PaymentsTabSkeleton } from '../shared/Skeleton'
 import PaymentsTable, { parseGroupKey, chargeSavedLabel, fmtMoney } from './PaymentsTable'
 import PaymentsHeader from './PaymentsHeader'
 import { ProfileCardHead, pullHead } from '../shared/ProfileKit'
+import { useFlash } from '../../lib/flash'
 
 // Read-only Payments tab for a client (admin view). Aggregates their MAP 1, Tax and
 // PIP Meetings payments via client_payments_load. Member-paid-on-behalf rows are
@@ -28,6 +29,7 @@ export default function ClientPaymentsTab({ clientId, sectionStyle }) {
   const [error, setError] = useState(null)
   const [cancelBusyKey, setCancelBusyKey] = useState(null)
   const [cancelMsg, setCancelMsg] = useState(null)   // { tone, text } — shared by both buttons
+  useFlash(cancelMsg, () => setCancelMsg(null), m => m?.tone === 'success')
   const [chargeBusyKey, setChargeBusyKey] = useState(null)
 
   useEffect(() => { load() }, [clientId])

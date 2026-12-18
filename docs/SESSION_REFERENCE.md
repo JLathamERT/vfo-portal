@@ -30,8 +30,8 @@ Run these instead of believing any version/tag/count written anywhere. Expected 
 ```powershell
 # 1. Live function versions — MCP list_edge_functions { project_id: "ejpsprsmhpufwogbmxjv" }
 #    Expect: vfo-admin-api ACTIVE + boldsign-webhook ACTIVE, verify_jwt=false on BOTH.
-#    Plus helpers draft-agreement-pdfs + boldsign-template-fields (throwaway, safe to delete).
-#    NO expected versions are stamped here (2026-11-01, two-person workflow): the command is the only source, a backend-good tag name carries its version, and releases run only from up-to-date main (TEAM_RULES.md §4). Also read vfo-admin-api's `entrypoint_path`: no `/.claude/worktrees/` in it = main is live; a worktree path should not exist now that only the button releases live (the test site is where branch builds go, TEAM_RULES §4). Every `vfo-admin-api` deploy needs `--use-docker` with Docker Desktop running (over Supabase's 5 MB limit, #574); a SECRET WRITE bumps every function with no code change (#485).
+
+#    NO expected versions are stamped here (2026-11-01, two-person workflow): the command is the only source, a backend-good tag name carries its version, and releases run only from up-to-date main (TEAM_RULES.md §4). Also read vfo-admin-api's `entrypoint_path`: no `/.claude/worktrees/` in it = main is live; a worktree path should not exist now that only the button releases live. Every `vfo-admin-api` deploy needs `--use-docker` with Docker Desktop running (over Supabase's 5 MB limit, #574); a SECRET WRITE bumps every function with no code change (#485).
 
 # 2. Deploy tags — git is the source of truth (#222, #376). NO expected values are
 #    stamped: a tag is created AFTER the merge, so a stamp here could only go stale or
@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-17 → 8 + 793 = **801**)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-18 → 8 + 803 = **811**)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -57,7 +57,7 @@ cd C:\vfo-react; npm run build
 ```
 
 ```sql
--- 7. Cron inventory (MCP execute_sql).  (v: 2026-12-17 → 21 jobs on live; all active, each reading its key from the Vault at run time, #737. Money-bearing sweeps run daily 13:00–13:30 UTC, email-only sweeps Mon–Fri 13:40–14:50 UTC, the arrears digest Fridays 14:45 UTC. Any sweep with a reminder ladder must run 13:00–14:59 UTC or its reminders never fire, #552.)
+-- 7. Cron inventory (MCP execute_sql).  (v: 2026-12-18 → 22 jobs on live after the Company Accounts release; all active, each reading its key from the Vault at run time, #737. Money-bearing sweeps run daily 13:00–13:30 UTC, email-only sweeps Mon–Fri 13:40–14:50 UTC, the arrears digest Fridays 14:45 UTC. Any sweep with a reminder ladder must run 13:00–14:59 UTC or its reminders never fire, #552.)
 select jobname, schedule from cron.job order by jobid;
 -- 8. Sandbox posture — every row should read false on live.  (v: 2026-11-25 → all 9 false. stripe_account = which account NEW customers mint on; EXISTING rows follow their OWN stamp, #485. 5 ert: MEMBER_MEMBERSHIP, GROWTH_CREDITS, EVENTS, ADVISOR_ONBOARDING, ACCOUNTANT_ONBOARDING. 4 vfos: MAP 1, TAX, PARTNERSHIP_FAST_TRACK, SPECIALIST_ONBOARDING.)
 select pipeline, sandbox_mode, stripe_account from pipeline_sandbox_config order by pipeline;
@@ -184,6 +184,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | **Portal Backlog** — More ▾ tab: requests, board, write-ups, bells, non-portal tasks (*v: 2026-12-15*) | [flows/portal-backlog.md](flows/portal-backlog.md) · [tables/portal-backlog.md](tables/portal-backlog.md) |
 | **VFO Certified Nominations** — More ▾ tab: nominate, review, vote rounds (*v: 2026-12-16*) | [flows/vfo-certified.md](flows/vfo-certified.md) · [tables/vfo-certified.md](tables/vfo-certified.md) |
 | **Meetings** — scheduling, reminders, Zoom *(v: 2026-12-17)* | [flows/meetings.md](flows/meetings.md) · [tables/meetings.md](tables/meetings.md) |
+| **Company Accounts** — P&L, Add entry, VFOS Management Charge *(v: 2026-12-18)* | [flows/company-accounts.md](flows/company-accounts.md) |
 | **Portal tours** — the member/client guided tour *(v: 2026-12-10)* | [flows/portal-tours.md](flows/portal-tours.md) |
 | **The client portal's Basic tier** — the member's Send portal access, the client's Request an introduction, the Basic gate (`client_basic_portal`, portal licensing L2, *v: 2026-10-09*) … | [flows/client-portal.md](flows/client-portal.md) · [tables/tax.md](tables/tax.md) (`client_portal_licenses`, `client_intro_requests`) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L2 / L8 |
 | **Client Mirroring** — a member mirrors one client to another member (CIQs + ERT/VFOS docs read-only since 10-22; **Auto-Mirror**, all clients, 12-11; `mirrored_clients`, portal licensing L5: the Client Mirroring card, `mirrorReadGate` + the money mask, *v: 2026-10-12*) … | [flows/client-mirroring.md](flows/client-mirroring.md) · [tables/clients.md](tables/clients.md) (`client_member_connections`) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L5 |

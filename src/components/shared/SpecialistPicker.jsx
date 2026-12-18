@@ -4,6 +4,7 @@ import { useIsPhone } from '../../lib/useMediaQuery'
 import { ProfileCard, SaveBar, Switch } from './ProfileKit'
 import { btnSecondary, BTN_SMALL } from './buttonStyles'
 import { listSearchStyle } from './ListTable'
+import { FLASH_MS } from '../../lib/flash'
 
 // The Specialists tab (2026-11-26): which specialists show in a member's Showroom
 // and Website Plugin. One component for the admin's view of a member and the
@@ -38,7 +39,7 @@ export default function SpecialistPicker({ allExperts, excluded = [], ecoMap = {
       await onSave(newExcluded)
       setDirty(false)
       setStatusType('success'); setStatus('Changes saved!')
-      setTimeout(() => setStatus(''), 4000)
+      setTimeout(() => setStatus(''), FLASH_MS)
     } catch (err) { setStatusType('error'); setStatus(err.message) }
     finally { setSaving(false) }
   }

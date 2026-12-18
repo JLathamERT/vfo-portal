@@ -45,6 +45,7 @@ import PasswordInput from '../components/shared/PasswordInput'
 import { isGoneStatus, MEMBER_ENDED_COLOR, memberFacingStatus } from '../lib/memberDiscussing'
 import { memberTypeLabel } from '../components/shared/memberTypes'
 import { usePreloadMyCalendar } from '../lib/calendarConnect'
+import { FLASH_MS } from '../lib/flash'
 
 export default function MemberPortal() {
   usePreloadMyCalendar()
@@ -519,7 +520,7 @@ function MemberSettings({ session, onBack }) {
   const [status, setStatus] = useState('')
   const [statusType, setStatusType] = useState('success')
 
-  function showStatus(type, msg) { setStatusType(type); setStatus(msg); setTimeout(() => setStatus(''), 4000) }
+  function showStatus(type, msg) { setStatusType(type); setStatus(msg); setTimeout(() => setStatus(''), FLASH_MS) }
 
   async function update() {
     if (newPasscode && newPasscode !== confirmPasscode) { showStatus('error', 'Passcodes do not match.'); return }

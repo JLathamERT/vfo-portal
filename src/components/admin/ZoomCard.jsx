@@ -3,6 +3,7 @@ import { callApi } from '../../lib/api'
 import { knownCalendar, loadMyCalendar } from '../../lib/calendarConnect'
 import { btnPrimary, btnState } from '../shared/buttonStyles'
 import { formInput, formLabel, ProfileCard } from '../shared/ProfileKit'
+import { useFlash } from '../../lib/flash'
 
 // "My Zoom" in an admin's Settings, under My calendar (2026-12-16, Jake): the email they
 // use for Zoom, set once, because it can differ from their portal one. Meetings they set
@@ -17,6 +18,7 @@ export default function ZoomCard() {
   const [email, setEmail] = useState(saved)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
+  useFlash(message, () => setMessage(null), m => !!m?.text && !m.bad)
 
   useEffect(() => {
     loadMyCalendar().then(res => {

@@ -5,6 +5,7 @@ import AuthShell from '../components/shared/AuthShell'
 import LoginError from '../components/shared/LoginError'
 import PasswordInput from '../components/shared/PasswordInput'
 import { btnPrimary, btnState } from '../components/shared/buttonStyles'
+import { useFlash } from '../lib/flash'
 
 const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '14px' }
 const labelStyle = { display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--vfo-muted)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.8px' }
@@ -13,7 +14,9 @@ export default function SpecialistLogin() {
   const navigate = useNavigate()
   const location = useLocation()
   const prefilledEmail = location.state?.email || ''
-  const fromSetup = !!location.state?.fromSetup
+  // "Login created" goes after 5 seconds, like every confirmation (Jake, 2026-12-18).
+  const [fromSetup, setFromSetup] = useState(!!location.state?.fromSetup)
+  useFlash(fromSetup, () => setFromSetup(false))
   const [email, setEmail] = useState(prefilledEmail)
   const [passcode, setPasscode] = useState('')
   const [error, setError] = useState('')

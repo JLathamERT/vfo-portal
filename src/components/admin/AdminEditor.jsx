@@ -5,6 +5,7 @@ import { Skeleton } from '../shared/Skeleton'
 import { GATED_ADMIN_TABS } from './adminTabs'
 import { cardBox, formInput, ProfileCard } from '../shared/ProfileKit'
 import { btnPrimary } from '../shared/buttonStyles'
+import { FLASH_MS } from '../../lib/flash'
 
 export default function AdminEditor({ onBack }) {
   const [admins, setAdmins] = useState([])
@@ -32,7 +33,7 @@ export default function AdminEditor({ onBack }) {
   function showStatus(type, msg) {
     setStatusType(type)
     setStatus(msg)
-    setTimeout(() => setStatus(''), 4000)
+    setTimeout(() => setStatus(''), FLASH_MS)
   }
 
   async function createAdmin() {

@@ -14,6 +14,7 @@ import { readable } from '../shared/readableColor'
 import ListFilterButton, { matchesFilter, SortSelect } from './ListFilterButton'
 import ListTable, { ListName, ListText, listSearchStyle } from '../shared/ListTable'
 import { BackLink, cardBox, DotText, formInput, ProfileCard } from '../shared/ProfileKit'
+import { FLASH_MS } from '../../lib/flash'
  
 const STAGE_NAMES = ['', 'Preliminary Meeting', 'Detail Meetings', 'Due Diligence', 'Contract & Details', 'Going Live']
 
@@ -1076,7 +1077,7 @@ function OnboardingDetail({ id, onBack }) {
     async function handleSave() {
       if (!text.trim() || saving) return
       setSaving(true)
-      try { await onSave(text.trim()); setJustSaved(true); setTimeout(() => setJustSaved(false), 2000) }
+      try { await onSave(text.trim()); setJustSaved(true); setTimeout(() => setJustSaved(false), FLASH_MS) }
       catch (err) { console.error(err) }
       finally { setSaving(false) }
     }
@@ -1699,7 +1700,7 @@ function OnboardingDetail({ id, onBack }) {
     async function handleSave() {
       await onSave(names)
       setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
+      setTimeout(() => setSaved(false), FLASH_MS)
     }
 
     return (

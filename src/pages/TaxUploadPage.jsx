@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { fileSizeError } from '../lib/fileUpload'
 import TokenShell from '../components/shared/TokenShell'
+import { useFlash } from '../lib/flash'
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://ejpsprsmhpufwogbmxjv.supabase.co/functions/v1/vfo-admin-api'
 const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,image/*,application/pdf'
@@ -41,6 +42,7 @@ export default function TaxUploadPage() {
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
   const [noteSent, setNoteSent] = useState(false)
+  useFlash(noteSent, () => setNoteSent(false))
   // Separate from `error` so a send failure surfaces next to the Send button
   // rather than up by the dropzone, off the bottom of the client's screen.
   const [noteError, setNoteError] = useState('')

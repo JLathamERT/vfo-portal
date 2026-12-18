@@ -43,6 +43,7 @@ import { HeroAvatar, ListHeader } from '../shared/TrackKit'
 import StripeAccountField from '../shared/StripeAccountField'
 import { BackLink, cardBox, ChoiceButtons, DotText, Field, FieldGrid, FormGrid, formInput, formLabel, PageHeading, ProfileCard, ProfileHero, SaveBar, SettingRow, subLabel, Switch } from '../shared/ProfileKit'
 import { BTN_SMALL, btnDanger, btnOutline, btnPrimary, btnSecondary, btnState } from '../shared/buttonStyles'
+import { FLASH_MS } from '../../lib/flash'
 const HEADSHOT_SUPABASE = HEADSHOTS_URL
 const HEADSHOT_BASE = 'https://biz-diagnostic.com/Uploads/ExpertPhotos/'
 
@@ -238,8 +239,8 @@ export default function SpecialistsPanel({ allExperts, ecoMap, onDataChange, sec
   }
 
   function showStatus(which, type, msg) {
-    if (which === 'add') { setAddStatusType(type); setAddStatus(msg); setTimeout(() => setAddStatus(''), 4000) }
-    if (which === 'edit') { setEditStatusType(type); setEditStatus(msg); setTimeout(() => setEditStatus(''), 4000) }
+    if (which === 'add') { setAddStatusType(type); setAddStatus(msg); setTimeout(() => setAddStatus(''), FLASH_MS) }
+    if (which === 'edit') { setEditStatusType(type); setEditStatus(msg); setTimeout(() => setEditStatus(''), FLASH_MS) }
   }
 
   function clearAddForm() {

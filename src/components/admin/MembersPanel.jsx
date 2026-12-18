@@ -61,6 +61,7 @@ import Modal from '../shared/Modal'
 import AutoMirrorCard from '../shared/AutoMirrorCard'
 import CorporateAccessCard from '../shared/CorporateAccessCard'
 import { canSeeAdminTab } from './adminTabs'
+import { useFlash, FLASH_MS } from '../../lib/flash'
 
 // Detail-view tab sets. Advisors/accountants get the full set; Strategic Members
 // get a trimmed view: Profile (all sub-tabs, always shown), MSM limited to
@@ -243,6 +244,7 @@ function AddAccountantForm({ allMembers, onDataChange }) {
   const [advisorModel, setAdvisorModel] = useState('')
   const [status, setStatus] = useState('')
   const [statusType, setStatusType] = useState('success')
+  useFlash(status, () => setStatus(''), () => statusType === 'success')
   const [loading, setLoading] = useState(false)
   const [customMemberNumber, setCustomMemberNumber] = useState('')
 
@@ -652,6 +654,7 @@ function AddAdvisorForm({ allMembers, onDataChange }) {
   const [connectedMember, setConnectedMember] = useState(null)
   const [status, setStatus] = useState('')
   const [statusType, setStatusType] = useState('success')
+  useFlash(status, () => setStatus(''), () => statusType === 'success')
   const [loading, setLoading] = useState(false)
   const [customMemberNumber, setCustomMemberNumber] = useState('')
 
@@ -794,6 +797,7 @@ function AddStrategicMemberForm({ groupNames, allMembers, onDataChange }) {
   const [revenueDecision, setRevenueDecision] = useState('')
   const [status, setStatus] = useState('')
   const [statusType, setStatusType] = useState('success')
+  useFlash(status, () => setStatus(''), () => statusType === 'success')
   const [loading, setLoading] = useState(false)
   const [customMemberNumber, setCustomMemberNumber] = useState('')
 
@@ -852,6 +856,7 @@ function AddStrategicGroupForm({ onGroupsChange }) {
   const [groupName, setGroupName] = useState('')
   const [status, setStatus] = useState('')
   const [statusType, setStatusType] = useState('success')
+  useFlash(status, () => setStatus(''), () => statusType === 'success')
   const [loading, setLoading] = useState(false)
 
 
@@ -1032,6 +1037,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   const [stripeLinking, setStripeLinking] = useState(false)
   const [stripeMsg, setStripeMsg] = useState('')
   const [stripeMsgType, setStripeMsgType] = useState('success')
+  useFlash(stripeMsg, () => setStripeMsg(''), () => stripeMsgType === 'success')
   const [connectStatus, setConnectStatus] = useState(null)
   const [connectLoading, setConnectLoading] = useState(false)
   const [connectRefresh, setConnectRefresh] = useState(0)
@@ -1214,10 +1220,10 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
         setStatus(emailed === 'failed'
           ? 'Member suspended, but the email could not be sent.'
           : 'Member suspended, but they have no email address, so no email was sent.')
-        setTimeout(() => setStatus(''), 10000)
+        setTimeout(() => setStatus(''), FLASH_MS)
       } else {
         setStatusType('success'); setStatus(emailed === 'sent' ? 'Saved! The member has been suspended and emailed.' : 'Saved!')
-        setTimeout(() => setStatus(''), emailed === 'sent' ? 6000 : 4000)
+        setTimeout(() => setStatus(''), FLASH_MS)
       }
       setBrandingKey(k => k + 1)
       // Saved: straight back to the profile itself (2026-11-27); it already holds
@@ -1519,7 +1525,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                     // Already saved by membership_pause; any other unsaved edits stay.
                     setProfile(p => ({ ...p, paused: true, paused_until: res.paused_until }))
                     setStatusType('success'); setStatus(`Paused until ${formatDate(res.paused_until, '—')}.`)
-                    setTimeout(() => setStatus(''), 4000)
+                    setTimeout(() => setStatus(''), FLASH_MS)
                     onDataChange()
                   }}
                 />
@@ -1749,7 +1755,7 @@ function MemberGC({ member }) {
     } catch (err) { console.error(err) }
   }
 
-  function showBanner(msg) { setBanner(msg); setTimeout(() => setBanner(''), 5000) }
+  function showBanner(msg) { setBanner(msg); setTimeout(() => setBanner(''), FLASH_MS) }
 
   async function addCredits() {
     if (!addAmount) return
@@ -1759,7 +1765,7 @@ function MemberGC({ member }) {
       await callApi('gc_add_credits', { member_number: member.plugin_member_number, amount: a, description: addDesc })
       setAddAmount(''); setAddDesc('')
       setStatusType('success'); setStatus('Credits added!')
-      setTimeout(() => setStatus(''), 4000)
+      setTimeout(() => setStatus(''), FLASH_MS)
       loadGC()
     } catch (err) { setStatusType('error'); setStatus(err.message) }
   }
@@ -1777,7 +1783,7 @@ function MemberGC({ member }) {
       const res = await callApi('gc_deduct_credits', { member_number: member.plugin_member_number, amount: n, description: deductReason.trim() })
       setDeductAmount(''); setDeductReason('')
       setDeductStatus({ ok: true, text: `Deducted ${n} credit${n === 1 ? '' : 's'} - balance now ${res.balance}.` })
-      setTimeout(() => setDeductStatus(null), 5000)
+      setTimeout(() => setDeductStatus(null), FLASH_MS)
       loadGC()
     } catch (err) { setDeductStatus({ ok: false, text: err.message }) }
   }
@@ -1868,6 +1874,7 @@ function MemberSettings({ member, allMembers = [], onDataChange }) {
   const [stripeRequesting, setStripeRequesting] = useState(false)
   const [stripeMsg, setStripeMsg] = useState('')
   const [stripeMsgType, setStripeMsgType] = useState('success')
+  useFlash(stripeMsg, () => setStripeMsg(''), () => stripeMsgType === 'success')
   const [connectStatus, setConnectStatus] = useState(null)
   const [connectLoading, setConnectLoading] = useState(true)
   const [connectRefresh, setConnectRefresh] = useState(0)
@@ -1908,7 +1915,7 @@ function MemberSettings({ member, allMembers = [], onDataChange }) {
     finally { setLoginLoading(false) }
   }
 
-  function showLoginStatus(type, msg) { setLoginStatusType(type); setLoginStatus(msg); setTimeout(() => setLoginStatus(''), 4000) }
+  function showLoginStatus(type, msg) { setLoginStatusType(type); setLoginStatus(msg); setTimeout(() => setLoginStatus(''), FLASH_MS) }
 
   async function saveCiqSettings(enabled, vfosManaged) {
     try {
@@ -1916,7 +1923,7 @@ function MemberSettings({ member, allMembers = [], onDataChange }) {
       setCiqEnabled(enabled)
       setCiqVfosManaged(vfosManaged)
       if (onDataChange) await onDataChange()
-      setCiqStatus('Saved!'); setTimeout(() => setCiqStatus(''), 3000)
+      setCiqStatus('Saved!'); setTimeout(() => setCiqStatus(''), FLASH_MS)
     } catch (err) { setCiqStatus(err.message) }
   }
 
@@ -2064,7 +2071,7 @@ function MemberAdditionalContacts({ memberNumber, contacts, onReload, styles }) 
     try {
       await callApi('member_contact_add', { member_number: memberNumber, first_name: formatPersonName(addFirst), last_name: formatPersonName(addLast), email: cleanText(addEmail), phone: cleanText(addPhone) })
       setAddFirst(''); setAddLast(''); setAddEmail(''); setAddPhone(''); setShowAdd(false)
-      setAddedFlash(true); setTimeout(() => setAddedFlash(false), 4000)
+      setAddedFlash(true); setTimeout(() => setAddedFlash(false), FLASH_MS)
       onReload()
     } catch (err) { setAddError(err?.message || 'Something went wrong') }
   }
@@ -2113,7 +2120,7 @@ function MemberAdditionalContacts({ memberNumber, contacts, onReload, styles }) 
     const ok = await saveContact(c.id, { cc_on_emails: !c.cc_on_emails })
     if (!ok) return
     setRowSaved(prev => ({ ...prev, [c.id]: true }))
-    setTimeout(() => setRowSaved(prev => ({ ...prev, [c.id]: false })), 4000)
+    setTimeout(() => setRowSaved(prev => ({ ...prev, [c.id]: false })), FLASH_MS)
   }
 
   const primaryBtn = btnPrimary

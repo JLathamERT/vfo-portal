@@ -6,6 +6,7 @@ import PasswordInput from '../shared/PasswordInput'
 import { FormGrid, formInput, formLabel, formReadOnly, ProfileCard, SettingsHeader, SETTINGS_WIDTH } from '../shared/ProfileKit'
 import { btnPrimary } from '../shared/buttonStyles'
 import ZoomCard from './ZoomCard'
+import { FLASH_MS } from '../../lib/flash'
 
 export default function AdminSettings({ onBack, session }) {
   const [newPasscode, setNewPasscode] = useState('')
@@ -15,7 +16,7 @@ export default function AdminSettings({ onBack, session }) {
 
   function showStatus(type, msg) {
     setStatusType(type); setStatus(msg)
-    setTimeout(() => setStatus(''), 4000)
+    setTimeout(() => setStatus(''), FLASH_MS)
   }
 
   async function updatePasscode() {

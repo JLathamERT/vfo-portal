@@ -4,6 +4,7 @@ import { EmailTemplatesSkeleton } from '../shared/Skeleton'
 import { TEMPLATE_META, ROLE_LABELS } from '../shared/templateMeta'
 import { readable } from '../shared/readableColor'
 import { PageHeading } from '../shared/ProfileKit'
+import { FLASH_MS } from '../../lib/flash'
 
 // Program sections — same six that have automation tabs. The standalone Tax
 // Planning program shares the TAX templates with Holistic Tax Priorities, so
@@ -173,7 +174,7 @@ function TemplateCard({ tmpl, label, onSendModeChange }) {
       setTo(finalTo); setCc(finalCc); setBcc(finalBcc); setToInput(''); setCcInput(''); setBccInput('')
       await callApi('automation_save_email_template', { id: tmpl.id, subject, body: bodyText, to_list: finalTo, cc_list: finalCc, bcc_list: finalBcc })
       tmpl.subject = subject; tmpl.body = bodyText; tmpl.to_list = finalTo; tmpl.cc_list = finalCc; tmpl.bcc_list = finalBcc
-      setSavedMsg('Saved'); setTimeout(() => setSavedMsg(''), 2500)
+      setSavedMsg('Saved'); setTimeout(() => setSavedMsg(''), FLASH_MS)
     } catch (e) { setErr(e.message || String(e)) }
     finally { setSaving(false) }
   }

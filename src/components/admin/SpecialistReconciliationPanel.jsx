@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useLayoutEffect } from 'react'
 import { callApi, getLastSeen, setLastSeen } from '../../lib/api'
-import { NAVY, money, requestDate, isInterCompanyRequest } from './specialistRevenueShared'
+import { NAVY, money, requestDate, specRevCounts, isInterCompanyRequest } from './specialistRevenueShared'
 import { PendingNote, HeldNote } from './shareLegState'
 import { AccountingTableSkeleton } from '../shared/Skeleton'
 import { MemberNameLink, useOpenMember } from '../shared/personLinks'
@@ -77,12 +77,13 @@ export default function SpecialistReconciliationPanel({ allMembers = [], embedde
   }
 
   // All line items (member recipients only) tagged with their request year.
-  // Only requests whose payment has actually been received count — a pending/requested
+  // Only requests whose payment has actually been received (or, from 2027, is clearing:
+  // specRevCounts) count — a pending/requested
   // request is expected money, not reconciled money.
   const memberLines = useMemo(() => {
     const out = []
     for (const r of requests) {
-      if (r.payment_status !== 'received') continue
+      if (!specRevCounts(r)) continue
       if (isInterCompanyRequest(r)) continue // its own Accounting tab (Jake 2026-12-03)
       const d = requestDate(r)
       const y = d ? new Date(d).getFullYear() : null

@@ -116,6 +116,17 @@ const CARDS = [
     onConfirm: 'ON: suspending a member emails them from now on.',
     offConfirm: 'OFF: suspending a member sends no email.',
   },
+  {
+    id: 'company_accounts',
+    keys: ['company_accounts'],
+    title: 'Company Accounts',
+    on: [
+      [null, 'More > Company Accounts shows the Profit & Loss of ERT and VFO Services to superadmins and to the admins ticked for Company Accounts in the Admin Editor. Having Accounting does not give it.'],
+    ],
+    off: 'Nobody sees Company Accounts, ticked or not. The ticks are kept, and Accounting is not affected.',
+    onConfirm: 'ON for superadmins and the admins ticked for it, starting immediately.',
+    offConfirm: 'OFF: Company Accounts disappears for everyone.',
+  },
 ]
 
 // Switches that are permanently ON and must not be flipped from this tab (Jake):

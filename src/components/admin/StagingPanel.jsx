@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { callApi, loadCachedData } from '../../lib/api'
 import { cardBox, PageHeading } from '../shared/ProfileKit'
 import { formatDateTime } from '../../lib/dates'
+import { useFlash } from '../../lib/flash'
 
 // The Staging tab: test site only, loaded only in a staging build. Any admin can see
 // what is running and reset their OWN test member; only a superadmin sees Reset
@@ -106,6 +107,7 @@ function RefreshCard({ onDone }) {
   const [busy, setBusy] = useState(null)
   const [preview, setPreview] = useState(null)
   const [result, setResult] = useState('')
+  useFlash(result, () => setResult(''))
   const [error, setError] = useState('')
 
   const hasChanges = preview && (preview.files.copy.length > 0 || preview.tables.some(t => t.added.length || t.updated.length))

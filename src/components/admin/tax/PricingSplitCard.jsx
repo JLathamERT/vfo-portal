@@ -3,6 +3,7 @@ import { callApi } from '../../../lib/api'
 import { formatDate } from '../../../lib/dates'
 import { HELD_SUSPENDED_NOTE, HELD_PAUSED_NOTE, HELD_ARREARS_NOTE } from '../shareLegState'
 import { licenceDisbursementFor, isThreePaymentPlan, feeArrangementBaseFor, revshareBaseFor, retainerShareGrossFor, retainerRemainderFor, feeReductionOwedFor } from '../taxShared'
+import { useFlash } from '../../../lib/flash'
 
 // Pricing + revenue-split summary for a tax plan, sitting directly under the Tax Plan
 // hero. ADMIN (VFOS/ERT) SURFACE ONLY — the caller gates it out of the member and
@@ -105,6 +106,7 @@ export default function PricingSplitCard({ plan, plannerName = '', isSuperadmin 
   const [refundBusy, setRefundBusy] = useState(false)
   const [refundErr, setRefundErr] = useState('')
   const [refundOk, setRefundOk] = useState('')
+  useFlash(refundOk, () => setRefundOk(''))
   // Fee arrangement editor (superadmin) — tax_set_fee_arrangement.
   const [arrEditing, setArrEditing] = useState(false)
   const [arrDraft, setArrDraft] = useState({})
@@ -114,6 +116,7 @@ export default function PricingSplitCard({ plan, plannerName = '', isSuperadmin 
   const [feeRefundBusy, setFeeRefundBusy] = useState(false)
   const [feeRefundErr, setFeeRefundErr] = useState('')
   const [feeRefundMsg, setFeeRefundMsg] = useState('')
+  useFlash(feeRefundMsg, () => setFeeRefundMsg(''))
 
   const retAmt = money(plan?.retainer_amount)
   // Client portal licence (unit 4): the retainer legs split retainer - disbursement and

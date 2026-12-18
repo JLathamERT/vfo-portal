@@ -18,6 +18,8 @@ import Tag from '../shared/Tag'
 import ExpandChevron from '../shared/ExpandChevron'
 import { formatDate } from '../../lib/dates'
 import { listSelectStyle } from '../shared/ListTable'
+import MembershipCreditNotes from './MembershipCreditNotes'
+import { useFlash } from '../../lib/flash'
 
 // Accounting > Members > Advisor/Accountant Membership Fees.
 //
@@ -308,6 +310,7 @@ export default function MembershipFeesPanel({ title, category, allMembers = [], 
   const [editPlan, setEditPlan] = useState(null)
   const [sandboxConfig, setSandboxConfig] = useState(null)
   const [notice, setNotice] = useState(null)
+  useFlash(notice, () => setNotice(null), n => n?.tone === 'success')
   // Deep link from the renewal-meeting bell: open that member's plan card once.
   // The ref keeps a later reload/refresh from re-expanding it.
   const [focusMember, setFocusMember] = useState(initialMemberNumber || null)
@@ -354,6 +357,8 @@ export default function MembershipFeesPanel({ title, category, allMembers = [], 
   const pills = [
     { key: 'members', label: 'Members' },
     ...(isSuperadmin ? [{ key: 'setup', label: 'Set Up Membership' }] : []),
+    // One credit per member per calendar year (Issue 780, 2026-12-17).
+    { key: 'credit_notes', label: 'Credit Notes' },
     { key: 'outstanding', label: 'Overdue Payments' },
     { key: 'outstanding_links', label: 'Outstanding Payment Links' },
     { key: 'renewals', label: 'Renewals' },
@@ -392,6 +397,9 @@ export default function MembershipFeesPanel({ title, category, allMembers = [], 
       {!loading && !error && section === 'setup' && isSuperadmin && (
         <SetupSection key={editPlan?.id || 'new'} category={category} allMembers={allMembers} plans={plans} editPlan={editPlan}
           onSaved={(n) => { setEditPlan(null); setSection('members'); load(); setNotice(n || null) }} />
+      )}
+      {!loading && !error && section === 'credit_notes' && (
+        <MembershipCreditNotes category={category} />
       )}
       {!loading && !error && section === 'outstanding' && (
         <OutstandingSection plans={plans} isSuperadmin={isSuperadmin} />
@@ -452,6 +460,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
   const [outcomeFor, setOutcomeFor] = useState(null)
   const cardRef = useRef(null)
   const autoOpenedRef = useRef(false)
@@ -459,7 +468,6 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
   const [terminateFee, setTerminateFee] = useState('')
   const [showNextYear, setShowNextYear] = useState(false)
   const [nyAmount, setNyAmount] = useState(plan.next_year_amount ? String(plan.next_year_amount) : '')
-  const [nyCredit, setNyCredit] = useState(plan.next_year_credit_note ? String(plan.next_year_credit_note) : '')
   const [nyType, setNyType] = useState(plan.next_year_member_type || plan.member?.member_type || '')
   const [showPause, setShowPause] = useState(false)
   const [showEndEarly, setShowEndEarly] = useState(false)
@@ -728,7 +736,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
   async function saveNextYear(clear) {
     const res = await run('membership_next_year_save', clear
       ? { plan_id: plan.id, clear: true }
-      : { plan_id: plan.id, next_year_amount: parseMoney(nyAmount), next_year_credit_note: parseMoney(nyCredit), next_year_member_type: nyType || undefined })
+      : { plan_id: plan.id, next_year_amount: parseMoney(nyAmount), next_year_member_type: nyType || undefined })
     if (!res) return
     setShowNextYear(false)
     // The terms are saved either way — a Gmail problem is amber, never an error.
@@ -799,11 +807,10 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
               : `Annual (${money(perPull)}/yr)`}
             {tier1 ? (licence <= 0 ? ' · no VFO Portal licence' : licenceOnly ? ' · VFO Portal licence only' : ` · incl. ${money(licence)} VFO Portal licence`) : ''}
             {payerNumber ? ` · Paid by ${payerName ? `${payerName} (${payerNumber})` : payerNumber}, Advisor Partner` : ''}
-            {Number(plan.credit_note) > 0 ? ` · Credit note ${money(plan.credit_note)}` : ''}
             {plan.payment_method_type ? ` · ${plan.payment_method_type === 'ach' ? 'ACH' : 'Card'}${plan.acct_last4 ? ` ••${plan.acct_last4}` : ''}` : ''}
             {!gc && !tracking ? (m.membership_card_fee_waived ? ' · Card fee waived' : ' · Card fee charged') : ''}
             {mmEligible && (mmOn || mmBalance > 0) ? ` · Money Mapping balance ${money(mmBalance)}` : ''}
-            {plan.next_year_amount ? ` · Next year ${money(plan.next_year_amount)}${Number(plan.next_year_credit_note) > 0 ? ` − ${money(plan.next_year_credit_note)} credit` : ''}${plan.next_year_member_type ? ` · ${memberTypeLabel(plan.next_year_member_type)}` : ''}` : ''}
+            {plan.next_year_amount ? ` · Next year ${money(plan.next_year_amount)}${plan.next_year_member_type ? ` · ${memberTypeLabel(plan.next_year_member_type)}` : ''}` : ''}
             {plan.sandbox ? ' · Sandbox' : ''}
             {!plan.auto_renew && !closed && !tier1 ? ' · Auto-renew OFF' : ''}
             {plan.status === 'terminated' && Number(plan.termination_fee) > 0 ? ` · Termination fee ${money(plan.termination_fee)}` : ''}
@@ -1152,10 +1159,6 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
                   <div style={label}>Annual value ($)</div>
                   <input value={nyAmount} onChange={e => setNyAmount(e.target.value)} placeholder={String(plan.annual_amount)} style={input} />
                 </div>
-                <div style={{ width: '180px' }}>
-                  <div style={label}>Credit note ($)</div>
-                  <input value={nyCredit} onChange={e => setNyCredit(e.target.value)} placeholder="0" style={input} />
-                </div>
                 <div style={{ width: '240px' }}>
                   <div style={label}>Member type from renewal</div>
                   {/* A legacy/retired type is prepended so an existing value never renders blank. */}
@@ -1169,7 +1172,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
                   </select>
                 </div>
                 <button type="button" disabled={busy} style={primaryBtn(busy)} onClick={() => saveNextYear(false)}>{tracking ? 'Save' : <>Save &amp; email member</>}</button>
-                {(plan.next_year_amount || plan.next_year_credit_note) && (
+                {plan.next_year_amount && (
                   <button type="button" disabled={busy} style={ghostBtn} onClick={() => saveNextYear(true)}>Clear (use current terms)</button>
                 )}
               </div>
@@ -1177,7 +1180,7 @@ function PlanCard({ plan, allMembers = [], category, onChanged, onEdit, isSupera
                 {tracking
                   ? 'Billed on the old system — saving sends no email. '
                   : 'Saving emails the member a note confirming the new terms (Draft mode — it lands in Gmail Drafts for you to send). '}
-                Unset = renews at the current annual value with no credit. Monthly amounts stay whole dollars (round half up).
+                Unset = renews at the current annual value. Credit notes are by calendar year, on the Credit Notes tab. Monthly amounts stay whole dollars (round half up).
               </div>
             </div>
           )}
@@ -1333,8 +1336,6 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
   const [yearStart, setYearStart] = useState('')
   const [frequency, setFrequency] = useState(editPlan?.frequency || 'monthly')
   const [annualAmount, setAnnualAmount] = useState(editPlan ? String(editPlan.annual_amount) : '')
-  const [creditNote, setCreditNote] = useState(editPlan && Number(editPlan.credit_note) > 0 ? String(editPlan.credit_note) : '')
-  const [creditMemo, setCreditMemo] = useState(editPlan?.credit_note_memo || '')
   const [payWithMm, setPayWithMm] = useState(!!editPlan?.pay_with_mm)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
@@ -1394,8 +1395,6 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
     setFrequency('monthly')
     setPayWithMm(false)
     setYearStart('')
-    setCreditNote('')
-    setCreditMemo('')
   }, [isTier1, mode])
   useEffect(() => { if (!cardOnFilePlan) setT1PayBy('link') }, [cardOnFilePlan])
   const gcOffered = !editPlan && mode === 'new' && selected?.member_type === 'Corporate Member'
@@ -1423,7 +1422,8 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
   }, [useGc, memberNumber])
 
   const annual = isTier1 ? Math.round(t1Monthly * 12 * 100) / 100 : parseMoney(annualAmount)
-  const credit = isTier1 ? 0 : parseMoney(creditNote)
+  // Always the full price: a credit note is entered on the Credit Notes tab (Issue 780).
+  const credit = 0
   const net = Math.max(0, Math.round((annual - credit) * 100) / 100)
   const today = todayIso()
   const isAnchored = mode === 'new' && !useGc && !!yearStart
@@ -1536,8 +1536,6 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
         category,
         frequency,
         annual_amount: annual,
-        credit_note: credit,
-        credit_note_memo: creditMemo || undefined,
         renewal_date: trackRenewal,
         charge_day: frequency === 'monthly' ? Number(trackDay) : 15,
         rows: trackRows.map(r => ({ due_date: r.due_date, amount_due: parseMoney(r.amount) })),
@@ -1656,8 +1654,6 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
         frequency,
         transfer: xfer,
         annual_amount: annual,
-        credit_note: credit,
-        credit_note_memo: creditMemo || undefined,
         renewal_date: xfer ? xferRenewal : undefined,
         prior_payments_made: xfer && frequency === 'monthly' ? Number(xferPrior) : undefined,
         charge_day: xfer && frequency === 'monthly' ? Number(xferDay) : undefined,
@@ -1788,14 +1784,7 @@ function SetupSection({ category, allMembers, plans, editPlan, onSaved }) {
             <div style={label}>Annual membership value ($)</div>
             <input value={annualAmount} onChange={e => setAnnualAmount(e.target.value)} placeholder="e.g. 18000" style={input} />
           </div>
-          <div>
-            <div style={label}>Credit note ($, optional)</div>
-            <input value={creditNote} onChange={e => setCreditNote(e.target.value)} placeholder="0" style={input} />
-          </div>
-          <div>
-            <div style={label}>Credit note reason (optional)</div>
-            <input value={creditMemo} onChange={e => setCreditMemo(e.target.value)} placeholder="e.g. earned via referrals in 2025" style={input} />
-          </div>
+          {/* Credit notes are by calendar year, on the Credit Notes tab (Issue 780). */}
         </div>
       )}
 
@@ -2202,7 +2191,7 @@ function RenewalsSection({ plans, onOpenPlan, onRefresh }) {
                 {plan.member_number} · {memberTypeLabel(m.member_type) || '—'}
                 {' · '}{plan.paid_with_gc ? `Annual (${Number(plan.gc_credits) || 0} GC/yr)` : plan.frequency === 'monthly' ? `Monthly (${money(perPull)}/mo)` : `Annual (${money(perPull)}/yr)`}
                 {state !== 'renewed' && (plan.next_year_amount
-                  ? ` · Next year ${money(plan.next_year_amount)}${Number(plan.next_year_credit_note) > 0 ? ` − ${money(plan.next_year_credit_note)} credit` : ''}${plan.next_year_member_type ? ` · ${memberTypeLabel(plan.next_year_member_type)}` : ''}`
+                  ? ` · Next year ${money(plan.next_year_amount)}${plan.next_year_member_type ? ` · ${memberTypeLabel(plan.next_year_member_type)}` : ''}`
                   : ' · Next year: same terms')}
               </div>
             </div>
@@ -2289,6 +2278,7 @@ function OutstandingLinksSection({ plans, onChanged, onEdit, isSuperadmin }) {
 function OutstandingLinkRow({ plan, onChanged, onEdit, isSuperadmin }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
 
   const perPull = Number(plan.per_pull_amount) || 0
   // Annual transfers charge nothing now (they renew at the renewal date), and a
@@ -2323,7 +2313,6 @@ function OutstandingLinkRow({ plan, onChanged, onEdit, isSuperadmin }) {
       caption={saveOnly ? 'no charge at link' : 'due at link'}
     >
           <LinkDetail label="Annual value" value={money(plan.annual_amount)} />
-          <LinkDetail label="Credit note" value={Number(plan.credit_note) > 0 ? money(plan.credit_note) : '—'} />
           {plan.transfer && <LinkDetail label="Renewal date" value={formatDate(plan.renewal_date, '—')} />}
           {plan.transfer && plan.frequency === 'monthly' && Number(plan.charge_day) >= 1 && (
             <LinkDetail label="Charge day" value={`${ordinal(plan.charge_day)} of each month`} />
@@ -2360,6 +2349,7 @@ function OutstandingLinkRow({ plan, onChanged, onEdit, isSuperadmin }) {
 function OutstandingRow({ plan, overdue, total, isSuperadmin }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
 
   // Known-value substitution for the failure email (see StepEmailsChip). Only
   // the member first name is cleanly in scope here (the email's [Amount] uses a

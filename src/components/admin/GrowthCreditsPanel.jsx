@@ -5,6 +5,7 @@ import { TableSkeleton } from '../shared/Skeleton'
 import { cardBox, PageHeading, ProfileCard } from '../shared/ProfileKit'
 import Modal from '../shared/Modal'
 import { btnDanger, btnSecondary, btnState } from '../shared/buttonStyles'
+import { FLASH_MS } from '../../lib/flash'
 
 // Automation & Config -> Growth Credits. The fixed purchase packages
 // (server-enforced), and a service management table (name / description / category / team member / scheduling
@@ -109,7 +110,7 @@ export default function GrowthCreditsPanel() {
     }
   }
 
-  function flash(msg) { setStatus(msg); setTimeout(() => setStatus(''), 4000) }
+  function flash(msg) { setStatus(msg); setTimeout(() => setStatus(''), FLASH_MS) }
 
   async function saveService(svc, patch) {
     setBusy(true)

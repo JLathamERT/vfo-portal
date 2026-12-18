@@ -43,6 +43,7 @@ import { ChangeStatusModal } from '../components/admin/tax/TaxPlanStatus'
 import { clientStatusHex, clientStatusKey, clientStatusLabel } from '../components/shared/clientStatus'
 import { sortPrograms } from '../components/shared/programOrder'
 import Modal, { errorText } from '../components/shared/Modal'
+import { useFlash, FLASH_MS } from '../lib/flash'
 
 // Program names as programs.name holds them (single client profile tab strip).
 const HOLISTIC = 'VFO Holistic Planning'
@@ -585,6 +586,7 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
   const [pfSaved, setPfSaved] = useState(false)
   const [statusSaved, setStatusSaved] = useState(false)
   const [statusNote, setStatusNote] = useState(null)
+  useFlash(statusNote, () => setStatusNote(null), n => n?.tone !== 'error')
 
   // The member's own notes on their All Notes list (2026-11-12): they edit or
   // delete only notes they wrote, through the member_client_note_* actions.
@@ -609,7 +611,7 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
     try {
       await callApi('msm_update_client', { client_id: client.id, status: client.status, first_name: client.first_name, last_name: client.last_name, email: client.email, phone: client.phone, assigned_pf: assignedPf })
       setPfSaved(true)
-      setTimeout(() => setPfSaved(false), 3000)
+      setTimeout(() => setPfSaved(false), FLASH_MS)
       onUpdate()
     } catch (err) { console.error(err) }
     finally { setSavingPf(false) }
@@ -648,7 +650,7 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
     try {
       const res = await callApi('msm_update_client', { client_id: client.id, status: newStatus, first_name: client.first_name, last_name: client.last_name, email: client.email, phone: client.phone })
       setStatusSaved(true)
-      setTimeout(() => setStatusSaved(false), 3000)
+      setTimeout(() => setStatusSaved(false), FLASH_MS)
       if (res?.lost) {
         const cancelled = [...(res.lost.map1 || []), ...(res.lost.tax || [])].reduce((n, r) => n + (r.cancelled?.length || 0), 0)
         const stopped = [...(res.lost.map1 || []), ...(res.lost.tax || [])].filter(r => r.stopped).length
@@ -933,7 +935,7 @@ function ClientAdditionalContacts({ client, contacts = [], onReloadContacts, sec
       await callApi('msm_add_client_contact', { client_id: client.id, first_name: formatPersonName(contactFirst), last_name: formatPersonName(contactLast), email: cleanText(contactEmail) })
       setContactFirst(''); setContactLast(''); setContactEmail(''); setShowAddContact(false)
       setContactStatus('saved')
-      setTimeout(() => setContactStatus(''), 4000)
+      setTimeout(() => setContactStatus(''), FLASH_MS)
       onReloadContacts()
     } catch (err) { console.error(err); setContactStatus(err?.message || 'Something went wrong') }
   }
@@ -1021,7 +1023,7 @@ function ClientAdditionalContacts({ client, contacts = [], onReloadContacts, sec
     if (!ok) return
     setStagedToggles(prev => { const copy = { ...prev }; delete copy[c.id]; return copy })
     setRowSaved(prev => ({ ...prev, [c.id]: true }))
-    setTimeout(() => setRowSaved(prev => ({ ...prev, [c.id]: false })), 4000)
+    setTimeout(() => setRowSaved(prev => ({ ...prev, [c.id]: false })), FLASH_MS)
   }
 
   return (

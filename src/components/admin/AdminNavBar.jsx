@@ -3,6 +3,7 @@ import CollapsibleNavBar from '../shared/CollapsibleNavBar'
 import { TopTab, TOP_TAB_DIVIDER } from '../shared/topBarTabs'
 import { IS_STAGING } from '../../lib/environment'
 import { canSeeAdminTab } from './adminTabs'
+import { useCompanyAccountsOn } from './companyAccounts/useCompanyAccountsOn'
 
 // The admin nav bar (Advisors ▾ … More ▾), moved out of AdminPortal.jsx on
 // 2026-10-20 so the client page draws the very same bar. AdminPortal routes a
@@ -267,7 +268,7 @@ const accountingSubmenus = [
   },
 ]
 
-const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'meetings', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'vfo_certified', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'leaderboards']
+const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'meetings', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'vfo_certified', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'company_accounts', 'leaderboards']
 
 // The five key tabs, for the bar and the narrow-window menu.
 const KEY_TABS = [
@@ -280,6 +281,7 @@ const KEY_TABS = [
 
 export default function AdminNavBar({ session, activeTab, onSelect }) {
   const canSeeTab = (key) => canSeeAdminTab(session, key)
+  const companyAccountsOn = useCompanyAccountsOn(session)
   // The "other" tabs always sit in one More ▾ menu (2026-09-26 — was a row of tabs
   // on wide screens). Open to every admin, except the few in adminTabs.js.
   // Keys are prefixed so one onSelect can route back to the right section.
@@ -302,6 +304,8 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
         { key: 'acct:sdp_atsg_revenue', label: 'SDP ATSG' },
       ],
     }] : []),
+    // Both companies' Profit & Loss (2026-12-17): its own tick and its own switch.
+    ...(companyAccountsOn ? [{ key: 'more_company', options: [{ key: '__company_accounts', label: 'Company Accounts' }] }] : []),
     // The member ranking boards (Portal 2027, 2026-12-07): they read the Accounting
     // revenue loads, so they take the Accounting grant.
     ...(canSeeTab('accounting') ? [{ key: 'more_lb', options: [{ key: '__leaderboards', label: 'Leaderboards' }] }] : []),

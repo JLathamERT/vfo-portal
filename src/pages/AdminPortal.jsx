@@ -15,6 +15,7 @@ import FeatureSwitchesPanel from '../components/admin/FeatureSwitchesPanel'
 import { IS_STAGING } from '../lib/environment'
 import TaxDiagnosticsPanel from '../components/admin/TaxDiagnosticsPanel'
 import SdpAtsgPanel from '../components/sdp-atsg/SdpAtsgPanel'
+import CompanyAccountsPage from '../components/admin/companyAccounts/CompanyAccountsPage'
 import PortalBacklogPanel from '../components/admin/PortalBacklogPanel'
 import VfoCertifiedNominations from '../components/admin/VfoCertifiedNominations'
 import AdminEditor from '../components/admin/AdminEditor'
@@ -79,7 +80,7 @@ const StagingHome = IS_STAGING ? lazy(() => import('../components/admin/StagingH
 // held in adminAccountingSection, and its combined panels restore their own pill.
 // advisor_kpis / accountant_kpis are sections, not tabs: the Movement sub-tab's
 // name links (2026-12-04); Back reopens that KPI page on the sub-tab it remembers.
-const PROFILE_ORIGIN_TABS = ['member_overview', 'client_overview', 'accounting', 'advisor_kpis', 'accountant_kpis']
+const PROFILE_ORIGIN_TABS = ['member_overview', 'client_overview', 'accounting', 'company_accounts', 'advisor_kpis', 'accountant_kpis']
 
 // Every accountingSection key the Accounting tab renders a block for. Used only by
 // the fallback card below, so a stale sessionStorage key can never blank the page.
@@ -488,6 +489,14 @@ export default function AdminPortal() {
     setShowSettings(false)
   }
 
+  function selectCompanyAccounts() {
+    setActiveTab('company_accounts')
+    sessionStorage.setItem('adminActiveTab', 'company_accounts')
+    setNavClickCount(c => c + 1)
+    setShowEditor(false)
+    setShowSettings(false)
+  }
+
   function selectVfoCertified() {
     setActiveTab('vfo_certified')
     sessionStorage.setItem('adminActiveTab', 'vfo_certified')
@@ -591,6 +600,7 @@ export default function AdminPortal() {
     if (tab === 'portal_backlog') return selectPortalBacklog()
     if (tab === 'vfo_certified') return selectVfoCertified()
     if (tab === 'leaderboards') return selectLeaderboards()
+    if (tab === 'company_accounts') return selectCompanyAccounts()
     if (tab === 'feature_switches') return selectFeatureSwitches()
     if (tab === 'staging') return selectStaging()
   }
@@ -696,6 +706,9 @@ export default function AdminPortal() {
 
           {activeTab === 'leaderboards' && (
             <LeaderboardsPanel allMembers={allMembers} />
+          )}
+          {activeTab === 'company_accounts' && canSeeTab('company_accounts') && (
+            <CompanyAccountsPage />
           )}
           {activeTab === 'vfo_certified' && (
             <VfoCertifiedNominations key={`cert-${navClickCount}`} session={session} link={certLink} onLinkUsed={() => setCertLink(null)} />

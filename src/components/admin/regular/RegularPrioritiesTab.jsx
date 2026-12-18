@@ -12,6 +12,7 @@ import { statusPillStyle } from '../../shared/statusColors'
 import { BackLink, cardBox, formInput, ProfileCard } from '../../shared/ProfileKit'
 import { formatDate } from '../../../lib/dates'
 import { PrioritiesNotStarted } from '../../shared/NotReadyCard'
+import { FLASH_MS } from '../../../lib/flash'
 
 const REGULAR_PRIORITIES = [
   "Business Growth", "Business Exit", "Business Advisory",
@@ -359,7 +360,7 @@ function PriorityTrackView({ track, phases, progress, specialists, onBack, onPro
       tasks.forEach(task => { newProgress[task.id] = { task_id: task.id, status: task.status_options.split('|')[0], completed_date: today } })
       setLocalProgress(newProgress)
       setCompletedPhases(p => ({ ...p, [phase.id]: 'done' }))
-      setTimeout(() => { setCompletedPhases(p => ({ ...p, [phase.id]: null })); setExpanded(p => ({ ...p, [phase.id]: false })) }, 2000)
+      setTimeout(() => { setCompletedPhases(p => ({ ...p, [phase.id]: null })); setExpanded(p => ({ ...p, [phase.id]: false })) }, FLASH_MS)
     } catch (err) { console.error(err); setCompletedPhases(p => ({ ...p, [phase.id]: null })) }
   }
 

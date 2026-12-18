@@ -5,6 +5,7 @@ import { browserZone, MEETING_ZONES, zoneLabel } from '../../lib/meetingTimes'
 import { btnPrimary, btnSecondary, btnState } from './buttonStyles'
 import { FormGrid, formInput, formLabel, ProfileCard } from './ProfileKit'
 import { Skeleton } from './Skeleton'
+import { useFlash } from '../../lib/flash'
 
 // "My calendar" in every portal's Settings but the client's (2026-12-15): connect a
 // Google calendar once, so the portal finds meeting times by itself. Not drawn while
@@ -30,6 +31,7 @@ export default function CalendarCard() {
   const [knewAtOnce] = useState(() => !!knownCalendar())
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState(null)
+  useFlash(message, () => setMessage(null), m => !!m?.text && !m.bad)
 
   async function load() {
     try {
