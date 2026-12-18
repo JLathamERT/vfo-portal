@@ -112,7 +112,7 @@ Nothing else dismisses it (#179/#224 class). Gotcha **#333**.
 | `member_number` | FK `members` (no cascade: the staging reset deletes it first) |
 | `year` | the calendar year, January to December |
 | `amount` | whole dollars, more than 0 |
-| `reason` | optional text |
+| `reason` | optional text. No longer entered on the page (2026-12-18); older ones are kept |
 | `created_by` / `created_at`, `updated_by` / `updated_at` | who entered and last changed it |
 | `removed_by` / `removed_at` | set by Remove; the row is kept. One live (not removed) row per member and year (`member_credit_notes_one_per_year`) |
 
