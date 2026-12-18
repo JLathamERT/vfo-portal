@@ -44,7 +44,6 @@ export const SECTIONS = [
           line('acc_other', 'Other accountant types', ERT, { quiet: true }),
         ],
       },
-      { key: 'licences', title: 'Portal licenses', lines: [line('portal_licences', 'Portal membership licenses, ERT to VFO Services', BOTH)] },
     ],
   },
   {
@@ -124,7 +123,22 @@ export const SECTIONS = [
           line('sdp_sdp', 'SDP share', VFOS),
         ],
       },
-      { key: 'portal', title: 'Client portal', lines: [line('client_portal', 'Premium client portal ($25 a month)', VFOS)] },
+    ],
+  },
+  // Paul, 2026-12-18: two separate categories. What members and clients pay for a
+  // licence (VFO Services only: ERT's member payments are Membership), and the monthly
+  // charge VFO Services makes ERT, a cost to one and the same income to the other.
+  {
+    key: 'portal', title: 'Portal', total: 'Total portal',
+    blocks: [
+      {
+        key: 'portal_received', title: 'Portal licence received from members or clients', total: 'Total portal licences received',
+        lines: [
+          line('client_portal', 'Premium client portal ($25 a month)', VFOS),
+          line('portal_tax_licence', 'Tax planning portal licence', VFOS),
+        ],
+      },
+      { key: 'mgmt', title: 'VFOS Management Charge to ERT', lines: [line('mgmt_charge', 'VFOS Management Charge to ERT', BOTH)] },
     ],
   },
   {
