@@ -53,7 +53,7 @@ export default function MembershipCreditNotes({ category }) {
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const [year, setYear] = useState(null)
-  const [form, setForm] = useState({ member: '', amount: '', reason: '' })
+  const [form, setForm] = useState({ member: '', amount: '' })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   useFlash(msg, () => setMsg(null), m => m?.tone === 'success')
@@ -102,7 +102,7 @@ export default function MembershipCreditNotes({ category }) {
     setBusy(true)
     setMsg(null)
     try {
-      const res = await callApi('membership_credit_note_save', { member_number: form.member, year, amount, reason: form.reason })
+      const res = await callApi('membership_credit_note_save', { member_number: form.member, year, amount })
       if (res?.error) throw new Error(res.error)
       const who = picked?.name || form.member
       const head = `${res.updated ? 'Changed' : 'Saved'}: ${who}'s ${year} credit of ${money(amount)}.`
@@ -110,7 +110,7 @@ export default function MembershipCreditNotes({ category }) {
         : !res.applied ? `Their payments could not be updated (${res.apply_error}). Tonight's run tries again.`
         : `${paymentsText(res.payments)}${res.email === 'sent' ? ' They have been emailed their new payments.' : res.email === 'failed' ? ' The email to them could not be sent: check Gmail.' : ''}`
       setMsg({ tone: res.applied === false ? 'error' : 'success', text: `${head} ${tail}` })
-      setForm({ member: '', amount: '', reason: '' })
+      setForm({ member: '', amount: '' })
       setReloadKey(k => k + 1)
     } catch (e) {
       setMsg({ tone: 'error', text: e?.data?.error || e?.message || 'Could not save the credit.' })
@@ -137,7 +137,7 @@ export default function MembershipCreditNotes({ category }) {
   }
 
   const edit = (r) => {
-    setForm({ member: String(r.member_number), amount: String(r.amount), reason: r.reason || '' })
+    setForm({ member: String(r.member_number), amount: String(r.amount) })
     setMsg(null)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -149,13 +149,16 @@ export default function MembershipCreditNotes({ category }) {
         <span style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{r.member_number}{r.member?.member_type ? ` · ${memberTypeLabel(r.member.member_type)}` : ''}</span>
       </span>
     ) },
-    { key: 'price', label: 'Membership', width: '0.9fr', type: 'number', align: 'right', get: r => r.member?.plan?.annual_amount ?? -1, render: r => (
+    { key: 'price', label: 'Membership', width: '1fr', type: 'number', align: 'right', get: r => r.member?.plan?.annual_amount ?? -1, render: r => (
       <ListText>{r.member?.plan ? `${money(r.member.plan.annual_amount)}/yr` : 'Not billed here'}</ListText>
     ) },
-    { key: 'amount', label: 'Credit', width: '0.8fr', type: 'number', align: 'right', get: r => r.amount, render: r => <span style={{ fontWeight: 700, color: '#7c3aed' }}>{money(r.amount)}</span> },
-    { key: 'monthly', label: 'Off each month', width: '1fr', align: 'right', render: r => <ListText>{perMonthText(Number(r.amount)).replace(' a month', '')}</ListText> },
-    { key: 'reason', label: 'Reason', width: '1.4fr', get: r => r.reason, render: r => <ListText style={ONE_LINE}>{r.reason}</ListText> },
-    { key: 'added', label: 'Last changed', width: '1fr', type: 'date', get: r => r.updated_at, render: r => (
+    { key: 'amount', label: 'Credit', width: '1fr', type: 'number', align: 'right', get: r => r.amount, render: r => (
+      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', minWidth: 0 }}>
+        <span style={{ fontWeight: 600 }}>{money(r.amount)}</span>
+        <span style={{ fontSize: '11px', color: 'var(--vfo-muted)', ...ONE_LINE }}>{perMonthText(Number(r.amount))}</span>
+      </span>
+    ) },
+    { key: 'added', label: 'Last changed', width: '1.4fr', align: 'center', type: 'date', get: r => r.updated_at, render: r => (
       <ListText style={ONE_LINE}>{formatDate(r.updated_at)}{r.updated_by ? ` · ${String(r.updated_by).split('@')[0]}` : ''}</ListText>
     ) },
     { key: 'act', label: '', width: '150px', align: 'right', stop: true, render: r => (
@@ -199,10 +202,6 @@ export default function MembershipCreditNotes({ category }) {
             <div style={label}>Credit for {year} ($)</div>
             <input value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} inputMode="numeric" placeholder="e.g. 6000" style={input} />
           </div>
-          <div>
-            <div style={label}>Reason (optional)</div>
-            <input value={form.reason} onChange={e => setForm(f => ({ ...f, reason: e.target.value }))} placeholder={`e.g. ${year - 1} accreditation`} style={input} />
-          </div>
         </div>
         {form.member && (
           <div style={{ fontSize: '12.5px', color: problem && form.amount ? '#b45309' : 'var(--vfo-muted)', marginTop: '10px', lineHeight: 1.5 }}>
@@ -213,15 +212,15 @@ export default function MembershipCreditNotes({ category }) {
         )}
         <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
           <button type="button" onClick={save} disabled={!!problem || busy} style={btnState(btnPrimary, !!problem || busy)}>{busy ? 'Saving...' : existing ? 'Change credit' : 'Save credit'}</button>
-          {(form.member || form.amount || form.reason) && (
-            <button type="button" onClick={() => { setForm({ member: '', amount: '', reason: '' }); setMsg(null) }} disabled={busy} style={btnSecondary}>Clear</button>
+          {(form.member || form.amount) && (
+            <button type="button" onClick={() => { setForm({ member: '', amount: '' }); setMsg(null) }} disabled={busy} style={btnSecondary}>Clear</button>
           )}
         </div>
         {msg && <div style={note(msg.tone)}>{msg.text}</div>}
       </ProfileCard>
 
       <ListTable columns={columns} rows={rows} rowKey={r => r.id} minWidth="900px" empty={`No credit notes for ${year}.`}
-        footer={{ name: `${rows.length} ${rows.length === 1 ? 'member' : 'members'}`, amount: <span style={{ color: '#7c3aed' }}>{money(total)}</span> }} />
+        footer={{ name: `${rows.length} ${rows.length === 1 ? 'member' : 'members'}`, amount: money(total) }} />
     </div>
   )
 }

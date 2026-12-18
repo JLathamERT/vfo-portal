@@ -8,6 +8,12 @@
 
 ---
 
+## 2026-12-18 — Credit Notes list: amount with its monthly figure, no reason — by Jake
+
+Jake, after the release: the Credit column shows the amount with what comes off a month under it in small grey text (the *Off each month* column went), the amount and total are in the normal colour (no purple), the reason box and column are gone (older reasons stay in `member_credit_notes.reason`), and the columns have room. Website only, `MembershipCreditNotes.jsx`. Checked by Jake on the test site.
+
+---
+
 ## 2026-12-18 — Company Accounts (P&L, Add entry, VFOS Management Charge), credit notes by calendar year, 5-second confirmations, test emails to Jake — by Jake
 
 **Why.** Portal Backlog #95: the accountant needs one summary of both companies from January. Issue #780: two renewal notices went out at the wrong price because a credit note belonged to the membership year; Paul ruled a credit runs January to December. Paul then set the VFOS Management Charge to ERT (2026-12-18), replacing the $25 sent after each VFO Associate / FC month. Four chats on one branch.
