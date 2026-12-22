@@ -1,6 +1,6 @@
 # Member-run Holistic Planning: build plan, decisions and wording
 
-> **Plan of record.** Written 2026-12-21 from Jake's decisions that day. **Status (2026-12-22): step 1 and the MAP 1 half of step 2 are built and passed by Jake on the test site; so are the priced Undecided decision, its Edit pricing and "I have questions". Nothing is on live.** Six migrations (`20261221120000` to `20261221160000`, `20261222130000`) and two email-template changes (`20261222120000`, `20261222140000`) are applied to the TEST site only. No member-run email template or agreement row exists yet. Portal Backlog #108.
+> **Plan of record.** Written 2026-12-21 from Jake's decisions that day. **Status (2026-12-22): step 1 and the MAP 1 half of step 2 are built and passed by Jake on the test site; so are the priced Undecided decision, its Edit pricing and "I have questions" (its reminder pause too). Nothing is on live.** **PAUSED 2026-12-22 by Jake** to work on other things: the branch is not merged and nothing goes live, not even behind the switch, until the work is finished. Pick up at "What is left in step 2" item 3. Six migrations (`20261221120000` to `20261221160000`, `20261222130000`) and two email-template changes (`20261222120000`, `20261222140000`) are applied to the TEST site only. No member-run email template or agreement row exists yet. Portal Backlog #108.
 > Read this whole file before starting any step. Sections 4 and 5 hold the agreement and email wording: follow the swap rule there.
 
 ## 1. What it is
@@ -95,8 +95,8 @@ The closest thing already built is **Direct tax planning** ([../direct-tax-plann
 ### What is left in step 2
 
 1. ~~Edit pricing~~ done, see above.
-2. **"I have questions"** (decision 21): **done, passed by Jake 2026-12-22** as the member (Fred Diy). Not click-tested: the reminder pause and restart, replying as an admin, member-pays, the Client Overview line. See "I have questions" above.
-3. **Regular Priorities**, then **PIP Meetings**: the member works them on their own case.
+2. **"I have questions"** (decision 21): **done, passed by Jake 2026-12-22** as the member (Fred Diy), and the reminder check too: no reminder or bell while a question is open, the count restarts from the reply (an admin's reply), the reminder's button carries `q=2`, and the 4-day bell reaches the member's login with a member-portal link. Not click-tested: member-pays, a failed reply email, the Client Overview line.
+3. **Regular Priorities**, then **PIP Meetings**: the member works them on their own case. **Regular, proposed 2026-12-22, not approved:** member-only twins of the seven admin writes (add a priority, its status, a step, the MAP 4 confirmation email, the MAP 4 meeting date, "Reached out?", rename a Custom specialist) in a new `actions/clients/member-holistic-regular.ts`, each proven from the session (switch On, own client, member-run, the track is that client's Regular one), and a `memberEdit` mode on `RegularPrioritiesTab`. **Two questions for Jake first:** (a) the member records MAP 2 to MAP 4 and "Email to VFO Specialist confirming outcome", while VFO Services keeps "Specialist confirms implementation completed", "Specialist confirms $ value" and "VFO-L confirms receipt of $ value"? (b) the member may add priorities, change their status and rename a Custom specialist?
 4. **A "Member-run" label** for the team, on the client and in the lists.
 5. **Gap:** if the agreement fails to send on a member-run case, the bell asks the member for the pricing form, which only an admin can open.
 6. The two "Move to ..." steps stay the team's on a member-run case. Not decided by Jake.
