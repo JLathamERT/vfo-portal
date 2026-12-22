@@ -110,7 +110,7 @@ export default function MeetingSetup({ onBack, onCreated }) {
         {people.length > 0 && (
           <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', lineHeight: 1.55, marginTop: '12px' }}>
             {clients.length === 0 && 'The earliest time that suits everyone is booked once they have all answered.'}
-            {clients.length > 0 && first.length > 0 && 'The client is asked last, and only with times that suit everyone else.'}
+            {clients.length > 0 && first.length > 0 && 'The client only sees times that suit everyone else.'}
             {clients.length > 0 && first.length === 0 && 'The client is asked straight away.'}
             {people.some(p => p.optional) && ' Optional people are invited, but nobody waits for them to answer.'}
           </div>

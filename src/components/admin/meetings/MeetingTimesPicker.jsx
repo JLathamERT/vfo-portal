@@ -104,7 +104,7 @@ export default function MeetingTimesPicker({ search, hasClient, minDays, onMinDa
             {read.length > 0 && <div>Calendars read for {names(read)}: {found.slots.length} {found.slots.length === 1 ? 'time is' : 'times are'} free.</div>}
             {found.ask.length > 0 && <div>{names(found.ask)} {found.ask.length === 1 ? "hasn't" : "haven't"} connected a calendar, so {found.ask.length === 1 ? "they'll" : "they'll each"} be asked which times suit them.</div>}
             {found.i_tick && <div>Choose your own hours below.</div>}
-            {found.ask.length === 0 && !found.i_tick && hasClient && <div>The client will be asked straight away.</div>}
+            {found.ask.length === 0 && !found.i_tick && hasClient && <div>Everyone else's calendar is connected, so the client gets these times straight away.</div>}
           </div>
         )}
       </div>
