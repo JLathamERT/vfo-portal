@@ -1,6 +1,6 @@
 # Member-run Holistic Planning: build plan, decisions and wording
 
-> **Plan of record.** Written 2026-12-21 from Jake's decisions that day. **Status (2026-12-22): step 1 and the MAP 1 half of step 2 are built and passed by Jake on the test site; so is the priced Undecided decision. Nothing is on live.** Five migrations (`20261221120000` to `20261221160000`) are applied to the TEST site only. No member-run email template or agreement row exists yet. Portal Backlog #108.
+> **Plan of record.** Written 2026-12-21 from Jake's decisions that day. **Status (2026-12-22): step 1 and the MAP 1 half of step 2 are built and passed by Jake on the test site; so are the priced Undecided decision and its Edit pricing. Nothing is on live.** Five migrations (`20261221120000` to `20261221160000`) and one email-template change (`20261222120000`) are applied to the TEST site only. No member-run email template or agreement row exists yet. Portal Backlog #108.
 > Read this whole file before starting any step. Sections 4 and 5 hold the agreement and email wording: follow the swap rule there.
 
 ## 1. What it is
@@ -55,7 +55,7 @@ The closest thing already built is **Direct tax planning** ([../direct-tax-plann
 |---|---|---|
 | 1 | **Switch and access:** the feature switch, the training checkbox, and + Add Client on the member's Holistic Clients tab, asking who runs the case | **Done, passed by Jake** |
 | 1b | **MAP 1 step order** (decisions 15 to 18) | **Done, passed by Jake** (the risk copy's removal and the renamed step were not click-tested, his choice) |
-| 2 | **Running the case:** the member can do MAP 1, Regular priorities and PIP Meetings. VFO Services sees it all, marked as member-run | MAP 1, PF None and the member's bells **done, passed by Jake**. Priced Undecided (decision 20) **done, passed by Jake 2026-12-22**. Left: see "What is left in step 2" |
+| 2 | **Running the case:** the member can do MAP 1, Regular priorities and PIP Meetings. VFO Services sees it all, marked as member-run | MAP 1, PF None and the member's bells **done, passed by Jake**. Priced Undecided (decision 20) and Edit pricing **done, passed by Jake 2026-12-22**. Left: see "What is left in step 2" |
 | 3 | **Agreement:** section 4 | Wording agreed in principle, final rows not shown to Jake |
 | 4 | **Emails:** section 5 | Swaps proposed, **not approved** |
 | 5 | **$300 licence** for both kinds of case: section 6 | Not started |
@@ -64,11 +64,11 @@ The closest thing already built is **Direct tax planning** ([../direct-tax-plann
 
 ### Fixes Jake asked for (2026-12-21, after testing the member's PIP Follow Up decision)
 
-Not built yet. Any email change: show Jake the full subject and body first.
+2 and 3 are done (2026-12-22, wording approved by Jake); 1 and 4 are not built. Any email change: show Jake the full subject and body first.
 
 1. **Member-run decision form:** no revenue split (the member keeps 100%, less the $300 licence) and no Member contribution field. Belongs with step 5.
-2. **MAP 1 agreement email, every case (a general MAP 1 fix):** the signing link and the presentation link become buttons, copied exactly from how the tax agreement email does them.
-3. **Same email, every case:** when no parked priorities were picked, the whole "We also identified the following parked priorities..." part is left out. Today it prints a red "DETAIL".
+2. **DONE. MAP 1 agreement email, every case (a general MAP 1 fix):** the signing link and the presentation link become buttons, copied exactly from how the tax agreement email does them.
+3. **DONE. Same email, every case:** when no parked priorities were picked, the whole "We also identified the following parked priorities..." part is left out. It printed a red "DETAIL".
 4. **Member-run version of that email:** no "Tracy Miller (VFO Liaison)" line. With PF None the team line reads "<member> and VFO Services Team"; the step 4 wording replaces it.
 
 ### How step 1 works
@@ -87,10 +87,13 @@ Not built yet. Any email change: show Jake the full subject and body first.
 - **`msm_save_client_task` is ADMIN_ONLY since 2026-12-21 (Jake).** Before, a Tier 2 member's call was accepted on any step of their own clients. No member screen used it.
 - **The member's bells:** `holisticPfRouting` (`constants/map1-pfs.ts`) sends every Holistic PF bell to the member's portal login on a case they run, with a member-portal link: client signed, paid, agreement declined, the reminder-ladder bells, the client's Yes / extra meeting, MAP 4 form submitted / not submitted (Tracy keeps her copy of those two). Only the paid bell was seen working.
 - **Priced Undecided (decision 20):** `PIPDecisionForm.jsx` works out each level (`undecidedQuote`) and sends `form_data.quote`; `pipfu-decision.ts` checks it (`utils/map1-undecided-quote.ts`) and stores `pipeline_map1.undecided_quote`; on the client's Yes `pcadmin-final-decision.ts` writes that level's pricing and calls the agreement sender directly, then the FYI bell `MAP1_client_decided_yes_sent`. A failed send takes the pricing back off and raises the old action-required bell, so the pricing form shows. No quote (an email sent before this) = the pricing form, as before. NOT behind the switch.
+- **Edit pricing (2026-12-22):** `map1_undecided_pricing_edit` (admin) and `member_holistic_pricing_edit` (the member's twin), `actions/pipeline/undecided-pricing-edit.ts`. Open while the Undecided email is out, priced and unanswered. Only the figures change; who pays, the reasons, the priorities and the offered levels stay as the email said. Saves send nothing. No new column: `undecided_quote` gains `sent` (each level's price as first emailed, kept through every edit) and `edited_at`. The agreement email's `[UPDATED_TERMS]` (`map1UpdatedTermsHtml`, Tax's wording) appears only when the price of the level the client chose changed; contribution, split and payment-plan edits say nothing, as the first email never quoted them.
+- **The client's answer is latched** on "no answer yet" (`pcadmin-final-decision.ts`), so a double click sends one agreement, and it reads the quote as the answer lands.
+- **PC Admin box:** "PF completed pricing" is not drawn or counted when the Undecided email was priced; the answers sit on the right.
 
 ### What is left in step 2
 
-1. **Edit pricing** on the decision step until the client answers, as Tax (`tax_undecided_pricing_edit`). Tax's agreement email then lists what changed (`[UPDATED_TERMS]`): show Jake that wording first.
+1. ~~Edit pricing~~ done, see above.
 2. **"I have questions"** (decision 21): copy Tax's question loop (`automation_TAX_rapidquestion`, `rapid-question-reply.ts`; flows/tax-planning.md, Rapid Route). Needs new columns and a reply email. Show Jake the wording first.
 3. **Regular Priorities**, then **PIP Meetings**: the member works them on their own case.
 4. **A "Member-run" label** for the team, on the client and in the lists.
@@ -101,8 +104,9 @@ Not built yet. Any email change: show Jake the full subject and body first.
 
 - **An emailed link must be opened on the dev server** (swap `https://staging.vfoportal.com` for `http://localhost:5173`) to reach your own test backend.
 - **BoldSign signings and Stripe payments always reach the SHARED test backend**, which runs main. To test those, put the branch there and put main back afterwards (TEAM_RULES section 4). Main was put back on 2026-12-21.
-- **On live, apply all five migrations before the backend and website go out:** the new code reads the new columns, and matches the renamed MAP 1 step by name.
-- **These parts change things for every client at release, switch On or Off:** the step order, the hidden steps on VFOS cases, the risk profile, PF None's Direct tax names, the priced Undecided decision, and the admin-only step save.
+- **On live, apply `20261222120000` (the agreement email) AFTER the backend is out,** or the literal `[UPDATED_TERMS]` reaches a client. Until this branch merges, a MAP 1 agreement sent on the test site from the shared backend or Paxton's copy shows it.
+- **On live, apply the five `20261221` migrations before the backend and website go out:** the new code reads the new columns, and matches the renamed MAP 1 step by name.
+- **These parts change things for every client at release, switch On or Off:** the step order, the hidden steps on VFOS cases, the risk profile, PF None's Direct tax names, the priced Undecided decision, Edit pricing, the agreement email's changes, and the admin-only step save.
 
 ## 4. The agreement
 
