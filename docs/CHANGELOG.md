@@ -8,6 +8,16 @@
 
 ---
 
+## 2026-12-22 — Set up a meeting: the two lines about when the client is asked no longer clash — by Jake
+
+**Why.** Jake, testing More ▾ → Meetings → Set up a meeting with a member and a client: *Who is in it* said "The client is asked last, and only with times that suit everyone else." while *When* said "The client will be asked straight away." Both were true: the client always goes last, but when every other required person's calendar is connected, nobody else has to be asked (`advance` in `actions/meetings/shared.ts` finds them all finished at once), so last is right away. The wording read as a contradiction.
+
+**What changed** (website only, wording only). *Who is in it*, with a client and other people: "The client only sees times that suit everyone else." (`MeetingSetup.jsx`). *When*, when nobody has to be asked: "Everyone else's calendar is connected, so the client gets these times straight away." (`MeetingTimesPicker.jsx`). The client-only line ("The client is asked straight away.") and every other line are unchanged. No backend, data or email change. Portal Backlog #102.
+
+**Tested on the test site** (dev server, Jake's test backend `vfo-admin-api-jake` v293 = main): Jake clicked a member + client meeting (both new lines), then the client alone. Not exercised: two clients with nobody else and the organiser not attending, where the *When* line still says "Everyone else's calendar is connected" with no one else in the meeting (Issue #807).
+
+---
+
 ## 2026-12-18 — Credit Notes list: amount with its monthly figure, no reason — by Jake
 
 Jake, after the release: the Credit column shows the amount with what comes off a month under it in small grey text (the *Off each month* column went), the amount and total are in the normal colour (no purple), the reason box and column are gone (older reasons stay in `member_credit_notes.reason`), and the columns have room. Website only, `MembershipCreditNotes.jsx`. Checked by Jake on the test site.
