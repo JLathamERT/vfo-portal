@@ -8,6 +8,19 @@
 
 ---
 
+## 2026-12-22 — Feature Switches tab: seven switches that are on for good leave the tab — by Jake
+
+**Why.** Jake: Company Accounts, Portal tours, the Tax year-end notice, the Black Friday sale, Events, Automatic client status and SDP ATSG for SDP planners are all on for good, so they no longer belong on the Feature Switches tab. Two options were weighed: hide them from the tab (rows stay On, no backend change) or remove the switch reads from the code (as `member_tiers` / `tier1_onboarding` were on 2026-10-30). Jake chose hiding: it is website-only, and a feature can still be turned off by SQL. Removing the reads would also have left the 2026 year-end notice showing forever with no way off but a code change.
+
+**What changed.**
+- **Website (`FeatureSwitchesPanel.jsx`):** the seven cards are gone from `CARDS` and their keys (`sdp_atsg_planners`, `client_auto_status`, `events`, `gc_black_friday`, `tax_year_end_notice`, `portal_tours`, `company_accounts`) joined `HIDDEN_SWITCHES`, so they do not come back as raw switches. The tab now draws two cards: *Meetings* and *Member suspension email*, both Off on live.
+- **No backend change, no data change:** every row stays On for all on live (read 2026-12-22), and every backend read of them is unchanged.
+- Docs: `flows/feature-switches.md`, and the switch line in `flows/events.md`, `gift-credits.md`, `sdp-atsg.md`, `portal-tours.md`, `company-accounts.md`, `tax-plan-status.md`, `tax-intake.md`.
+
+**Tested on the test site** (dev server, Jake): More ▾ → Feature Switches shows exactly the two cards and no raw switches; More ▾ → Company Accounts still opens. Admin-only screen, so no phone check.
+
+---
+
 ## 2026-12-22 — TPOM booked locks after a planner review Stop; the implementation fee payment email Ccs the PF, member and planners — by Jake
 
 **Why.** A planner clicked Stop on *Tax planner review complete*, and the *TPOM booked - Send Confirmation Email* step still opened. Since 2026-09-21 a Stop deliberately left the booking reachable as an override ("booking the meeting anyway"). Jake: a Stop should stop. The bell history confirmed nobody was asked to book: the only bell after the Stop was Tray's ask to click Refund. Separately, Tracy asked for the member and the PF to be copied on the *Implementation fee payment required* email.
