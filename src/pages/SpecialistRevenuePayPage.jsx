@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import TokenShell from '../components/shared/TokenShell'
 import { ordinal } from '../lib/ordinal'
-import { cycleMonths, joinMonths } from '../lib/recurringSchedule'
+import { cycleMonths, joinMonths, longDate } from '../lib/recurringSchedule'
 
 const API_URL = import.meta.env.VITE_API_URL || 'https://ejpsprsmhpufwogbmxjv.supabase.co/functions/v1/vfo-admin-api'
 
@@ -142,7 +142,10 @@ export default function SpecialistRevenuePayPage() {
   const dayText = chargeDay ? `${ordinal(chargeDay)} of the month` : 'charge day'
   const qMonths = quarterly ? (data?.charge_months || cycleMonths(data?.quarter_cycle)) : []
   const qDayText = `${chargeDay ? ordinal(chargeDay) : 'charge day'} of ${joinMonths(qMonths, 'or')}`
-  const qFirstText = `Nothing is charged today — your first payment collects on the ${qDayText}, whichever comes next, and quarterly on those dates after that.`
+  // A plan with a set first charge month (since 2026-12-22) names its first date.
+  const qFirstText = data?.first_charge_on
+    ? `Nothing is charged today — your first payment collects on ${longDate(data.first_charge_on)}, and quarterly on the ${chargeDay ? ordinal(chargeDay) : 'charge day'} of ${joinMonths(qMonths)} after that.`
+    : `Nothing is charged today — your first payment collects on the ${qDayText}, whichever comes next, and quarterly on those dates after that.`
   const name = data?.specialist_name || ''
   const notice = !isRecurring && data?.payment_status === 'failed'
     ? 'Your previous payment did not go through. Please choose a payment method to try again.'

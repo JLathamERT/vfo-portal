@@ -10,7 +10,7 @@ import Tag from '../shared/Tag'
 import ExpandChevron from '../shared/ExpandChevron'
 import { refreshBtnStyle, emptyCardStyle } from './accountingTable'
 import { formatDate } from '../../lib/dates'
-import { cycleMonths } from '../../lib/recurringSchedule'
+import { cycleMonths, longDate } from '../../lib/recurringSchedule'
 import { useFlash } from '../../lib/flash'
 
 // Where a map1 / tax card's "Open plan" goes. MAP 1 lives under Holistic (program 1).
@@ -406,6 +406,7 @@ function RecurringCard({ item }) {
     >
       <Detail label={quarterly ? 'Quarterly amount' : 'Monthly amount'} value={money(item.monthly_amount)} />
       <Detail label="Charge day" value={item.charge_day ? (quarterly ? `${ordinal(item.charge_day)} of ${cycleMonths(item.quarter_cycle, true).join(', ')}` : `${ordinal(item.charge_day)} of the month`) : 'not set'} />
+      {quarterly && item.first_charge_on && <Detail label="First charge" value={longDate(item.first_charge_on)} />}
       <Detail label="Link sent" value={formatDate(item.link_sent_at) || 'not yet'} />
       <Detail label="Reminder sent" value={formatDate(item.reminder_sent_at) || 'not yet'} />
       <Detail label="Emails sent" value={String(Number(item.emails_sent) || 0)} />

@@ -4,7 +4,7 @@ import { readable } from '../shared/readableColor'
 import { MarkReceivedButton } from './specialistRevenueShared'
 import { cardBox, ProfileCard, Switch, tintBox } from '../shared/ProfileKit'
 import { previewCommission } from '../../lib/specialistCommission'
-import { QUARTER_CYCLES, cycleMonths, joinMonths, longDate, nextChargeDates } from '../../lib/recurringSchedule'
+import { currentMonthKey, cycleMonths, cycleOfMonth, firstMonthOptions, firstQuarterlyCharge, joinMonths, longDate, quarterlyDatesFrom } from '../../lib/recurringSchedule'
 
 // Accounting → VFO Specialist Payment Input.
 // Pick a specialist to charge, add recipient lines (recipient + ERT share + VFOS share +
@@ -139,7 +139,8 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
   const [paymentMethod, setPaymentMethod] = useState(startMethod)
   const [bankChoice, setBankChoice] = useState('email')
   const [chargeDay, setChargeDay] = useState(1)
-  const [quarterCycle, setQuarterCycle] = useState(1)
+  // A quarterly plan's first charge month, 'YYYY-MM': this month by default, up to 12 ahead.
+  const [firstMonth, setFirstMonth] = useState(() => currentMonthKey())
   const [lines, setLines] = useState([])
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState(null)
@@ -250,7 +251,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
       if (isRecurring) {
         res = await callApi('specialist_revenue_recurring_create', {
           expert_id: selectedExpert.id, charge_day: chargeDay, lines: mappedLines,
-          ...(isQuarterlyMethod ? { billing_interval: 'quarter', quarter_cycle: quarterCycle } : null),
+          ...(isQuarterlyMethod ? { billing_interval: 'quarter', first_charge_month: firstMonth } : null),
         })
       } else {
         res = await callApi('specialist_revenue_send_request', {
@@ -260,7 +261,7 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
       }
       if (res?.error) { setError(res.error); return }
       setResult(res)
-      setLines([]); setExpertKey(''); setPaymentMethod(startMethod); setBankChoice('email'); setChargeDay(1); setQuarterCycle(1)
+      setLines([]); setExpertKey(''); setPaymentMethod(startMethod); setBankChoice('email'); setChargeDay(1); setFirstMonth(currentMonthKey())
       onSent?.(res)
     } catch (e) {
       setError(e?.message || 'Failed to send payment request')
@@ -321,7 +322,9 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
           <div style={{ fontSize: '14px', fontWeight: 700, color: '#166534', marginBottom: '4px' }}>Recurring payment plan created{result.sandbox ? ' (sandbox)' : ''}</div>
           <div style={{ fontSize: '13px', color: '#166534' }}>
             A setup email was drafted to <strong>{result.to_email}</strong>.{' '}
-            {result.billing_interval === 'quarter'
+            {result.billing_interval === 'quarter' && result.first_charge_on
+              ? <>The first charge of {money(result.monthly_amount)} lands on {longDate(result.first_charge_on)} once the specialist completes setup (ACH or card), then quarterly on the {ordinal(result.charge_day)} of {joinMonths(result.charge_months || cycleMonths(result.quarter_cycle))}. If they complete setup after that date, it lands on the next of those dates instead.</>
+              : result.billing_interval === 'quarter'
               ? <>The first charge of {money(result.monthly_amount)} lands on the next of the {ordinal(result.charge_day)} of {joinMonths(result.charge_months || cycleMonths(result.quarter_cycle))} after the specialist completes setup (ACH or card), then quarterly on those dates.</>
               : <>The first charge of {money(result.monthly_amount)} lands on the {ordinal(result.charge_day)} after the specialist completes setup (ACH or card), then monthly on that day.</>}
             {' '}Track it in Accounting → VFO Specialist Recurring Revenue Payments.
@@ -427,37 +430,45 @@ export default function SpecialistPaymentInput({ allExperts = [], allMembers = [
             </div>
           </div>
         )}
-        {isQuarterlyMethod && (
-          <div style={{ marginTop: '16px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 320px) minmax(0, 160px)', gap: '12px' }}>
-              <div>
-                <div style={{ ...colLabel, marginBottom: '6px' }}>Charge months</div>
-                <select value={quarterCycle} onChange={e => setQuarterCycle(Number(e.target.value))}
-                  style={{ ...numInput, cursor: 'pointer', background: 'var(--vfo-card)', color: 'var(--vfo-ink)' }}>
-                  {QUARTER_CYCLES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                </select>
+        {isQuarterlyMethod && (() => {
+          const monthOptions = firstMonthOptions()
+          const firstIso = firstQuarterlyCharge(firstMonth, chargeDay)
+          const chosenLabel = (monthOptions.find(o => o.value === firstMonth) || {}).label || ''
+          const moved = !!firstIso && firstIso.slice(0, 7) !== firstMonth
+          const qCycle = cycleOfMonth(Number(firstMonth.slice(5, 7)) - 1)
+          return (
+            <div style={{ marginTop: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 320px) minmax(0, 160px)', gap: '12px' }}>
+                <div>
+                  <div style={{ ...colLabel, marginBottom: '6px' }}>First charge month</div>
+                  <select value={firstMonth} onChange={e => setFirstMonth(e.target.value)}
+                    style={{ ...numInput, cursor: 'pointer', background: 'var(--vfo-card)', color: 'var(--vfo-ink)' }}>
+                    {monthOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <div style={{ ...colLabel, marginBottom: '6px' }}>Charge day of month</div>
+                  <select value={chargeDay} onChange={e => setChargeDay(Number(e.target.value))}
+                    style={{ ...numInput, cursor: 'pointer', background: 'var(--vfo-card)', color: 'var(--vfo-ink)' }}>
+                    {Array.from({ length: 20 }, (_, i) => i + 1).map(d => (
+                      <option key={d} value={d}>{ordinal(d)}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div>
-                <div style={{ ...colLabel, marginBottom: '6px' }}>Charge day of month</div>
-                <select value={chargeDay} onChange={e => setChargeDay(Number(e.target.value))}
-                  style={{ ...numInput, cursor: 'pointer', background: 'var(--vfo-card)', color: 'var(--vfo-ink)' }}>
-                  {Array.from({ length: 20 }, (_, i) => i + 1).map(d => (
-                    <option key={d} value={d}>{ordinal(d)}</option>
-                  ))}
-                </select>
+              <div style={{ ...tintBox, marginTop: '12px', marginBottom: 0, padding: '12px 14px' }}>
+                <div style={{ ...colLabel, marginBottom: '6px' }}>Charge schedule</div>
+                <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: 1.45 }}>
+                  {moved && <>The {ordinal(chargeDay)} of {chosenLabel} has passed, so the first charge is {longDate(firstIso)}. </>}
+                  Charges on the {ordinal(chargeDay)} of {joinMonths(cycleMonths(qCycle))}, starting {longDate(firstIso)}. If the specialist completes setup after that date, the first charge moves to the next of these dates.
+                </div>
+                <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '6px' }}>
+                  First four charges: {quarterlyDatesFrom(firstIso, 4).map(longDate).join(' · ')}
+                </div>
               </div>
             </div>
-            <div style={{ ...tintBox, marginTop: '12px', marginBottom: 0, padding: '12px 14px' }}>
-              <div style={{ ...colLabel, marginBottom: '6px' }}>Charge schedule</div>
-              <div style={{ fontSize: '13px', color: 'var(--vfo-ink)', lineHeight: 1.45 }}>
-                Charges on the {ordinal(chargeDay)} of {joinMonths(cycleMonths(quarterCycle))}. The first charge lands on the next of these dates after the specialist completes setup.
-              </div>
-              <div style={{ fontSize: '12.5px', color: 'var(--vfo-muted)', marginTop: '6px' }}>
-                If set up today: {nextChargeDates('quarter', quarterCycle, chargeDay, 4).map(longDate).join(' · ')}
-              </div>
-            </div>
-          </div>
-        )}
+          )
+        })()}
       </ProfileCard>
 
       {/* Recipient lines */}
