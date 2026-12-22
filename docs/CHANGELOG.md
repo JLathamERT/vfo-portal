@@ -8,6 +8,20 @@
 
 ---
 
+## 2026-12-22 — TPOM booked locks after a planner review Stop; the implementation fee payment email Ccs the PF, member and planners — by Jake
+
+**Why.** A planner clicked Stop on *Tax planner review complete*, and the *TPOM booked - Send Confirmation Email* step still opened. Since 2026-09-21 a Stop deliberately left the booking reachable as an override ("booking the meeting anyway"). Jake: a Stop should stop. The bell history confirmed nobody was asked to book: the only bell after the Stop was Tray's ask to click Refund. Separately, Tracy asked for the member and the PF to be copied on the *Implementation fee payment required* email.
+
+**What changed.**
+- **Website (`TaxPrioritiesTab.jsx` `stepGate`):** after a review Stop the TPOM booked row locks on every program-4 plan (deposit, waived, Direct), with a hint naming the Red Light button that stops it: *"The planner review said Stop: click Refund on the Tax Plan Red Light step"*, or *"click Stop tax planning"* when waived. Holistic (program 1) is the one exception. It has no Red Light step and its Stop bell names this step's decline as the stop route (#367), so its row opens with only *No - Declined email to client*. The send-email and both Skip TPOM buttons are hidden after a Stop. Jake first saw the waived plan open with only the decline and asked for it to lock like the deposit plan.
+- **Backend:** `ready-for-tax3.ts` refuses a booking or Rapid confirmation after a Stop, and a decline too except on a Holistic plan. `skip-roi-meeting.ts` refuses the skip. Their Stop bell-clearing branches are gone (unreachable). The rest of a Stop plan is unchanged, and so is a plan already booked over a Stop before this change.
+- **Implementation fee payment required (`TAX_implementation_charge_failed`, template 180):** Cc is now client, `MEMBER`, `ASSIGNED_PF`, `TAX_PLANNER` (the plan's planner and team member), Tracy, Tray. `charge-implementation.ts` now passes the PF (`resolvePfEmail`); before, the token resolved to nothing. Template changed on the test site in the work, and on live after the backend release.
+- Docs: `flows/tax-planning.md` (the step's gate row, the `reviewStop` rule, the no-flip note, the bell-clearing lines) and the API catalog. No new action (811), no migration.
+
+**Tested on the test site** (Jake's test backend v294 to v296). Jake: a deposit plan, Stop leaves TPOM booked locked with the Refund hint; a waived plan locks with the Stop tax planning hint. **Not exercised:** a Holistic plan after a Stop (the test site has none running) and the failed-charge email's new Cc (it needs a failed off-session charge); both in Issue JLathamERT/vfo-edge-functions#809.
+
+---
+
 ## 2026-12-22 — Recurring quarterly: the admin picks the first charge month — by Paxton
 
 **Why.** The quarterly spec left open how the admin chooses the charge months (Portal Backlog #49). Paxton chose option B: pick the first charge month, any month from this one to 12 ahead (this month by default), and the plan repeats every 3 months from it. It replaces picking one of three month sets.
