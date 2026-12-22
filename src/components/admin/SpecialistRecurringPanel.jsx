@@ -10,7 +10,7 @@ import { paymentStatusLabel } from '../../lib/paymentStatusLabel'
 import { btnDanger, btnState } from '../shared/buttonStyles'
 import ExpandChevron from '../shared/ExpandChevron'
 import { formatDate, isoDay } from '../../lib/dates'
-import { cycleMonths, isQuarterly, joinMonths } from '../../lib/recurringSchedule'
+import { cycleMonths, firstQuarterlyCharge, isQuarterly, joinMonths, longDate } from '../../lib/recurringSchedule'
 
 // Accounting → VFO Specialist Recurring Revenue Payments. Lists every recurring
 // plan (setup_pending / active / canceled) built from the Payment Input form's
@@ -247,6 +247,7 @@ function PlanCard({ plan, onChanged }) {
           {pending ? (
             <div style={{ fontSize: '13px', color: 'var(--vfo-muted)', padding: '4px 0 10px' }}>
               Awaiting the specialist's bank setup — the {quarterly ? 'payment' : 'month-by-month'} schedule appears once the plan is active.
+              {quarterly && plan.first_charge_on ? ` First charge ${longDate(firstQuarterlyCharge(String(plan.first_charge_on).slice(0, 7), plan.charge_day))} if set up before then.` : ''}
             </div>
           ) : (
             <>
