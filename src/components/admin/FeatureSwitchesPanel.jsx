@@ -127,6 +127,18 @@ const CARDS = [
     onConfirm: 'ON for superadmins and the admins ticked for it, starting immediately.',
     offConfirm: 'OFF: Company Accounts disappears for everyone.',
   },
+  {
+    id: 'client_email_resend',
+    keys: ['client_email_resend'],
+    title: 'Re-send client emails',
+    on: [
+      [null, 'A small "Re-send email" button appears on the client-email step a case is currently at, in Tax, MAP 1, PIP, MAP 4, Partnership Fast Track and Tailored Route. It goes once the client has moved past that step. Admins see it, and so does a member on their own Direct to Tax Planning case; tax planners do not.'],
+      [null, 'A pop-up asks first, then the same email goes again to the client\'s current address, or a new Gmail draft is made if that email is set to Draft. Nothing else about the case changes, and the email\'s automatic reminders start again.'],
+    ],
+    off: 'No Re-send email button anywhere. Every screen and automatic email is exactly as before.',
+    onConfirm: 'ON: the Re-send email button appears on client-email steps from now on.',
+    offConfirm: 'OFF: the Re-send email button disappears for everyone.',
+  },
 ]
 
 // Switches that are permanently ON and must not be flipped from this tab (Jake):
