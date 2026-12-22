@@ -3733,19 +3733,32 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
     // stay reachable when the diagnostic chain can never complete.
     if (so === 'tax_refund') return null
     if (so === 'tax_3_decision') {
-      // One gate for every plan since 2026-09-21: the review's Proceed is the
-      // whole forward chain (nothing pairs with it any more), and a Stop still
-      // leaves the booking reachable because booking the meeting anyway
-      // overrides the stop recommendation — which is exactly what
-      // actions/tax/ready-for-tax3.ts does with the bell.
-      // The risk profile joins it (2026-09-21, every plan): the grade feeds the
-      // ROI deck, so it is settled before the meeting is booked. The admin Skip
-      // button shares this row and waits too — deliberate. Mirrored by the 400
-      // in actions/tax/ready-for-tax3.ts.
-      const chainOk = diagnosticChain || reviewStop
+      // A Stop on the review locks this step (Jake, 2026-12-22): no booking, no
+      // Skip and no decline, so a Stop can no longer be overridden by carrying
+      // on. A program-4 plan stops on the Tax Plan Red Light step (Refund, or
+      // Stop tax planning on a waived intake), so its row locks outright with
+      // the hint naming that button. Holistic (program 1) has no Red Light step:
+      // its Stop bell names this step's decline as the stop route (#367), so
+      // there the row opens with only the decline, not gated on the risk
+      // profile (nor is it on the backend). Mirrored by the Stop 400s in
+      // actions/tax/ready-for-tax3.ts and actions/tax/skip-roi-meeting.ts.
+      if (reviewStop) {
+        if ((plan.program_id || 1) === 1) return { locked: false, hint: '' }
+        return {
+          locked: true,
+          hint: noDeposit
+            ? 'The planner review said Stop: click Stop tax planning on the Tax Plan Red Light step'
+            : 'The planner review said Stop: click Refund on the Tax Plan Red Light step',
+        }
+      }
+      // The review's Proceed is the whole forward chain (2026-09-21). The risk
+      // profile joins it (2026-09-21, every plan): the grade feeds the ROI deck,
+      // so it is settled before the meeting is booked. The admin Skip button
+      // shares this row and waits too — deliberate. Mirrored by the 400 in
+      // actions/tax/ready-for-tax3.ts.
       return {
-        locked: !chainOk || !riskProfileDone,
-        hint: !chainOk
+        locked: !diagnosticChain || !riskProfileDone,
+        hint: !diagnosticChain
           ? 'Complete "Tax planner review complete" first'
           : 'Set the "Client risk profile complete" step first',
       }
@@ -5585,7 +5598,9 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                       ? null
                       : !declineOpen && (
                         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                          {rapidPlan
+                          {/* After a review Stop only Holistic's decline is left
+                              (Jake, 2026-12-22): no booking, no Skip. See stepGate. */}
+                          {reviewStop ? null : rapidPlan
                             ? <button disabled={sending} onClick={() => {
                                 if (!plannerAllocated) { alert('Allocate a Team Member / Tax Planner (Tax 1) before sending the confirmation email.'); return }
                                 if (!window.confirm('Send the Rapid Route confirmation email?\n\nThe client is told their initial calculations are being finalized and that a customized video will follow.')) return
@@ -5598,8 +5613,8 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                               afterwards, and the ROUTE is equally one-way — the two
                               unlock different steps and raise different bells, so the
                               backend refuses a later click on the other button. */}
-                          {!directMode && !rapidPlan && <button disabled={sending} onClick={() => fireSkipRoi('retainer_first', 'Skip the TPOM, retainer first?\n\nThis is final. The client completes the tax planning decision, signs and pays BEFORE the detailed tax plan meeting is booked.')} style={tdSkip} title="No TPOM. The client decides, signs and pays first; the detailed tax plan meeting is booked after that.">Skip TPOM — retainer first</button>}
-                          {!directMode && !rapidPlan && <button disabled={sending} onClick={() => fireSkipRoi('meeting_first', 'Skip the TPOM, meeting first?\n\nThis is final. The detailed tax plan meeting is booked and held BEFORE the client decides, signs and pays.')} style={tdSkip} title="No TPOM. The detailed tax plan meeting is booked and held first; the decision, signing and payment follow it.">Skip TPOM — meeting first</button>}
+                          {!directMode && !rapidPlan && !reviewStop && <button disabled={sending} onClick={() => fireSkipRoi('retainer_first', 'Skip the TPOM, retainer first?\n\nThis is final. The client completes the tax planning decision, signs and pays BEFORE the detailed tax plan meeting is booked.')} style={tdSkip} title="No TPOM. The client decides, signs and pays first; the detailed tax plan meeting is booked after that.">Skip TPOM — retainer first</button>}
+                          {!directMode && !rapidPlan && !reviewStop && <button disabled={sending} onClick={() => fireSkipRoi('meeting_first', 'Skip the TPOM, meeting first?\n\nThis is final. The detailed tax plan meeting is booked and held BEFORE the client decides, signs and pays.')} style={tdSkip} title="No TPOM. The detailed tax plan meeting is booked and held first; the decision, signing and payment follow it.">Skip TPOM — meeting first</button>}
                         </div>
                       )
               }
