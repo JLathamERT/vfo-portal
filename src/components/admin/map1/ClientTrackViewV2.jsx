@@ -8,6 +8,7 @@ import PIPDecisionForm from './PIPDecisionForm'
 import MeetingCompleteButton from './MeetingCompleteButton'
 import { PhaseNotesButton, PhaseNotesPanel, useOpenLinkedNote } from '../../shared/PhaseNotes'
 import Tag from '../../shared/Tag'
+import ExpandChevron from '../../shared/ExpandChevron'
 import { isMap1MemberStep, isMap1SubStep, map1StepLock, MAP1_EMAIL_STEPS, MAP1_MEMBER_EDITABLE, MAP1_SUB_STEPS } from './map1StepGate'
 import { AutoSteps, LockedStepRow, PhaseCard, StepAnswer, StepChevron, StepRow, stepSelect, SubStepRow, SubSteps, TrackEmpty, TrackHero } from '../../shared/TrackKit'
 import { btnState, btnStep, stepChoice, stepSend, stepStop } from '../../shared/buttonStyles'
@@ -170,6 +171,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
   const memberRun = !!client?.holistic_run_by_member
   const [saveError, setSaveError] = useState('')
   const [pipelineData, setPipelineData] = useState(null)
+  const [editingPricing, setEditingPricing] = useState(false)
   const [trackStatus, setTrackStatus] = useState('live')
   const [togglingStatus, setTogglingStatus] = useState(false)
   const navigate = useNavigate()
@@ -201,19 +203,24 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
       let clientRow = null
       let pipelineLoaded = false
       try {
-        if (readOnly) {
-          const pData = await callApi('member_load_pipeline', { client_id: clientId })
-          clientRow = pData.row || null
-        } else {
-          const pData = await callApi('automation_load_pipeline_data', { table_name: 'pipeline_map1' })
-          clientRow = (pData.rows || []).find(r => r.client_id === clientId) || null
-        }
+        clientRow = await fetchPipelineRow()
         applyPipeline(clientRow)
         pipelineLoaded = true
       } catch (e) { console.error('Pipeline load error:', e) }
       setLastSeen(snapKey, { trackData, progressData, clientRow, pipelineLoaded })
     } catch (err) { console.error(err) }
     finally { setLoading(false) }
+  }
+
+  async function fetchPipelineRow() {
+    if (readOnly) return (await callApi('member_load_pipeline', { client_id: clientId })).row || null
+    const pData = await callApi('automation_load_pipeline_data', { table_name: 'pipeline_map1' })
+    return (pData.rows || []).find(r => r.client_id === clientId) || null
+  }
+
+  // The decision step's own steps (email sent, Edit pricing) follow its save.
+  async function refreshPipeline() {
+    try { applyPipeline(await fetchPipelineRow()) } catch (e) { console.error('Pipeline load error:', e) }
   }
 
   function applyPipeline(clientRow) {
@@ -379,7 +386,9 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
       add(pd?.c14_email_sent === 'Yes')   // Decision email sent
       add(!!finalDec)                      // Client response received
       if (finalDec === 'Yes') {
-        add(!!pd?.gross_fee)               // PF completed pricing
+        // PF completed pricing: a step only when the Undecided email went out unpriced, or
+        // when its automatic agreement failed and the form is waiting.
+        if (!pd?.undecided_quote || !pd?.gross_fee) add(!!pd?.gross_fee)
         if (pd?.gross_fee) {
           add(pd?.c16_sent === 'Yes')
           add(pd?.c17_client_signed === 'Yes')
@@ -579,7 +588,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                   // pass a string to override the tag text (bank verification).
                   // Mirrors AutoRow in AdvisorOnboarding.jsx — orange dot + orange
                   // tag instead of "Not completed".
-                  const autoStep = (label, done = false, tag = null, na = false, at = null, pending = false) => {
+                  const autoStep = (label, done = false, tag = null, na = false, at = null, pending = false, tagColor = undefined) => {
                     const emailTpls = STEP_EMAIL_TPLS[label]
                     const showPending = !done && !na && !!pending
                     return (
@@ -593,7 +602,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                         {showPending
                           ? <Tag color="#e06717">{typeof pending === 'string' ? pending : 'Bank payment clearing'}</Tag>
                           : na ? <StepAnswer>N/A</StepAnswer>
-                          : done && tag ? <StepAnswer>{tag}</StepAnswer> : null}
+                          : done && tag ? <StepAnswer color={tagColor}>{tag}</StepAnswer> : null}
                       </SubStepRow>
                     )
                   }
@@ -623,7 +632,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
 
                   return (
                     <div style={{ padding: isPhone ? '8px 10px' : '8px 14px', background: 'var(--vfo-tint)', borderRadius: '8px', border: '1px solid var(--vfo-border-chip)' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '10px' }}>
                         <span style={{ fontSize: '12px', color: 'var(--vfo-muted)' }}>Decision:</span>
                         <StepAnswer color={readable(decisionColor)}>{decisionLabel}</StepAnswer>
                       </div>
@@ -661,15 +670,12 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                             {autoStep('Decision email sent', emailSent, null, false, pd?.c14_email_sent_at)}
                             {reminderStep(pd?.c14_reminder_sent_at)}
                             {pfNotifiedStep('c14', pd?.c14_pf_notified_at, pd?.c14_pf_ack_at)}
-                            {autoStep('Client response received', !!finalDec, null, false, pd?.c15_final_decision_at)}
+                            {autoStep('Client response received', !!finalDec,
+                              finalDec === 'Yes' ? `Yes — ${pd?.c15_service_level || ''}` : finalDec === 'No' ? 'No — declined' : 'Extra Meeting requested',
+                              false, pd?.c15_final_decision_at, false,
+                              finalDec === 'Yes' ? 'var(--vfo-success-text)' : finalDec === 'No' ? '#e74c3c' : 'var(--vfo-accent-text)')}
                             {finalDec && (
                               <div style={{ marginLeft: '14px', paddingLeft: '12px', marginTop: '4px', marginBottom: '4px', borderLeft: '1px solid var(--vfo-tint-deep)' }}>
-                                <div style={{ marginBottom: '8px' }}>
-                                  <StepAnswer color={finalDec === 'Yes' ? 'var(--vfo-success-text)' : finalDec === 'No' ? '#e74c3c' : 'var(--vfo-accent-text)'}>
-                                    {finalDec === 'Yes' ? `Yes — ${pd?.c15_service_level || ''}` : finalDec === 'No' ? 'No — declined' : 'Extra Meeting requested'}
-                                  </StepAnswer>
-                                </div>
-
                                 {finalDec === 'No' && autoStep('Decline email sent to client', true)}
 
                                 {finalDec === 'Yes' && (
@@ -678,14 +684,15 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                               <PFPricingForm clientId={clientId} serviceLevel={pd?.c15_service_level} pipelineId={pd?.id} memberPays={pd?.member_paying_on_behalf === true} memberCategory={client?.member_category} memberType={client?.member_type} onComplete={() => loadTrack()} />
                                     ) : pd?.gross_fee ? (
                                       <>
-                                        <SubStepRow
-                                          done
-                                          name="PF completed pricing"
-                                          onClick={mirror ? undefined : () => setExpanded(prev => ({ ...prev, pricing_details: !prev.pricing_details }))}
-                                          open={!!expanded.pricing_details}
-                                          onToggle={mirror ? undefined : () => setExpanded(prev => ({ ...prev, pricing_details: !prev.pricing_details }))}
-                                        />
-                                        {expanded.pricing_details && !mirror && (
+                                        {!pd?.undecided_quote && (
+                                          <SubStepRow
+                                            done
+                                            name="PF completed pricing"
+                                            onClick={mirror ? undefined : () => setExpanded(prev => ({ ...prev, pricing_details: !prev.pricing_details }))}
+                                            date={mirror ? undefined : <ExpandChevron open={!!expanded.pricing_details} onToggle={() => setExpanded(prev => ({ ...prev, pricing_details: !prev.pricing_details }))} style={{ height: '18px' }} />}
+                                          />
+                                        )}
+                                        {!pd?.undecided_quote && expanded.pricing_details && !mirror && (
                                           <div style={{ marginLeft: '14px', padding: '8px 12px', background: 'var(--vfo-tint)', borderRadius: '6px', marginBottom: '4px', borderLeft: '1px solid var(--vfo-border-chip)' }}>
                                             <div style={{ display: 'flex', padding: '2px 0' }}><span style={{ fontSize: '11px', color: 'var(--vfo-muted)', width: '140px' }}>Service level</span><span style={{ fontSize: '11px', color: 'var(--vfo-ink-2)' }}>{pd?.service_level || pd?.c15_service_level || '—'}</span></div>
                                             <div style={{ display: 'flex', padding: '2px 0' }}><span style={{ fontSize: '11px', color: 'var(--vfo-muted)', width: '140px' }}>Gross fee</span><span style={{ fontSize: '11px', color: 'var(--vfo-ink-2)' }}>${pd?.gross_fee || '—'}</span></div>
@@ -845,6 +852,11 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                     if (isDone) { try { formData = JSON.parse(p.notes || '{}') } catch(e) { formData = {} } }
                     const formExpandKey = `pipform_${task.id}`
                     const isFormShown = isDone ? expanded[formExpandKey] : true
+                    // Mirrors map1_undecided_pricing_edit's refusals.
+                    const quote = dl === 'Undecided' ? pipelineData?.undecided_quote : null
+                    const canEditPricing = !!quote?.levels && pipelineData?.c14_email_sent === 'Yes'
+                      && !pipelineData?.c15_final_decision && pipelineData?.c16_sent !== 'Yes' && (!readOnly || memberEdit)
+                    const editing = canEditPricing && editingPricing
                     return (
                       <div key={task.id} style={{ borderBottom: '1px solid var(--vfo-border-soft)' }}>
                         <Row
@@ -866,8 +878,24 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                         >
                           {isDone && <StepAnswer color={readable(dc)}>{dl}</StepAnswer>}
                         </Row>
-                        {isFormShown && (
+                        {(canEditPricing || quote?.edited_at) && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', margin: '0 0 8px 18px' }}>
+                            {quote?.edited_at && (
+                              <span style={{ fontSize: '11.5px', color: 'var(--vfo-muted)' }}>Pricing edited {formatDate(quote.edited_at)}.{canEditPricing ? ' The agreement email will list what changed.' : ''}</span>
+                            )}
+                            {canEditPricing && !editing && (
+                              <>
+                                <button onClick={() => { setEditingPricing(true); setExpanded(prev => ({ ...prev, [formExpandKey]: true })) }} style={btnStep}>Edit pricing</button>
+                                <span style={{ fontSize: '11.5px', color: 'var(--vfo-muted)' }}>Nothing is sent now. If the client clicks Yes, the agreement uses the new pricing and its email lists what changed.</span>
+                              </>
+                            )}
+                          </div>
+                        )}
+                        {(isFormShown || editing) && (
                           <PIPDecisionForm
+                            key={editing ? 'edit' : 'view'}
+                            editMode={editing}
+                            onCancel={() => setEditingPricing(false)}
                             memberEdit={readOnly && memberEdit}
                             task={task}
                             clientId={clientId}
@@ -876,7 +904,9 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                             memberCategory={client?.member_category}
                             memberType={client?.member_type}
                             onSubmitted={(status, data) => {
-                              setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status, completed_date: new Date().toISOString().split('T')[0], notes: JSON.stringify(data) } }))
+                              setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status, completed_date: editing ? prev[task.id]?.completed_date : new Date().toISOString().split('T')[0], notes: JSON.stringify(data) } }))
+                              setEditingPricing(false)
+                              refreshPipeline()
                             }}
                           />
                         )}

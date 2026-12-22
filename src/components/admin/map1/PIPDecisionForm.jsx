@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { callApi } from '../../../lib/api'
 import { hasStrategicSplit, computeStrategicShares } from '../../../lib/strategicSplits'
 import { formInput, tintBox } from '../../shared/ProfileKit'
-import { btnPrimary, btnState } from '../../shared/buttonStyles'
+import { btnPrimary, btnSecondary, btnState } from '../../shared/buttonStyles'
 
 const PIP_PRIORITIES = [
   { group: '— Business Advisory —', items: ['Business Growth', 'Business Exit', 'Business Advisory'] },
@@ -14,9 +14,12 @@ const PIP_PRIORITIES = [
 
 // memberEdit (2026-12-21): the member running this Holistic case; one call records the
 // step and runs the decision (member_holistic_pipfu_decision).
-function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, memberCategory, memberType, memberEdit = false }) {
+// editMode (2026-12-22, as Tax): "Edit pricing" on an Undecided the client has not
+// answered. Only the figures open; the rest is what the email already said. Nothing is sent.
+function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, memberCategory, memberType, memberEdit = false, editMode = false, onCancel }) {
   const existing = existingData || {}
   const isViewMode = !!existingData
+  const priceLocked = isViewMode && !editMode
   // MAP 1 is always Holistic Planning. For a strategic member the split is
   // auto-computed off the gross (Member Contribution is removed → net = gross).
   const isStrategic = memberCategory === 'strategic_member' && hasStrategicSplit(memberType)
@@ -116,6 +119,18 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
     return { paymentPlan, memberContribution: isStrategic ? null : (memberContribution || null), memberSharePct: isStrategic || memberPaysSplit ? null : memberSharePct, pipMeetingCount: maxNA ? null : pipMeetingCount, levels }
   }
 
+  async function savePricing() {
+    if (!window.confirm('Save the new pricing?\n\nNothing is sent now. If the client clicks Yes, the agreement goes out with these figures, and its email lists what changed since the first email.')) return
+    setSubmitting(true)
+    try {
+      const res = await callApi(memberEdit ? 'member_holistic_pricing_edit' : 'map1_undecided_pricing_edit', {
+        client_id: clientId, task_id: task.id, form_data: { liteCost, coreCost, maxCost, quote: undecidedQuote() },
+      })
+      if (onSubmitted) onSubmitted('Completed - Undecided', res.form_data)
+    } catch (err) { console.error(err); setSubmitError(err?.message || 'Could not save. Please try again.') }
+    finally { setSubmitting(false) }
+  }
+
   async function handleSubmit() {
     if (!decision) return
     if (decision === 'Yes') {
@@ -146,6 +161,7 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
       }
     }
     setSubmitError('')
+    if (editMode) { await savePricing(); return }
     setSubmitting(true)
     const formData = { decision, memberPayingOnBehalf }
     if (decision === 'Yes') {
@@ -404,21 +420,21 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
               <span style={{ fontSize: '13px', color: 'var(--vfo-success-text)', fontWeight: '600', width: '40px' }}>Lite</span>
               <div style={{ position: 'relative', flex: 1 }}>
                 <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
-                <input value={liteCost} onChange={e => setLiteCost(e.target.value)} placeholder="0.00" style={{ ...(isViewMode ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={isViewMode} />
+                <input value={liteCost} onChange={e => setLiteCost(e.target.value)} placeholder="0.00" style={{ ...(priceLocked ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={priceLocked} />
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
               <span style={{ fontSize: '13px', color: '#0095ff', fontWeight: '600', width: '40px' }}>Core</span>
               <div style={{ position: 'relative', flex: 1 }}>
                 <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
-                <input value={coreCost} onChange={e => setCoreCost(e.target.value)} placeholder="0.00" style={{ ...(isViewMode ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={isViewMode} />
+                <input value={coreCost} onChange={e => setCoreCost(e.target.value)} placeholder="0.00" style={{ ...(priceLocked ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={priceLocked} />
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <span style={{ fontSize: '13px', color: '#e06717', fontWeight: '600', width: '40px' }}>Max</span>
               <div style={{ position: 'relative', flex: 1 }}>
                 <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
-                <input value={maxNA ? '' : maxCost} onChange={e => setMaxCost(e.target.value)} placeholder="0.00" style={{ ...(isViewMode ? readOnlyInput : inputStyle), paddingLeft: '28px', opacity: maxNA ? 0.3 : 1 }} readOnly={isViewMode || maxNA} />
+                <input value={maxNA ? '' : maxCost} onChange={e => setMaxCost(e.target.value)} placeholder="0.00" style={{ ...(priceLocked ? readOnlyInput : inputStyle), paddingLeft: '28px', opacity: maxNA ? 0.3 : 1 }} readOnly={priceLocked || maxNA} />
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--vfo-muted)', cursor: isViewMode ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
                 <input type="checkbox" checked={maxNA} onChange={e => { if (!isViewMode) setMaxNA(e.target.checked) }} disabled={isViewMode} style={{ accentColor: '#0095ff' }} />
@@ -435,7 +451,7 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
                 <label style={labelStyle}>Member contribution <span style={{ textTransform: 'none', opacity: 0.6 }}>(if applicable)</span></label>
                 <div style={{ position: 'relative' }}>
                   <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
-                  <input value={memberContribution} onChange={e => setMemberContribution(e.target.value)} placeholder="0.00" style={{ ...(isViewMode ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={isViewMode} />
+                  <input value={memberContribution} onChange={e => setMemberContribution(e.target.value)} placeholder="0.00" style={{ ...(priceLocked ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={priceLocked} />
                 </div>
               </div>
             )}
@@ -446,13 +462,13 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
             ) : (
               <div style={{ marginBottom: '10px' }}>
                 <label style={labelStyle}>Member share (%)</label>
-                <input value={memberSharePct} onChange={e => setMemberSharePct(e.target.value)} placeholder="e.g. 50" style={isViewMode ? readOnlyInput : inputStyle} readOnly={isViewMode} />
+                <input value={memberSharePct} onChange={e => setMemberSharePct(e.target.value)} placeholder="e.g. 50" style={priceLocked ? readOnlyInput : inputStyle} readOnly={priceLocked} />
                 <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>Of the net invoice value. VFOS gets the rest.</div>
               </div>
             )}
             <div style={{ marginBottom: maxNA ? 0 : '10px' }}>
               <label style={labelStyle}>Payment plan</label>
-              {isViewMode
+              {priceLocked
                 ? <div style={readOnlyInput}>{paymentPlan || '—'}</div>
                 : <select value={paymentPlan} onChange={e => setPaymentPlan(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
                     <option value="">-- Select --</option>
@@ -464,7 +480,7 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
             {!maxNA && (
               <div>
                 <label style={labelStyle}>PIP meeting count (Max)</label>
-                {isViewMode
+                {priceLocked
                   ? <div style={readOnlyInput}>{pipMeetingCount || '—'}</div>
                   : <input value={pipMeetingCount} onChange={e => setPipMeetingCount(e.target.value)} style={inputStyle} placeholder="e.g. 4" />
                 }
@@ -487,6 +503,17 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
               <button onClick={handleSubmit} disabled={submitting} style={{ ...btnState(btnPrimary, submitting), width: '100%', padding: '12px', fontSize: '15px' }}>
                 {submitting ? 'Submitting...' : 'Submit Outcome'}
               </button>
+            </>
+          )}
+          {editMode && (
+            <>
+              {submitError && <div style={{ color: '#e74c3c', fontWeight: 500, fontSize: '13px', marginBottom: '8px' }}>{submitError}</div>}
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button onClick={handleSubmit} disabled={submitting} style={{ ...btnState(btnPrimary, submitting), flex: 1, padding: '12px', fontSize: '15px' }}>
+                  {submitting ? 'Saving...' : 'Save pricing'}
+                </button>
+                <button onClick={onCancel} disabled={submitting} style={{ ...btnState(btnSecondary, submitting), padding: '12px 20px', fontSize: '15px' }}>Cancel</button>
+              </div>
             </>
           )}
         </>
