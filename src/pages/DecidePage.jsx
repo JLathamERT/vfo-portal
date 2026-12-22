@@ -11,6 +11,9 @@ export default function DecidePage() {
   const [error, setError] = useState('')
   const [decision, setDecision] = useState(() => searchParams.get('decision') || '')
   const [serviceLevel, setServiceLevel] = useState(() => searchParams.get('serviceLevel') || '')
+  // "I have questions" (2026-12-22, as TaxDecidePage): a question box instead of a confirm
+  // card. Posting it records no decision, and the reply comes back by email.
+  const [question, setQuestion] = useState('')
 
   useEffect(() => {
     const token = searchParams.get('token')
@@ -25,8 +28,54 @@ export default function DecidePage() {
 
     setDecision(dec)
     setServiceLevel(level || '')
+    if (dec === 'Questions') {
+      // Each email's link asks ONE question: find out before the client types whether this
+      // one is already spent. `peek` writes nothing.
+      setStatus('processing')
+      postQuestion({ peek: true }).then(ok => { if (ok) setStatus('question') })
+      return
+    }
     setStatus('confirm')
   }, [])
+
+  // Posts to automation_MAP1_question; maps every refusal to its view and returns true only
+  // on success. `q` is the link's own question count.
+  async function postQuestion(extra) {
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'automation_MAP1_question', token: searchParams.get('token'), q: searchParams.get('q') || '0', ...extra }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (data.existing_decision) {
+          setDecision(data.existing_decision)
+          setStatus('already_submitted')
+        } else if (data.already_asked) {
+          setStatus('question_used')
+        } else if (data.pending) {
+          setStatus('question_pending')
+        } else {
+          setError(data.error || 'Something went wrong.')
+          setStatus('error')
+        }
+        return false
+      }
+      return true
+    } catch (err) {
+      setError('Unable to connect. Please try again later.')
+      setStatus('error')
+      return false
+    }
+  }
+
+  async function submitQuestion() {
+    const text = question.trim()
+    if (!text) return
+    setStatus('processing')
+    if (await postQuestion({ question: text })) setStatus('question_sent')
+  }
 
   function handleConfirm() {
     setStatus('processing')
@@ -69,6 +118,34 @@ export default function DecidePage() {
       setError('Unable to connect. Please try again later.')
       setStatus('error')
     }
+  }
+
+  if (status === 'question') {
+    return (
+      <TokenShell maxWidth={520}>
+        <div style={{ padding: '12px 0' }}>
+          <h1 style={{ ...titleStyle, textAlign: 'center' }}>What would you like to ask?</h1>
+          <p style={{ ...messageStyle, textAlign: 'center', marginBottom: '20px' }}>
+            Type your question below and your Proactive Planning Team will reply by email. You can still choose Yes or No from the email at any time.
+          </p>
+          <textarea
+            value={question}
+            onChange={e => setQuestion(e.target.value.slice(0, 2000))}
+            placeholder="Your question…"
+            rows={6}
+            style={{ width: '100%', padding: '12px 14px', borderRadius: '10px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontFamily: 'Inter, sans-serif', fontSize: '14px', lineHeight: 1.55, boxSizing: 'border-box', resize: 'vertical' }}
+          />
+          <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', textAlign: 'right', marginTop: '4px' }}>{question.length}/2000</div>
+          <button
+            onClick={submitQuestion}
+            disabled={!question.trim()}
+            style={{ width: '100%', marginTop: '14px', padding: '12px', borderRadius: '10px', border: 'none', background: question.trim() ? '#2563eb' : '#93b4e8', color: '#fff', fontSize: '15px', fontWeight: 600, cursor: question.trim() ? 'pointer' : 'not-allowed', fontFamily: 'Inter, sans-serif' }}
+          >
+            Send my question
+          </button>
+        </div>
+      </TokenShell>
+    )
   }
 
   if (status === 'confirm') {
@@ -143,6 +220,30 @@ function getView(status, decision, serviceLevel, error) {
       color: '#ef4444',
       title: 'Something Went Wrong',
       message: error || 'An unexpected error occurred.',
+    }
+  }
+  if (status === 'question_sent') {
+    return {
+      icon: '✓',
+      color: '#16a34a',
+      title: 'Question Received',
+      message: 'Thank you — your Proactive Planning Team will reply to your question by email. You can still choose Yes or No from the email at any time.',
+    }
+  }
+  if (status === 'question_used') {
+    return {
+      icon: '✓',
+      color: '#0095ff',
+      title: 'Question Already Sent',
+      message: 'You have already sent a question from this email. Your Proactive Planning Team will reply by email, and you can ask a further question from that reply. You can still choose Yes or No from the email at any time.',
+    }
+  }
+  if (status === 'question_pending') {
+    return {
+      icon: '…',
+      color: '#0095ff',
+      title: 'Answer On Its Way',
+      message: 'Your Proactive Planning Team is preparing an answer to your previous question. You will receive it by email.',
     }
   }
   if (decision === 'ExtraMeeting') {

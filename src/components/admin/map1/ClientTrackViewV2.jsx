@@ -5,6 +5,7 @@ import { Map1TrackSkeleton } from '../../shared/Skeleton'
 import PFPricingForm from './PFPricingForm'
 import PFExtraMeetingForm from './PFExtraMeetingForm'
 import PIPDecisionForm from './PIPDecisionForm'
+import Map1QuestionThread from './Map1QuestionThread'
 import MeetingCompleteButton from './MeetingCompleteButton'
 import { PhaseNotesButton, PhaseNotesPanel, useOpenLinkedNote } from '../../shared/PhaseNotes'
 import Tag from '../../shared/Tag'
@@ -670,6 +671,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                             {autoStep('Decision email sent', emailSent, null, false, pd?.c14_email_sent_at)}
                             {reminderStep(pd?.c14_reminder_sent_at)}
                             {pfNotifiedStep('c14', pd?.c14_pf_notified_at, pd?.c14_pf_ack_at)}
+                            <Map1QuestionThread clientId={clientId} taskId={pipDecisionTask?.id} row={pd} canReply={!readOnly || memberEdit} memberEdit={readOnly && memberEdit} onReplied={refreshPipeline} />
                             {autoStep('Client response received', !!finalDec,
                               finalDec === 'Yes' ? `Yes — ${pd?.c15_service_level || ''}` : finalDec === 'No' ? 'No — declined' : 'Extra Meeting requested',
                               false, pd?.c15_final_decision_at, false,
@@ -741,9 +743,6 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                                 {!mirror && autoStep('Member notified of revenue share', pd?.c24_email_sent === true, null, isZeroShare(pd?.member_share), pd?.c24_email_sent_at)}
                                 <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginBottom: '6px', marginTop: '10px' }}>If No:</div>
                                 {autoStep('Decline email sent to client')}
-                                <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginBottom: '6px', marginTop: '10px' }}>If extra meeting:</div>
-                                {autoStep('Extra meeting held')}
-                                {autoStep('PF submits outcome')}
                               </div>
                             )}
                           </>
@@ -871,6 +870,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                           emails={!readOnly && <StepEmailsChip pipeline="MAP 1" title={task.name} templates={[
                             { name: 'CONTRACT_agreementsent|Yes', when: 'If Yes — congratulations + agreement signing link' },
                             { name: 'PCADMIN_followup|Undecided', when: 'If Undecided — options email to the client' },
+                            { name: 'PCADMIN_question_reply', when: 'Your reply when the client clicks "I have questions" — the buttons again' },
                             { name: 'PCADMIN_followup|No', when: 'If No — decline email' },
                             { name: 'PIP1_reconfirmation|No', when: 'If the client later clicks No on the email (automatic)' },
                             { name: 'CONTRACT_pcadmin_undecided_reminder', when: 'Automatic reminder if the Undecided email gets no response (2 business days)' },

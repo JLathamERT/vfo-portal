@@ -22,6 +22,8 @@ export const TEMPLATE_META = {
     ['PIP_meeting_declined', 'Client declined the PIP 1 meeting — polite close-out', 'To: Client · Auto-Cc: Member + PF'],
     ['PCADMIN_followup|Undecided', 'After the follow-up meeting the client is undecided — email with the Yes / No decision buttons', 'To: Client · Auto-Cc: Member + PF'],
     mv('PCADMIN_followup|Undecided', 'After the follow-up meeting the client is undecided — email with the Yes / No decision buttons', 'To: Member · Auto-Cc: PF'),
+    ['PCADMIN_question_reply', 'Undecided email — your reply to the client\'s question, with the Yes / No / I have questions buttons again', 'To: Client · Auto-Cc: Member + PF'],
+    mv('PCADMIN_question_reply', 'Undecided email — your reply to the client\'s question, with the Yes / No / I have questions buttons again', 'To: Member · Auto-Cc: PF'),
     ['PCADMIN_followup|No', 'Client said no after the follow-up meeting — close-out', 'To: Client · Auto-Cc: Member + PF'],
     mv('PCADMIN_followup|No', 'Client said no after the follow-up meeting — close-out', 'To: Member · Auto-Cc: PF'),
     ['PIP1_reconfirmation|No', 'Client clicked "No" on the decision email — close-out confirmation', 'To: Client · Auto-Cc: Member + PF'],
