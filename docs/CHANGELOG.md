@@ -14,7 +14,7 @@
 
 **What changed** (website only, wording only). *Who is in it*, with a client and other people: "The client only sees times that suit everyone else." (`MeetingSetup.jsx`). *When*, when nobody has to be asked: "Everyone else's calendar is connected, so the client gets these times straight away." (`MeetingTimesPicker.jsx`). The client-only line ("The client is asked straight away.") and every other line are unchanged. No backend, data or email change. Portal Backlog #102.
 
-**Tested on the test site** (dev server, Jake's test backend `vfo-admin-api-jake` v293 = main): Jake clicked a member + client meeting (both new lines), then the client alone. Not exercised: two clients with nobody else and the organiser not attending, where the *When* line still says "Everyone else's calendar is connected" with no one else in the meeting.
+**Tested on the test site** (dev server, Jake's test backend `vfo-admin-api-jake` v293 = main): Jake clicked a member + client meeting (both new lines), then the client alone. Not exercised: two clients with nobody else and the organiser not attending, where the *When* line still says "Everyone else's calendar is connected" with no one else in the meeting (Issue #807).
 
 ---
 
