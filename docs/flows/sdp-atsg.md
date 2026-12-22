@@ -23,7 +23,7 @@ A one-off track for the tax planning partner **SDP Personalized Planning**. SDP'
 
 Every handler calls `resolveAtsgCaller` (admin, or a planner of an `atsg_enabled` group, else 403) and `loadCaseFor` (a planner reaches only their group's cases) — the allowlists alone are not the fence (#257). The authed actions are in `ADMIN_ONLY_ACTIONS` (never a member's) and `TAX_PLANNER_ALLOWED_ACTIONS`. Live: `atsg_enabled` is on for SDP Personalized Planning only; on the test site every test group has it (`utils/staging-test-member.ts`).
 
-**The planner switch `sdp_atsg_planners`** (More ▸ Feature Switches, *SDP ATSG for SDP planners*, Off / On only, 2026-11-17): while it is Off, `resolveAtsgCaller` refuses every planner and team member, so SDP sees no tab and cannot call any SDP action; admins are never affected. A missing row reads as Off. Released Off on live (Jake: SDP does not see it yet); On on the test site.
+**The planner switch `sdp_atsg_planners`** (Off / On only, 2026-11-17; On for good and off the Feature Switches tab since 2026-12-22 (flip by SQL only)): while it is Off, `resolveAtsgCaller` refuses every planner and team member, so SDP sees no tab and cannot call any SDP action; admins are never affected. A missing row reads as Off. Released Off on live (Jake: SDP does not see it yet); On on the test site.
 
 ## The money
 
