@@ -1,6 +1,6 @@
 # Member-run Holistic Planning: build plan, decisions and wording
 
-> **Plan of record.** Written 2026-12-21 from Jake's decisions that day. **Status (2026-12-22): step 1 and the MAP 1 half of step 2 are built and passed by Jake on the test site; so are the priced Undecided decision and its Edit pricing. Nothing is on live.** Five migrations (`20261221120000` to `20261221160000`) and one email-template change (`20261222120000`) are applied to the TEST site only. No member-run email template or agreement row exists yet. Portal Backlog #108.
+> **Plan of record.** Written 2026-12-21 from Jake's decisions that day. **Status (2026-12-22): step 1 and the MAP 1 half of step 2 are built and passed by Jake on the test site; so are the priced Undecided decision, its Edit pricing and "I have questions". Nothing is on live.** Six migrations (`20261221120000` to `20261221160000`, `20261222130000`) and two email-template changes (`20261222120000`, `20261222140000`) are applied to the TEST site only. No member-run email template or agreement row exists yet. Portal Backlog #108.
 > Read this whole file before starting any step. Sections 4 and 5 hold the agreement and email wording: follow the swap rule there.
 
 ## 1. What it is
@@ -55,7 +55,7 @@ The closest thing already built is **Direct tax planning** ([../direct-tax-plann
 |---|---|---|
 | 1 | **Switch and access:** the feature switch, the training checkbox, and + Add Client on the member's Holistic Clients tab, asking who runs the case | **Done, passed by Jake** |
 | 1b | **MAP 1 step order** (decisions 15 to 18) | **Done, passed by Jake** (the risk copy's removal and the renamed step were not click-tested, his choice) |
-| 2 | **Running the case:** the member can do MAP 1, Regular priorities and PIP Meetings. VFO Services sees it all, marked as member-run | MAP 1, PF None and the member's bells **done, passed by Jake**. Priced Undecided (decision 20) and Edit pricing **done, passed by Jake 2026-12-22**. Left: see "What is left in step 2" |
+| 2 | **Running the case:** the member can do MAP 1, Regular priorities and PIP Meetings. VFO Services sees it all, marked as member-run | MAP 1, PF None and the member's bells **done, passed by Jake**. Priced Undecided (decision 20) Edit pricing and "I have questions" (decision 21) **done, passed by Jake 2026-12-22**. Left: see "What is left in step 2" |
 | 3 | **Agreement:** section 4 | Wording agreed in principle, final rows not shown to Jake |
 | 4 | **Emails:** section 5 | Swaps proposed, **not approved** |
 | 5 | **$300 licence** for both kinds of case: section 6 | Not started |
@@ -89,12 +89,13 @@ The closest thing already built is **Direct tax planning** ([../direct-tax-plann
 - **Priced Undecided (decision 20):** `PIPDecisionForm.jsx` works out each level (`undecidedQuote`) and sends `form_data.quote`; `pipfu-decision.ts` checks it (`utils/map1-undecided-quote.ts`) and stores `pipeline_map1.undecided_quote`; on the client's Yes `pcadmin-final-decision.ts` writes that level's pricing and calls the agreement sender directly, then the FYI bell `MAP1_client_decided_yes_sent`. A failed send takes the pricing back off and raises the old action-required bell, so the pricing form shows. No quote (an email sent before this) = the pricing form, as before. NOT behind the switch.
 - **Edit pricing (2026-12-22):** `map1_undecided_pricing_edit` (admin) and `member_holistic_pricing_edit` (the member's twin), `actions/pipeline/undecided-pricing-edit.ts`. Open while the Undecided email is out, priced and unanswered. Only the figures change; who pays, the reasons, the priorities and the offered levels stay as the email said. Saves send nothing. No new column: `undecided_quote` gains `sent` (each level's price as first emailed, kept through every edit) and `edited_at`. The agreement email's `[UPDATED_TERMS]` (`map1UpdatedTermsHtml`, Tax's wording) appears only when the price of the level the client chose changed; contribution, split and payment-plan edits say nothing, as the first email never quoted them.
 - **The client's answer is latched** on "no answer yet" (`pcadmin-final-decision.ts`), so a double click sends one agreement, and it reads the quote as the answer lands.
+- **"I have questions" (2026-12-22):** Tax's Undecided loop on `pipeline_map1`. The button on the Undecided email and its reminder opens `/decide?decision=Questions&q=<count>`; `automation_MAP1_question` (public, `c15_token`) saves the question and raises the action-required bell `MAP1_question_asked`; the reply box (`Map1QuestionThread.jsx`, PC Admin box) calls `map1_question_reply` (admin) or `member_holistic_question_reply` (the member), which emails `PCADMIN_question_reply` (+ member-pays version, both send straight away). Reminders pause while a question is open and restart from the reply. Limits, text cleaning and the thread's shape are imported from `utils/tax-rapid-route.ts`; the rest is `utils/map1-undecided-questions.ts`. Columns `undecided_questions`, `undecided_question_open_at`, `undecided_ladder_from_at` (migration `20261222130000`, which also adds the two emails and the bell rule). "Request Additional Meeting" still works from emails already sent. A stopped MAP 1 case refuses every link, Yes and No included, as a closed tax plan does (Jake 2026-12-22). NOT behind the switch.
 - **PC Admin box:** "PF completed pricing" is not drawn or counted when the Undecided email was priced; the answers sit on the right.
 
 ### What is left in step 2
 
 1. ~~Edit pricing~~ done, see above.
-2. **"I have questions"** (decision 21): copy Tax's question loop (`automation_TAX_rapidquestion`, `rapid-question-reply.ts`; flows/tax-planning.md, Rapid Route). Needs new columns and a reply email. Show Jake the wording first.
+2. **"I have questions"** (decision 21): **done, passed by Jake 2026-12-22** as the member (Fred Diy). Not click-tested: the reminder pause and restart, replying as an admin, member-pays, the Client Overview line. See "I have questions" above.
 3. **Regular Priorities**, then **PIP Meetings**: the member works them on their own case.
 4. **A "Member-run" label** for the team, on the client and in the lists.
 5. **Gap:** if the agreement fails to send on a member-run case, the bell asks the member for the pricing form, which only an admin can open.
@@ -105,6 +106,8 @@ The closest thing already built is **Direct tax planning** ([../direct-tax-plann
 - **An emailed link must be opened on the dev server** (swap `https://staging.vfoportal.com` for `http://localhost:5173`) to reach your own test backend.
 - **BoldSign signings and Stripe payments always reach the SHARED test backend**, which runs main. To test those, put the branch there and put main back afterwards (TEAM_RULES section 4). Main was put back on 2026-12-21.
 - **On live, apply `20261222120000` (the agreement email) AFTER the backend is out,** or the literal `[UPDATED_TERMS]` reaches a client. Until this branch merges, a MAP 1 agreement sent on the test site from the shared backend or Paxton's copy shows it.
+- **On live, apply `20261222140000` (the Undecided reminder's last line) AFTER the backend:** it names a button the old code does not draw.
+- **On live, apply `20261222130000` ("I have questions") BEFORE the backend:** it adds columns the new code reads.
 - **On live, apply the five `20261221` migrations before the backend and website go out:** the new code reads the new columns, and matches the renamed MAP 1 step by name.
 - **These parts change things for every client at release, switch On or Off:** the step order, the hidden steps on VFOS cases, the risk profile, PF None's Direct tax names, the priced Undecided decision, Edit pricing, the agreement email's changes, and the admin-only step save.
 
