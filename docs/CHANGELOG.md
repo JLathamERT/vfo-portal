@@ -8,6 +8,16 @@
 
 ---
 
+## 2026-12-22 — Meeting hours picker: every day checked starts at 9:00 AM to 5:00 PM — by Jake
+
+**Why.** Jake, testing the day picker: he set Thursday to 9:00 AM to 10:15 AM and 11:15 AM to 12:15 PM, then checked Monday and it opened on Thursday's two stretches. He wants every day to start at 9 to 5.
+
+**What changed** (website only). `DayTimePicker.jsx` no longer copies the hours last set onto a newly checked day: every day opens on 9:00 AM to 5:00 PM, or on whatever it has on offer when none of 9 to 5 is (as before). The `lastSet` tracking went with it. The same picker serves the emailed `/meeting-times` page (days and hours) and an organiser in Set up a meeting whose calendar isn't connected; the second ask (`whole`) still opens on everything on offer. `docs/plans/meeting-scheduling/README.md` updated. Portal Backlog #102.
+
+**Tested on the test site** (dev server, Jake's test backend `vfo-admin-api-jake` v293 = main): Jake clicked it in Set up a meeting (Thursday set to two stretches, Monday checked opened on 9 to 5, a re-checked day back on 9 to 5). The emailed page was not opened: it is the same component. Layout unchanged, so no phone check.
+
+---
+
 ## 2026-12-22 — Set up a meeting: the two lines about when the client is asked no longer clash — by Jake
 
 **Why.** Jake, testing More ▾ → Meetings → Set up a meeting with a member and a client: *Who is in it* said "The client is asked last, and only with times that suit everyone else." while *When* said "The client will be asked straight away." Both were true: the client always goes last, but when every other required person's calendar is connected, nobody else has to be asked (`advance` in `actions/meetings/shared.ts` finds them all finished at once), so last is right away. The wording read as a contradiction.

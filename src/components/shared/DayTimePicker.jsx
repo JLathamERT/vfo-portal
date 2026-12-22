@@ -6,8 +6,8 @@ import TimeDropdown from './TimeDropdown'
 // Saying when you are free (2026-12-16, Jake: "just do a normal format"), laid out like
 // Calendly's availability: every day on offer is a row, all on screen at once. Check a day
 // and set from and to; the + adds a second stretch to the same day. Any time of
-// day can be set: the first day only starts from 9:00 AM to 5:00 PM, and the next ones from
-// what was last set. A meeting can start anywhere it still
+// day can be set: every day checked starts from 9:00 AM to 5:00 PM (Jake, 2026-12-22: never
+// a copy of the hours set on another day). A meeting can start anywhere it still
 // fits inside the hours. Used on the emailed /meeting-times page and by an organizer whose
 // own calendar isn't connected.
 //
@@ -45,7 +45,6 @@ export default function DayTimePicker({ times, chosen, onChange, zone, minDays, 
   const isPhone = useIsPhone()
   const length = minutes * 60000
   const [blocks, setBlocks] = useState(() => blocksFrom(times, chosen, minutes, zone))
-  const lastSet = useRef(null)
   const shownIn = useRef(zone)
   const allDays = groupByDay(times, zone).map(d => ({ key: keyIn(ms(d.times[0]), zone), times: d.times, starts: d.times.map(ms) }))
   // Midnight on Monday in one zone is still Sunday in the next: those few hours are no day of their own.
@@ -85,10 +84,8 @@ export default function DayTimePicker({ times, chosen, onChange, zone, minDays, 
   function opening(d) {
     const all = blocksOf(d.starts, minutes)
     if (whole) return all
-    const model = picked.find(p => p.key === lastSet.current) || picked[picked.length - 1]
-    const hours = model ? of(model).map(b => hoursOf(b, zone)) : [[NINE, FIVE]]
-    const copied = hours.flatMap(h => fit(d, ...h))
-    return copied.length ? copied : all
+    const usual = fit(d, NINE, FIVE)
+    return usual.length ? usual : all
   }
   const toggleDay = d => save(of(d).length ? others(d) : [...blocks, ...opening(d)])
   // Where a block on this day can start and end without running into its others.
@@ -97,7 +94,7 @@ export default function DayTimePicker({ times, chosen, onChange, zone, minDays, 
     const next = Math.min(...of(d).filter(o => o.from > b.from).map(o => o.from))
     return d.starts.filter(s => s >= b.from && s + length <= next).map(s => s + length)
   }
-  function change(d, b, to) { lastSet.current = d.key; save(blocks.map(x => (x === b ? to : x))) }
+  function change(d, b, to) { save(blocks.map(x => (x === b ? to : x))) }
   function setStart(d, b, from) {
     const ends = endsFor(d, { ...b, from })
     change(d, b, { from, to: ends.includes(b.to) ? b.to : ends[0] })
@@ -105,7 +102,6 @@ export default function DayTimePicker({ times, chosen, onChange, zone, minDays, 
   function addBlock(d) {
     const own = of(d), open = startsFor(d, null), end = own[own.length - 1].to
     const from = open.find(s => s >= end + 60 * 60000) ?? open.find(s => s >= end) ?? open[0]
-    lastSet.current = d.key
     save([...blocks, { from, to: from + length }])
   }
   // Who else is free that day, and when.
