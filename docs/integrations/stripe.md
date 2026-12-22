@@ -376,7 +376,7 @@ Both branches carry the standard `event.livemode` vs row `sandbox` mode-mismatch
 - **Since 2026-08-21 the one-off row can be GONE by the time the expiry arrives.** `specialist_revenue_delete_request` hard-deletes a `payment_status='requested'` request, and a session opened before the delete still expires up to 24h later. Both lookups are null-tolerant `maybeSingle()`s, so the branch falls through silently and no bell is raised — correct, and the same reason the delete makes no Stripe call. Do not "fix" the missing bell.
 - **The block is deliberately scoped to those two pipelines.** Every other pipeline's expired sessions fall through untouched — MAP 1 / Tax / onboarding sessions expire routinely and harmlessly. A new abandonment consumer must add its own `session.metadata.pipeline` branch inside the same block, never act on every expired session.
 
-Expiry timing differs by mode: the SPECREV recurring session is capped to **1 hour** via `expires_at` (so the billing anchor is still in the future at completion; a quarterly plan's anchor may be up to 3 months out, since it bills `interval_count=3`, 2026-12-17); a one-off Checkout session uses Stripe's **24 hour** default.
+Expiry timing differs by mode: the SPECREV recurring session is capped to **1 hour** via `expires_at` (so the billing anchor is still in the future at completion; a quarterly plan's anchor may be up to 3 months out, since it bills `interval_count=3`, 2026-12-17; a quarterly plan whose set first charge is further out than that defers with `trial_end` instead, 2026-12-22, gotcha #857); a one-off Checkout session uses Stripe's **24 hour** default.
 
 ## ACH verification (`verification_method`) — which builders pin `instant`, and which do not
 

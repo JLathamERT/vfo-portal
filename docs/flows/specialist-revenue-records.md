@@ -4,7 +4,7 @@ Added 2026-12-07 (Portal 2027, piece 1; plan → [../plans/portal-2027/README.md
 
 ## 1. Trigger
 
-- **Accounting → Specialist Revenue → New Payment** (`SpecialistPaymentInput.jsx`): Save on any method calls `specialist_revenue_send_request`, or `specialist_revenue_recurring_create` for a monthly or quarterly plan.
+- **Accounting → Specialist Revenue → New Payment** (`SpecialistPaymentInput.jsx`): Save on any method calls `specialist_revenue_send_request`, or `specialist_revenue_recurring_create` for a monthly or quarterly plan (a quarterly plan's first charge month, this month to 12 ahead, since 2026-12-22).
 - **Members → a member → Profile ▾ → Introductions** (`MemberIntroductionsTab.jsx`): the tab loads with `member_introductions_load`, and **Pay** calls `member_introduction_pay`.
 
 ## 2. Step by step

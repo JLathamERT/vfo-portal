@@ -8,6 +8,22 @@
 
 ---
 
+## 2026-12-22 — Recurring quarterly: the admin picks the first charge month — by Paxton
+
+**Why.** The quarterly spec left open how the admin chooses the charge months (Portal Backlog #49). Paxton chose option B: pick the first charge month, any month from this one to 12 ahead (this month by default), and the plan repeats every 3 months from it. It replaces picking one of three month sets.
+
+**What changed.**
+- **New Payment → Recurring quarterly:** *First charge month* (this month and the next 12, built from today's date, so it never needs updating) beside the charge day. The preview gives the first charge and the 3 after it; when the chosen day has passed it says so and moves the first charge 3 months on. The success message names the first charge date.
+- **Plan column `first_charge_on`** (date, NULL = the old rule), migration `20261222150000_specrev_recurring_first_charge.sql`, with a check that only a quarterly plan has one. `specialist_revenue_recurring_create` takes `first_charge_month` (`YYYY-MM`), derives `quarter_cycle` from it and stores the first date by the checkout's own rule (`firstQuarterlyCharge`, 17:00 UTC at least 2 hours away, else 3 months on). Without it (an older page) the plan works as before.
+- **Stripe:** a start within one interval (3 months) uses `billing_cycle_anchor` as before. A start further out uses `subscription_data[trial_end]`, because the anchor cannot be later than one interval: no charge until that date, then every 3 months. The webhook already reads `trial_end` as the first charge date and skips the $0 setup invoice. GOTCHAS #857 (the one deliberate exception to #197).
+- **Words:** the setup page and Outstanding Payment Links name the first charge date, and the Recurring tab's pending row does too. The setup and reminder emails' "starting on the next of these dates after you complete setup" became the merge field `[Charge Start]` (wording approved by Paxton): unchanged for monthly plans and older quarterly plans, "starting on July 10, 2027, or on the next of these dates if you complete setup after that" for a set start. Migration `20261222160000_specrev_recurring_charge_start_emails.sql`.
+- **Live order:** the column migration, then the backend release (it reads the column), then the website (an older backend ignores `first_charge_month` and would fall back to the next date in the cycle), then the email migration (an older backend would print `[Charge Start]`).
+- No new action (811).
+
+**Tested on the test site** (Paxton's test backend v50). Paxton: the month list (December 2026 to December 2027, December by default), the "has passed" preview, a February 15 preview, the success message, the setup email and the setup page. A quarterly card plan starting July 10, 2027 (`trial_end` path: Stripe's page said no charge until July 10, plan active, `next_billing_date` 2027-07-10, the $0 invoice skipped, the confirmation sent) and one starting February 15, 2027 (anchor path, `next_billing_date` 2027-02-15). A monthly plan as a regression check. **Not exercised:** an ACH setup with a set start, the 48-hour reminder with `[Charge Start]` (on the test site it is sent by the shared backend, which prints the raw field until this merges, #853), and the first real charges (Issue JLathamERT/vfo-edge-functions#798).
+
+---
+
 ## 2026-12-22 — Meeting hours picker: every day checked starts at 9:00 AM to 5:00 PM — by Jake
 
 **Why.** Jake, testing the day picker: he set Thursday to 9:00 AM to 10:15 AM and 11:15 AM to 12:15 PM, then checked Monday and it opened on Thursday's two stretches. He wants every day to start at 9 to 5.
