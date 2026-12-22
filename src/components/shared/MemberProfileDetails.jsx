@@ -8,8 +8,8 @@ import { memberTypeLabel } from './memberTypes'
 
 // The member profile's read-only body, shared by the admin member profile
 // (Details tab) and the member's own Profile tab so the two always mirror.
-// Order: Member Details (+ Certifications) / Revenue Details (+ Tax Planning,
-// which also shows the two branding CHOICES) / Branding (the logo alone) /
+// Order: Member Details (+ Certifications) / Revenue Details (+ Program Settings:
+// Tax Planning, which also shows the two branding CHOICES, and Holistic Planning) / Branding (the logo alone) /
 // Network / Bio. Every value comes off `profile` (the member_profile_load row). The admin passes `payoutSlot` (its Stripe controls),
 // `directControl` (the Direct to Tax Planning tick box) and `onOpenMember`
 // (clickable names); the member gets read-only status lines.
@@ -124,7 +124,7 @@ export function PayoutStatusLine({ status }) {
 // people: { introducedBy, introducerOf[], connections[], corporate[], lead } —
 // each person is { name, number, member_type, chip? }. `lead` is a corporate
 // member's lead member, the mirror of the lead's Corporate Members group.
-// Direct to Tax Planning on the Tax Planning card (2026-10-28): 2 qualifying
+// Direct to Tax Planning on the Program Settings card (2026-10-28): 2 qualifying
 // clients make a member READY; an admin's tick (directControl, admin only)
 // switches it on. `standing` is member_profile_load's direct_eligibility.
 export function directCountLabel(count) {
@@ -163,6 +163,21 @@ function DirectStanding({ standing, admin, control }) {
   )
 }
 
+// Trained to run Holistic Planning with their own clients (2026-12-21, #108): the admin's
+// checkbox (`control`, admin only) and one plain line. `standing` is
+// member_profile_load's holistic_run, null while the switch is Off or not a Fusion type.
+function HolisticRunStanding({ standing, admin, control }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px' }}>
+      {control}
+      <div>
+        {standing.approved ? 'Completed' : 'Not completed yet'}
+        {standing.approved && <div style={standingNote}>{admin ? `By ${standing.approved_by || 'a VFO admin'}, ${formatDate(standing.approved_at)}` : `Since ${formatDate(standing.approved_at)}`}</div>}
+      </div>
+    </div>
+  )
+}
+
 // The member's VFO certifications as seal badges: the last section of Member
 // Details, shown only when the member holds one (2026-11-26 - a side box squeezed
 // the details). Renders nothing without vfo_certified_date / vfo_accredited_date.
@@ -190,7 +205,7 @@ function CertificationSeals({ profile }) {
 }
 
 export default function MemberProfileDetails({
-  profile, memberNumber, directEligibility, directControl, hideRevenueDecision = false,
+  profile, memberNumber, directEligibility, directControl, holisticRun, holisticRunControl, hideRevenueDecision = false,
   payoutSlot, people = {}, onOpenMember, adminView = false, omit = [],
 }) {
   // `omit` leaves out what a caller is not sent (the tax planner's member view has
@@ -252,7 +267,10 @@ export default function MemberProfileDetails({
           </ProfileCard>
         </div>
         {shows('taxPlanning') && <div style={col('300px', '260px')}>
-          <ProfileCard icon="calculator" title="Tax Planning" style={card}>
+          {/* One name for every member, each program under its own label like Member Details
+              (Jake, 2026-12-21). Holistic only for the Fusion types, member_run_holistic On. */}
+          <ProfileCard icon="layers" title="Program Settings" style={card}>
+            <div style={{ ...subLabel, margin: '0 0 9px' }}>Tax Planning</div>
             <FieldGrid min={240} phoneCols={1}>
               {directEligibility && (
                 <Field label="Direct to Tax Planning" wide>
@@ -262,6 +280,14 @@ export default function MemberProfileDetails({
               <Field label="Logo on ROI presentations" wide>{profile.logo_image ? (profile.logo_enabled ? 'On' : 'Off') : null}</Field>
               <Field label="Name in tax planning agreements" wide>{agreementNameValue(profile)}</Field>
             </FieldGrid>
+            {holisticRun && <>
+              <div style={{ ...subLabel, margin: '18px 0 9px' }}>Holistic Planning</div>
+              <FieldGrid min={240} phoneCols={1}>
+                <Field label="DIY Holistic Training" wide>
+                  <HolisticRunStanding standing={holisticRun} admin={!!holisticRunControl} control={holisticRunControl} />
+                </Field>
+              </FieldGrid>
+            </>}
           </ProfileCard>
         </div>}
       </div>

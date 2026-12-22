@@ -434,13 +434,14 @@ function MemberProfile({ member, allMembers = [], memberConnections = [] }) {
   // through member_profile_load, which is confined to the session's member.
   const [profileRow, setProfileRow] = useState(null)
   const [directEligibility, setDirectEligibility] = useState(null)
+  const [holisticRun, setHolisticRun] = useState(null)
   const [profileLoadError, setProfileLoadError] = useState('')
   useLayoutEffect(() => {
     let alive = true
     // Re-opened tab: show the last row at once, refresh behind it.
     const key = `memberportalprofile:${member.member_number}`
     const snap = getLastSeen(key)
-    const apply = d => { setProfileRow({ ...member, ...(d?.profile || {}) }); setDirectEligibility(d?.direct_eligibility || null) }
+    const apply = d => { setProfileRow({ ...member, ...(d?.profile || {}) }); setDirectEligibility(d?.direct_eligibility || null); setHolisticRun(d?.holistic_run || null) }
     if (snap) apply(snap)
     callApi('member_profile_load', { member_number: member.member_number })
       .then(d => { if (alive) { apply(d); setLastSeen(key, d) } })
@@ -503,6 +504,7 @@ function MemberProfile({ member, allMembers = [], memberConnections = [] }) {
           profile={profileRow}
           memberNumber={member.member_number}
           directEligibility={directEligibility}
+          holisticRun={holisticRun}
           hideRevenueDecision={isAccountant}
           people={people}
           payoutSlot={<Field label="Revenue Share Payout Account"><PayoutStatusLine status={connectStatus} /></Field>}

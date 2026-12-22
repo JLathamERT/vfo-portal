@@ -51,6 +51,8 @@ const PFT = 'Partnership Fast Track'
 // A client note's tab_name -> the page's tab key (as utils/note-mentions.ts TAB_KEYS, edge repo).
 const NOTE_TAB_KEYS = { 'MAP 1': 'map1', 'Regular Priorities': 'regular', 'Tax Priorities': 'tax', 'PIP Meetings': 'pip', 'PFT': 'pft', 'Tailored': 'tailored', 'General Note': 'home' }
 const HOLISTIC_ONLY_TABS = ['map1', 'regular', 'pip']
+// The PF box's None (clients.pf_none): never a real name, so it can't clash with one.
+const PF_NONE = '__none__'
 const TAILORED = TAILORED_PROGRAM
 const TAX_PLANNING = 'VFO Tax Planning'
 const HOLISTIC_TABS = ['map1', 'regular', 'tax', 'pip']
@@ -133,6 +135,10 @@ export default function ClientDetail() {
   // The server refuses each of these (MEMBER_TIER2_ACTIONS); this only hides them.
   const tier1Own = isMember && !isMirror && memberNav.tier1
   const isDirect = isMember && !mirror && !tier1Own && !!client?.pf_member_number && String(client.pf_member_number) === String(session?.member_number ?? '')
+  // DIY Holistic (2026-12-21, member-run Holistic plan step 2): this member runs the
+  // client's Holistic case, so they answer their own MAP 1 steps. The server re-proves it
+  // (member_holistic_save_step).
+  const runsHolistic = isMember && !isMirror && !tier1Own && !!client?.holistic_run_by_member && String(client.holistic_run_by_member) === String(session?.member_number ?? '')
   // A Tier 2 member manages the additional contacts on any client they OWN
   // (2026-11-11; Direct clients only before). Name/email only - the Cc switches
   // stay admin-only. The msm_*_client_contact handlers re-prove ownership.
@@ -145,7 +151,8 @@ export default function ClientDetail() {
   // side until a PF is assigned to this client (set on the Profile tab). Members
   // and planners never assign PFs, so the gate never applies to those views.
   const PROGRAM_TABS = ['pft', 'tailored', 'map1', 'regular', 'tax', 'pip']
-  const pfLocked = isAdmin && !(client?.assigned_pf && String(client.assigned_pf).trim())
+  // None (clients.pf_none, 2026-12-21) opens them too: a client whose case the member runs.
+  const pfLocked = isAdmin && !(client?.assigned_pf && String(client.assigned_pf).trim()) && !client?.pf_none
 
   // PFT accountants are reached from MSMTracking's internal drill-down (not a
   // route), so navigate(-1) loses that state. Restore the member's Accountants
@@ -545,7 +552,7 @@ export default function ClientDetail() {
             {pfLocked && program && PROGRAM_TABS.includes(activeTab) && (
               <NotReadyCard title="Choose a PF first">Assign a PF on the Profile tab before working this client's tracks.</NotReadyCard>
             )}
-            {activeTab === 'map1' && program && !pfLocked && !isPlanner && <ClientTrackViewV2 initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} notes={clientNotes} onNotesChange={setClientNotes} />}
+            {activeTab === 'map1' && program && !pfLocked && !isPlanner && <ClientTrackViewV2 initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberEdit={runsHolistic} memberNotes={isMember} memberCanAdd={memberCanAddNotes} mirror={isMirror} notes={clientNotes} onNotesChange={setClientNotes} />}
             {activeTab === 'pft' && program && !pfLocked && !isPlanner && !isMirror && <PFTEngagementTrack initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} />}
             {activeTab === 'tailored' && program && !pfLocked && !isPlanner && !isMirror && <TailoredRouteTrack initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} />}
             {activeTab === 'regular' && program && !pfLocked && !isPlanner && <RegularPrioritiesTab initialNoteId={focus.noteId} clientId={parseInt(clientId)} programId={program.id} client={client} specialists={specialists} readOnly={isMember} memberNotes={isMember} memberCanAdd={memberCanAddNotes} notes={clientNotes} onNotesChange={setClientNotes} initialTrackId={focus.trackId} />}
@@ -581,7 +588,10 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
   const [status, setStatus] = useState(client?.status || 'pending')
   const [lostPlan, setLostPlan] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [assignedPf, setAssignedPf] = useState(client?.assigned_pf || '')
+  // The PF box: someone at VFO Services, or None (PF_NONE) while the member runs one of
+  // the client's cases (Direct tax, DIY Holistic). msm_update_client refuses None otherwise.
+  const [assignedPf, setAssignedPf] = useState(client?.pf_none ? PF_NONE : (client?.assigned_pf || ''))
+  const canPickNone = !!(client?.pf_member_number || client?.holistic_run_by_member || client?.pf_none)
   const [savingPf, setSavingPf] = useState(false)
   const [pfSaved, setPfSaved] = useState(false)
   const [statusSaved, setStatusSaved] = useState(false)
@@ -609,7 +619,7 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
   async function savePf() {
     setSavingPf(true)
     try {
-      await callApi('msm_update_client', { client_id: client.id, status: client.status, first_name: client.first_name, last_name: client.last_name, email: client.email, phone: client.phone, assigned_pf: assignedPf })
+      await callApi('msm_update_client', { client_id: client.id, status: client.status, first_name: client.first_name, last_name: client.last_name, email: client.email, phone: client.phone, ...(assignedPf === PF_NONE ? { pf_none: true } : { assigned_pf: assignedPf }) })
       setPfSaved(true)
       setTimeout(() => setPfSaved(false), FLASH_MS)
       onUpdate()
@@ -719,15 +729,12 @@ function ClientHome({ client, contacts = [], onUpdate, onReloadContacts, section
         </div>
         <div style={{ flex: '1 1 300px', minWidth: '260px', display: 'flex' }}>
           <ProfileCard icon="user" title="Proactive Facilitator" style={{ flex: 1, minWidth: 0 }}>
-            {/* A DIRECT case's PF is the member themselves (clients.pf_member_number),
-                a name that is not in the dropdown — a select whose value has no
-                option silently reads "-- Select --", and an admin must not
-                reassign it from here anyway. */}
-            {readOnly || client?.pf_member_number
-              ? <div style={{ display: 'flex', alignItems: 'center', minHeight: '32px', fontSize: '14px', color: 'var(--vfo-ink)' }}>{client?.pf_member_number ? `${client?.assigned_pf || '—'} (Member — Direct)` : (client?.assigned_pf || '—')}</div>
+            {readOnly
+              ? <div style={{ display: 'flex', alignItems: 'center', minHeight: '32px', fontSize: '14px', color: 'var(--vfo-ink)' }}>{client?.pf_none ? 'None' : (client?.assigned_pf || '—')}</div>
               : <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                   <select value={assignedPf} onChange={e => setAssignedPf(e.target.value)} style={{ ...formInput, padding: '8px 12px', minWidth: '160px', flex: 1, width: 'auto' }}>
                     <option value="">-- Select --</option>
+                    {canPickNone && <option value={PF_NONE}>None</option>}
                     <option value="Evan Anderson">Evan Anderson</option>
                     <option value="Bridger Silvester">Bridger Silvester</option>
                     <option value="Ian Welham">Ian Welham</option>

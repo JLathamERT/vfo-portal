@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect } from 'react'
+import { Fragment, useState, useEffect, useLayoutEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { callApi, loadCachedAction, getLastSeen, setLastSeen } from '../../../lib/api'
 import { Map1TrackSkeleton } from '../../shared/Skeleton'
@@ -8,7 +8,8 @@ import PIPDecisionForm from './PIPDecisionForm'
 import MeetingCompleteButton from './MeetingCompleteButton'
 import { PhaseNotesButton, PhaseNotesPanel, useOpenLinkedNote } from '../../shared/PhaseNotes'
 import Tag from '../../shared/Tag'
-import { AutoSteps, PhaseCard, StepAnswer, StepChevron, StepRow, stepSelect, SubStepRow, TrackEmpty, TrackHero } from '../../shared/TrackKit'
+import { isMap1MemberStep, isMap1SubStep, map1StepLock, MAP1_EMAIL_STEPS, MAP1_MEMBER_EDITABLE, MAP1_SUB_STEPS } from './map1StepGate'
+import { AutoSteps, LockedStepRow, PhaseCard, StepAnswer, StepChevron, StepRow, stepSelect, SubStepRow, SubSteps, TrackEmpty, TrackHero } from '../../shared/TrackKit'
 import { btnState, btnStep, stepChoice, stepSend, stepStop } from '../../shared/buttonStyles'
 import Map1PricingSplitCard from './Map1PricingSplitCard'
 import StepDate from '../../shared/StepDate'
@@ -18,9 +19,10 @@ import { useIsPhone } from '../../../lib/useMediaQuery'
 import { formatDate } from '../../../lib/dates'
 import { FLASH_MS } from '../../../lib/flash'
 
-// The Initial Contact "Who is completing the tracking…" gate step. When it is
-// NOT set to "Member" (unset or "VFOS"), the other steps in the phase are inert
-// and only this one counts toward the phase.
+// The Initial Contact "Who is completing the tracking…" step answers itself: Member on
+// a member-run case (clients.holistic_run_by_member), VFOS on every other (Jake,
+// 2026-12-21). An answer saved before then is ignored. The member's own steps
+// (isMap1MemberStep) are not drawn or counted on a VFOS case.
 const isTrackingOwnerTask = (t) => (t?.name || '').startsWith('Who is completing the tracking')
 
 // Ack sub-row under a 96h "assigned PF notified" auto row — records that a human
@@ -65,7 +67,7 @@ const parseSlotNotes = (s) => {
 // "date not confirmed", and "declined". Drafts the email via the backend, then
 // records the task status. `meeting` is 'pip1' or 'followup'. Self-contained so
 // its date/time inputs keep state across parent re-renders.
-function PipConfirmStep({ clientId, task, p, meeting, readOnly, onDone, emailCtx }) {
+function PipConfirmStep({ Row = StepRow, clientId, task, p, meeting, readOnly, memberEdit = false, onDone, emailCtx }) {
   const [showDate, setShowDate] = useState(false)
   const [rescheduling, setRescheduling] = useState(false)
   const [date, setDate] = useState('')
@@ -81,11 +83,16 @@ function PipConfirmStep({ clientId, task, p, meeting, readOnly, onDone, emailCtx
   async function fire(decision, d, t, z) {
     setPending(decision)
     try {
-      await callApi('automation_PIP1_reconfirmationemail', { client_id: clientId, decision, meeting, meeting_date: d || null, meeting_time: t || null, meeting_tz: z || null })
       const status = decision === 'declined' ? 'Sent declined email' : decision === 'confirm_no_date' ? 'Email sent - date not arranged' : 'Confirmation email sent'
       const today = new Date().toISOString().split('T')[0]
       const notes = decision === 'confirm_date' ? [d, t, z].filter(Boolean).join(' ') : null
-      await callApi('msm_save_client_task', { client_id: clientId, task_id: task.id, status, completed_date: today, completed_by: null, notes })
+      if (memberEdit) {
+        // The member running the case: one call sends and records (member_holistic_pip_confirm).
+        await callApi('member_holistic_pip_confirm', { client_id: clientId, task_id: task.id, decision, meeting_date: d || null, meeting_time: t || null, meeting_tz: z || null })
+      } else {
+        await callApi('automation_PIP1_reconfirmationemail', { client_id: clientId, decision, meeting, meeting_date: d || null, meeting_time: t || null, meeting_tz: z || null })
+        await callApi('msm_save_client_task', { client_id: clientId, task_id: task.id, status, completed_date: today, completed_by: null, notes })
+      }
       onDone(task.id, status, today)
       if (decision === 'confirm_date') setSlot(notes || '')
       setShowDate(false); setRescheduling(false); setDate(''); setTime('')
@@ -119,11 +126,11 @@ function PipConfirmStep({ clientId, task, p, meeting, readOnly, onDone, emailCtx
   )
 
   return (
-    <StepRow
+    <Row
       done={isDone}
       dotColor={statusColor}
       name={task.name}
-      emails={!readOnly && <StepEmailsChip pipeline="MAP 1" title={task.name} templates={[{ name: 'PIP_meeting_confirm', when: 'If date confirmed / not confirmed' }, { name: 'PIP_meeting_declined', when: 'If the client declined the meeting' }]} context={emailCtx} />}
+      emails={!readOnly && !memberEdit && <StepEmailsChip pipeline="MAP 1" title={task.name} templates={[{ name: 'PIP_meeting_confirm', when: 'If date confirmed / not confirmed' }, { name: 'PIP_meeting_declined', when: 'If the client declined the meeting' }]} context={emailCtx} />}
       date={<StepDate value={isDone ? p.completed_date : ''} readOnly />}
     >
       {isDone
@@ -143,20 +150,25 @@ function PipConfirmStep({ clientId, task, p, meeting, readOnly, onDone, emailCtx
                 <button onClick={() => fire('declined')} disabled={!!pending} style={btnState(stepStop, !!pending)}>{pending === 'declined' ? 'Sending…' : 'Meeting declined - email client'}</button>
               </div>
       }
-    </StepRow>
+    </Row>
   )
 }
 
+// memberEdit (plan step 2, 2026-12-21): the member runs this client's Holistic case, so
+// the view stays readOnly except their own steps (MAP1_MEMBER_EDITABLE), which they
+// answer through member_holistic_save_step, in the same order as the team.
 // mirror (Client Mirroring, L5): another member viewing a client mirrored to them.
 // Always with readOnly; additionally hides the fee breakdown, the payment-method
 // tag and the revenue-share rows (the server has already masked the values).
-function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memberNotes = false, memberCanAdd = false, mirror = false, notes = [], onNotesChange, initialNoteId = null }) {
+function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memberEdit = false, memberNotes = false, memberCanAdd = false, mirror = false, notes = [], onNotesChange, initialNoteId = null }) {
   const [phases, setPhases] = useState([])
   const [progress, setProgress] = useState({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState({})
   const [expanded, setExpanded] = useState({})
   const [completedPhases, setCompletedPhases] = useState({})
+  const memberRun = !!client?.holistic_run_by_member
+  const [saveError, setSaveError] = useState('')
   const [pipelineData, setPipelineData] = useState(null)
   const [trackStatus, setTrackStatus] = useState('live')
   const [togglingStatus, setTogglingStatus] = useState(false)
@@ -214,16 +226,15 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
     setPhases(loadedPhases)
     const prog = {}
     ;(progressData.progress || []).forEach(p => { prog[p.task_id] = p })
+    const ownerTask = loadedPhases.flatMap(ph => ph.program_client_tasks || []).find(isTrackingOwnerTask)
+    if (ownerTask) prog[ownerTask.id] = { task_id: ownerTask.id, status: memberRun ? 'Member' : 'VFOS' }
     setProgress(prog)
 
     // Auto-expand: first incomplete phase, collapse completed ones
     const expandState = {}
     loadedPhases.forEach(phase => {
       let tasks = (phase.program_client_tasks || []).filter(t => t.status_options !== 'auto')
-      // Initial Contact: when the tracking-owner step isn't "Member", only it
-      // counts — so a "VFOS" pick completes (and collapses) the phase.
-      const owner = tasks.find(isTrackingOwnerTask)
-      if (owner && prog[owner.id]?.status !== 'Member') tasks = [owner]
+      if (!memberRun) tasks = tasks.filter(t => !isMap1MemberStep(t.name))
       const allDone = tasks.length === 0 || tasks.every(t => prog[t.id]?.status)
       expandState[phase.id] = !allDone
     })
@@ -246,10 +257,11 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
     const today = new Date().toISOString().split('T')[0]
     const date = existingDate || (status ? today : null)
     setSaving(p => ({ ...p, [taskId]: true }))
+    setSaveError('')
     try {
-      await callApi('msm_save_client_task', { client_id: clientId, task_id: taskId, status, completed_date: date || null, completed_by: null, notes: null })
+      await callApi(readOnly && memberEdit ? 'member_holistic_save_step' : 'msm_save_client_task', { client_id: clientId, task_id: taskId, status, completed_date: date || null, completed_by: null, notes: null })
       setProgress(p => ({ ...p, [taskId]: { ...p[taskId], task_id: taskId, status, completed_date: date } }))
-    } catch (err) { console.error(err) }
+    } catch (err) { console.error(err); setSaveError(err.message || 'Could not save. Please try again.') }
     finally { setSaving(p => ({ ...p, [taskId]: false })) }
   }
 
@@ -293,15 +305,10 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
 
   const statusColors = { Completed: '#1b9254', Confirmed: '#1b9254', Yes: '#1b9254', VFOS: '#0095ff', Member: '#0095ff', 'Call arranged': '#1b9254', 'PIP 1 scheduled': '#1b9254', 'Follow-up scheduled': '#1b9254', 'PIP Follow-up confirmed': '#1b9254', 'Send confirmation email': '#1b9254', 'Sent confirmation email': '#1b9254', 'Confirmation email sent': '#1b9254', 'Email sent - date not arranged': '#e06717', 'Sent declined email': '#e74c3c', 'Regular priorities tab enabled': '#1b9254', 'Tax priorities tab enabled': '#1b9254', 'Completed + N/A': '#1b9254', 'Completed + Risk 1': '#1b9254', 'Completed + Risk 2': '#1b9254', 'Completed + Risk 3': '#1b9254', 'Completed + Risk 4': '#1b9254', 'Completed + Risk 5': '#1b9254', 'Lite': '#1b9254', 'Core': '#1b9254', 'Max': '#1b9254', 'In Progress': '#e06717', Undecided: '#e06717', 'No response': '#e74c3c', No: '#e74c3c', 'PIP Follow-up declined': '#e74c3c', 'Send declined email': '#e74c3c', 'Meeting declined': '#e74c3c', 'No show': '#e74c3c', 'Completed - Yes': '#1b9254', 'Completed - No': '#e74c3c', 'Completed - Undecided': '#e06717' }
 
-  // Non-auto tasks that count toward a phase's completion. For the Initial
-  // Contact phase a new first step ("Who is completing the tracking…") gates the
-  // rest: only when it is "Member" do all four count; otherwise (unset or "VFOS")
-  // just that one step counts and the other three are inert.
+  // Non-auto tasks that count toward a phase's completion: the ones drawn.
   function countedTasks(phase) {
     const nonAuto = (phase.program_client_tasks || []).filter(t => t.status_options !== 'auto')
-    const owner = nonAuto.find(isTrackingOwnerTask)
-    if (!owner) return nonAuto
-    return progress[owner.id]?.status === 'Member' ? nonAuto : [owner]
+    return memberRun ? nonAuto : nonAuto.filter(t => !isMap1MemberStep(t.name))
   }
 
   function getPhaseState(phase) {
@@ -392,6 +399,15 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
 
   const inputStyle = stepSelect
 
+  // The step order (./map1StepGate.js), for whoever can edit the track.
+  const trackTasks = phases.flatMap(ph => ph.program_client_tasks || [])
+  const statusByName = name => progress[trackTasks.find(t => t.name === name)?.id]?.status || ''
+  const lockOf = task => ((readOnly && !memberEdit) || progress[task.id]?.status ? null : map1StepLock(task.name, {
+    statusOf: statusByName,
+    memberRun,
+    pay1Status: pipelineData?.pay1_status || '',
+  }))
+
   // Known-value substitutions for the email previews (see StepEmailsChip).
   // Reactive to the selected client + loaded pipeline row; empty values are
   // omitted so those tokens keep rendering as bracketed chips.
@@ -453,6 +469,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
           </div>
         )}
       />
+      {saveError && <div role="alert" style={{ color: '#d93025', fontSize: '13px', margin: '0 0 12px' }}>{saveError}</div>}
 
       {/* Admin surface only — exposes VFO's own cut, so it is not rendered in the
           member view. Read-only: MAP 1 splits are set through the pricing flow or the
@@ -730,67 +747,72 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                 })()}
 
                 {phase.name !== 'MAP 1 - PC Admin' &&
-                tasks.map(task => {
+                (() => {
+                const drawStep = (task, sub = false) => {
+                  const Row = sub ? SubStepRow : StepRow
                   const p = progress[task.id] || {}
                   const isDone = !!p.status
                   const statusColor = statusColors[p.status] || 'var(--vfo-muted)'
 
-                  // Initial Contact: the original steps are inert (greyed, not
-                  // clickable) until the tracking-owner step is set to "Member".
-                  const ownerTask = (phase.program_client_tasks || []).find(isTrackingOwnerTask)
-                  if (ownerTask && !isTrackingOwnerTask(task) && progress[ownerTask.id]?.status !== 'Member') return (
-                    <StepRow key={task.id} done={false} name={task.name} nameColor="var(--vfo-muted)" style={{ opacity: 0.35, pointerEvents: 'none' }} />
+                  if (isTrackingOwnerTask(task)) return (
+                    <Row key={task.id} done dotColor={statusColor} name={task.name} date={<StepDate value="" readOnly />}>
+                      <StepAnswer color={readable(statusColor)}>{p.status}</StepAnswer>
+                    </Row>
                   )
+                  const lock = lockOf(task)
+                  if (lock) return <LockedStepRow sub={sub} key={task.id} name={task.name} hint={lock} />
 
                   if (task.status_options === 'auto') return (
-                    <StepRow key={task.id} done name={task.name} date={<StepDate value={p.completed_date} readOnly />} />
+                    <Row key={task.id} done name={task.name} date={<StepDate value={p.completed_date} readOnly />} />
                   )
 
                   if (task.status_options === 'date_entry') {
                     const dateVal = p.completed_date || ''
                     return (
-                      <StepRow key={task.id} done={!!dateVal} name={task.name}>
+                      <Row key={task.id} done={!!dateVal} name={task.name}>
                         {readOnly
                           ? (dateVal ? <StepAnswer color="var(--vfo-success-text)">{formatDate(dateVal)}</StepAnswer> : <StepAnswer>Not scheduled</StepAnswer>)
                           : <input type="date" value={dateVal} onChange={e => saveDateEntry(task.id, e.target.value)} disabled={saving[task.id]} style={inputStyle} />
                         }
-                      </StepRow>
+                      </Row>
                     )
                   }
 
-                  // READ-ONLY MODE (member side)
-                  if (readOnly) {
+                  // READ-ONLY MODE (member side), except the member's own steps on a case they run
+                  if (readOnly && !(memberEdit && (MAP1_MEMBER_EDITABLE.includes(task.name) || MAP1_EMAIL_STEPS.includes(task.name)))) {
                     const isPCAdmin = phase.name === 'MAP 1 - PC Admin'
                     const c10Status2 = progress[phases.find(ph => ph.name === 'MAP 1 - PIP Follow Up')?.program_client_tasks?.find(t => t.name === 'Client PIP decision')?.id]?.status || ''
                     const c14c15Active2 = c10Status2 === 'No' || c10Status2 === 'Undecided'
                     const isGreyedOut2 = isPCAdmin && (task.name === 'Email to Client if "Undecided" or "No" in C12' || task.name === 'Final client decision (if previously "Undecided" or "No")') && !c14c15Active2
                     return (
-                      <StepRow key={task.id} done={isDone} dotColor={statusColor} name={task.name} style={{ opacity: isGreyedOut2 ? 0.3 : 1 }} date={<StepDate value={isDone ? p.completed_date : ''} readOnly />}>
+                      <Row key={task.id} done={isDone} dotColor={statusColor} name={task.name} style={{ opacity: isGreyedOut2 ? 0.3 : 1 }} date={<StepDate value={isDone ? p.completed_date : ''} readOnly />}>
                         {isDone && p.status !== 'Completed' && <StepAnswer color={readable(statusColor)}>{p.status}</StepAnswer>}
-                      </StepRow>
+                      </Row>
                     )
                   }
 
                   if (task.name === 'PIP 1 Confirmation Email' || task.name === 'PIP Follow-up Confirmation Email') return (
                     <PipConfirmStep
+                      Row={Row}
                       key={task.id}
                       clientId={clientId}
                       task={task}
                       p={p}
                       meeting={task.name === 'PIP Follow-up Confirmation Email' ? 'followup' : 'pip1'}
-                      readOnly={readOnly}
+                      readOnly={readOnly && !memberEdit}
+                      memberEdit={readOnly && memberEdit}
                       emailCtx={emailCtx}
                       onDone={(taskId, status, date) => setProgress(pr => ({ ...pr, [taskId]: { ...pr[taskId], task_id: taskId, status, completed_date: date } }))}
                     />
                   )
 
                   if (task.name === 'Call arranged with client') return (
-                    <StepRow key={task.id} done={isDone} dotColor={statusColor} name={task.name} date={<StepDate value={isDone ? p.completed_date : ''} readOnly />}>
+                    <Row key={task.id} done={isDone} dotColor={statusColor} name={task.name} date={<StepDate value={isDone ? p.completed_date : ''} readOnly />}>
                       <select value={p.status || ''} onChange={e => saveTask(task.id, e.target.value, p.completed_date)} disabled={saving[task.id]} style={{ ...inputStyle, background: 'var(--vfo-card)', minWidth: '150px', borderColor: isDone ? `${statusColor}66` : 'var(--vfo-border-strong)', color: isDone ? readable(statusColor) : 'var(--vfo-ink)' }}>
                         <option value="">-- Select --</option>
                         {(task.status_options || '').split('|').map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
-                    </StepRow>
+                    </Row>
                   )
 
                   const isPCAdmin = phase.name === 'MAP 1 - PC Admin'
@@ -799,22 +821,22 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                   const isGreyedOut = isPCAdmin && (task.name === 'Email to Client if "Undecided" or "No" in C12' || task.name === 'Final client decision (if previously "Undecided" or "No")') && !c14c15Active
 
                   if (isPCAdmin) return (
-                    <StepRow key={task.id} done={isDone} name={task.name} style={{ opacity: isGreyedOut ? 0.3 : 1 }} date={<StepDate value={isDone ? p.completed_date : ''} readOnly />} />
+                    <Row key={task.id} done={isDone} name={task.name} style={{ opacity: isGreyedOut ? 0.3 : 1 }} date={<StepDate value={isDone ? p.completed_date : ''} readOnly />} />
                   )
 
                   if (task.name === 'PIP Follow Up decision' && task.status_options === 'enter_details') {
-                    if (readOnly && isDone) {
+                    if (readOnly && !memberEdit && isDone) {
                       const dl = p.status.replace('Completed - ', '')
                       const dc = dl === 'Yes' ? '#1b9254' : dl === 'No' ? '#e74c3c' : '#e06717'
                       return (
-                        <StepRow key={task.id} done dotColor={dc} name={task.name} date={<StepDate value={p.completed_date} readOnly />}>
+                        <Row key={task.id} done dotColor={dc} name={task.name} date={<StepDate value={p.completed_date} readOnly />}>
                           <StepAnswer color={readable(dc)}>{dl}</StepAnswer>
-                        </StepRow>
+                        </Row>
                       )
                     }
-                    if (readOnly && !isDone) {
+                    if (readOnly && !memberEdit && !isDone) {
                       return (
-                        <StepRow key={task.id} done={false} name={task.name} />
+                        <Row key={task.id} done={false} name={task.name} />
                       )
                     }
                     const dl = isDone ? p.status.replace('Completed - ', '') : ''
@@ -825,7 +847,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                     const isFormShown = isDone ? expanded[formExpandKey] : true
                     return (
                       <div key={task.id} style={{ borderBottom: '1px solid var(--vfo-border-soft)' }}>
-                        <StepRow
+                        <Row
                           done={isDone}
                           dotColor={dc}
                           name={task.name}
@@ -843,9 +865,10 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                           ]} context={emailCtx} />}
                         >
                           {isDone && <StepAnswer color={readable(dc)}>{dl}</StepAnswer>}
-                        </StepRow>
+                        </Row>
                         {isFormShown && (
                           <PIPDecisionForm
+                            memberEdit={readOnly && memberEdit}
                             task={task}
                             clientId={clientId}
                             saveTask={saveTask}
@@ -863,7 +886,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
 
                   const isCiqStep = task.name === 'CIQ complete' && !readOnly && !!client?.member_number
                   return (
-                    <StepRow
+                    <Row
                       key={task.id}
                       done={isDone}
                       dotColor={statusColor}
@@ -881,9 +904,21 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                         <option value="">-- Select --</option>
                         {(task.status_options || '').split('|').map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
-                    </StepRow>
+                    </Row>
                   )
-                })}
+                }
+                // Sub-steps are drawn under their step; the member's own steps are not
+                // there at all on a VFOS case.
+                return tasks.filter(t => !isMap1SubStep(t.name) && (memberRun || !isMap1MemberStep(t.name))).map(task => {
+                  const subs = memberRun ? tasks.filter(t => (MAP1_SUB_STEPS[task.name] || []).includes(t.name)) : []
+                  return (
+                    <Fragment key={task.id}>
+                      {drawStep(task)}
+                      {subs.length > 0 && <SubSteps>{subs.map(t => drawStep(t, true))}</SubSteps>}
+                    </Fragment>
+                  )
+                })
+                })()}
           </PhaseCard>
         )
       })}

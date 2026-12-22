@@ -1000,6 +1000,32 @@ They will no longer be able to start new Direct cases. Direct cases already runn
   )
 }
 
+// The Holistic training checkbox (2026-12-21, #108): Ian has shown them the portal, so
+// they may add Holistic clients and run them. Any admin; the server logs who.
+function HolisticRunControl({ standing, memberNumber, memberName, onChange }) {
+  const [busy, setBusy] = useState(false)
+  const on = !!standing.approved
+  async function toggle() {
+    if (busy) return
+    const question = on
+      ? `Uncheck DIY Holistic Training for ${memberName}?\n\nThey will no longer be able to add new Holistic clients. The clients they already run carry on.`
+      : `Has ${memberName} completed DIY Holistic Training?\n\nThey will be able to add their own Holistic clients and run them.`
+    if (!window.confirm(question)) return
+    setBusy(true)
+    try {
+      const res = await callApi('member_holistic_run_set', { member_number: memberNumber, approved: !on })
+      onChange(res.standing || null)
+    } catch (err) {
+      window.alert(err?.message || 'Something went wrong')
+    } finally { setBusy(false) }
+  }
+  return (
+    <input type="checkbox" checked={on} disabled={busy} onChange={toggle}
+      aria-label="DIY Holistic Training"
+      style={{ width: '16px', height: '16px', margin: '2px 0 0', flexShrink: 0, cursor: busy ? 'not-allowed' : 'pointer' }} />
+  )
+}
+
 function MemberProfile({ member, allMembers, onDataChange, activeSection, hiddenFields = [], typeOptionsOverride = null, onOpenMember, memberConnections = [], onSaved }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -1012,6 +1038,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
   // Read-only: computed by the loader from the member's qualifying tax clients
   // and the tax_direct release flag. No control — Direct is never granted here.
   const [directEligibility, setDirectEligibility] = useState(null)
+  const [holisticRun, setHolisticRun] = useState(null)
   // What the Paused switch does (#743): with a membership the portal bills, it
   // opens the months picker (pausing stops the payments); otherwise it only
   // holds payouts. From member_profile_load's membership_pause.
@@ -1171,6 +1198,7 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
       setTypeHistory(data.type_history || [])
       setContacts(data.contacts || [])
       setDirectEligibility(data.direct_eligibility || null)
+      setHolisticRun(data.holistic_run || null)
       setPauseStanding(data.membership_pause || null)
       setSuspensionEmailOn(!!data.suspension_email_on)
       loadedSuspended.current = !!data.profile?.suspended
@@ -1331,6 +1359,15 @@ function MemberProfile({ member, allMembers, onDataChange, activeSection, hidden
                   memberNumber={member.plugin_member_number}
                   memberName={member.name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || member.plugin_member_number}
                   onChange={setDirectEligibility}
+                />
+              ) : null}
+              holisticRun={holisticRun}
+              holisticRunControl={holisticRun ? (
+                <HolisticRunControl
+                  standing={holisticRun}
+                  memberNumber={member.plugin_member_number}
+                  memberName={member.name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || member.plugin_member_number}
+                  onChange={setHolisticRun}
                 />
               ) : null}
               hideRevenueDecision={hiddenFields.includes('revenue_decision')}

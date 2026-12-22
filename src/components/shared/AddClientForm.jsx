@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import PhoneInput from './PhoneInput'
 import { cleanText, contactNameProblem, formatPersonName, nameHasTwoPeople, nameProblem, phoneIncomplete } from '../../lib/formatters'
 import { cardBox, ChoiceButtons, formInput, ProfileCard } from './ProfileKit'
-import { btnPrimary, btnState } from './buttonStyles'
+import { BTN_SMALL, btnPrimary, btnState } from './buttonStyles'
 
 // The "Add New Client" form - the admin MSM Clients tab's layout (First / Last /
 // Email / Phone, an optional additional contact, Save / Back), shared by the admin
@@ -19,9 +19,11 @@ import { btnPrimary, btnState } from './buttonStyles'
 // ownerChoices (2026-12-15): [[value, label], ...] when the client could belong to
 // more than one member (a corporate member adding for their lead). Nothing is picked
 // for them: whose client it is decides who is paid, so they must choose. Sent as `owner`.
+//
+// top: a question the caller asks above the boxes and owns (Holistic's "Who runs this case?").
 export default function AddClientForm({
   title = 'Add New Client', onSave, onCancel, cancelLabel = 'Back', saveLabel = 'Save',
-  showPhone = true, profileBase = null, ownerChoices = null,
+  showPhone = true, profileBase = null, ownerChoices = null, top = null,
 }) {
   const [owner, setOwner] = useState(null)
   const [firstName, setFirstName] = useState('')
@@ -36,7 +38,7 @@ export default function AddClientForm({
   const [duplicate, setDuplicate] = useState(null)
   const [saving, setSaving] = useState(false)
 
-  async function save(allowDuplicateName = false) {
+  async function save(allowDuplicateName = false, useExisting = false) {
     const f = formatPersonName(firstName), l = formatPersonName(lastName), em = cleanText(email)
     setFirstName(f); setLastName(l); setEmail(em)
     const af = formatPersonName(addFirstName), al = formatPersonName(addLastName), ae = cleanText(addEmail)
@@ -59,6 +61,7 @@ export default function AddClientForm({
         ...(showPhone ? { phone: cleanText(phone) } : {}),
         additional_contact: withContact ? { first_name: af, last_name: al, email: ae } : undefined,
         ...(allowDuplicateName ? { allow_duplicate_name: true } : {}),
+        ...(useExisting ? { use_existing: true } : {}),
         ...(ownerChoices ? { owner } : {}),
       })
     } catch (err) {
@@ -75,10 +78,15 @@ export default function AddClientForm({
   const nameBox = (value, set) => (
     <input value={value} onChange={e => set(e.target.value)} onBlur={() => set(formatPersonName(value))} style={inputStyle} />
   )
+  // 'existing' (Holistic, 2026-12-21): already this member's client, so the program is
+  // added to them instead of making a second one. Amber like a name clash, not an error.
+  const isExisting = duplicate?.kind === 'existing'
   const isNameClash = duplicate?.kind === 'name'
+  const canGoOn = isNameClash || isExisting
 
   return (
     <ProfileCard icon="user" title={title}>
+      {top}
       {ownerChoices && (
         <div style={{ marginBottom: '16px' }}>
           <label style={labelStyle}>Whose client is this? *</label>
@@ -109,9 +117,9 @@ export default function AddClientForm({
       )}
       {duplicate && (
         <div style={{ padding: '12px 14px', marginBottom: '12px', borderRadius: '8px', fontSize: '13px', lineHeight: 1.5,
-          background: isNameClash ? 'rgba(224,103,23,0.10)' : 'rgba(217,48,37,0.08)',
-          border: `1px solid ${isNameClash ? 'rgba(224,103,23,0.35)' : 'rgba(217,48,37,0.3)'}`,
-          color: isNameClash ? 'var(--vfo-ink)' : '#d93025' }}>
+          background: canGoOn ? 'rgba(224,103,23,0.10)' : 'rgba(217,48,37,0.08)',
+          border: `1px solid ${canGoOn ? 'rgba(224,103,23,0.35)' : 'rgba(217,48,37,0.3)'}`,
+          color: canGoOn ? 'var(--vfo-ink)' : '#d93025' }}>
           <div>{duplicate.message}</div>
           <div style={{ display: 'flex', gap: '12px', alignItems: 'center', marginTop: '8px', flexWrap: 'wrap' }}>
             {profileBase && duplicate.client_id && (
@@ -119,6 +127,9 @@ export default function AddClientForm({
             )}
             {isNameClash && (
               <button type="button" onClick={() => save(true)} disabled={saving} style={{ padding: '6px 14px', borderRadius: '6px', border: '1px solid #e06717', background: 'transparent', color: '#e06717', fontWeight: 600, fontSize: '12.5px', cursor: 'pointer' }}>Add anyway</button>
+            )}
+            {isExisting && (
+              <button type="button" onClick={() => save(false, true)} disabled={saving} style={btnState({ ...btnPrimary, ...BTN_SMALL }, saving)}>Add them</button>
             )}
           </div>
         </div>

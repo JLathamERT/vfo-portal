@@ -12,7 +12,9 @@ const PIP_PRIORITIES = [
   { group: '— Legal —', items: ['Family Law', 'Trusts and Wills (Estate Planning)', 'Contract / Corporate Law', 'Structuring Entities', 'Buy / Sell Agreements', 'Joint Venture Agreements', 'Intellectual Property', 'Legal Focus'] },
 ]
 
-function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, memberCategory, memberType }) {
+// memberEdit (2026-12-21): the member running this Holistic case; one call records the
+// step and runs the decision (member_holistic_pipfu_decision).
+function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, memberCategory, memberType, memberEdit = false }) {
   const existing = existingData || {}
   const isViewMode = !!existingData
   // MAP 1 is always Holistic Planning. For a strategic member the split is
@@ -27,7 +29,7 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
   const [parkedPriorityInput, setParkedPriorityInput] = useState('')
   const [clientService, setClientService] = useState(existing.clientService || '')
   const [grossServiceValue, setGrossServiceValue] = useState(existing.grossServiceValue || '')
-  const [memberContribution, setMemberContribution] = useState(existing.memberContribution || '')
+  const [memberContribution, setMemberContribution] = useState(existing.memberContribution || existing.quote?.memberContribution || '')
   const netInvoiceValue = ((parseFloat(grossServiceValue) || 0) - (isStrategic ? 0 : (parseFloat(memberContribution) || 0))).toFixed(2)
   const [memberShare, setMemberShare] = useState(existing.memberShare || '')
   const [vfosShare, setVfosShare] = useState(existing.vfosShare || '')
@@ -58,13 +60,16 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
       setMemberShare(''); setVfosShare(''); setStrategicPartnerShare('')
     }
   }, [isStrategic, memberType, grossServiceValue, isViewMode, memberPaysSplit])
-  const [paymentPlan, setPaymentPlan] = useState(existing.paymentPlan || '')
-  const [pipMeetingCount, setPipMeetingCount] = useState(existing.pipMeetingCount || '')
+  const [paymentPlan, setPaymentPlan] = useState(existing.paymentPlan || existing.quote?.paymentPlan || '')
+  const [pipMeetingCount, setPipMeetingCount] = useState(existing.pipMeetingCount || existing.quote?.pipMeetingCount || '')
   const [undecidedReasons, setUndecidedReasons] = useState(existing.undecidedReasons || [])
   const [liteCost, setLiteCost] = useState(existing.liteCost || '')
   const [coreCost, setCoreCost] = useState(existing.coreCost || '')
   const [maxCost, setMaxCost] = useState(existing.maxCost || '')
   const [maxNA, setMaxNA] = useState(existing.maxNA || false)
+  // Undecided is priced with the email (2026-12-21, as Tax): these go with every level,
+  // so the client's Yes sends the agreement without the pricing form.
+  const [memberSharePct, setMemberSharePct] = useState(existing.quote?.memberSharePct ?? '')
   const [submitting, setSubmitting] = useState(false)
 
   const inputStyle = formInput
@@ -84,6 +89,32 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
   }
 
   const [submitError, setSubmitError] = useState('')
+
+  // Each offered level's full pricing, from its price and the figures shared by every
+  // level. Checked again on the server (utils/map1-undecided-quote.ts).
+  function undecidedQuote() {
+    const contribution = isStrategic ? 0 : (parseFloat(memberContribution) || 0)
+    const levels = {}
+    for (const [level, cost] of [['Lite', liteCost], ['Core', coreCost], ['Max', maxNA ? '' : maxCost]]) {
+      const gross = parseFloat(cost) || 0
+      if (!gross) continue
+      const netCents = Math.round((gross - contribution) * 100)
+      let member, vfos, strategic = null
+      if (memberPaysSplit) { member = 0; vfos = netCents / 100 }
+      else if (isStrategic) {
+        const s = computeStrategicShares(memberType, 'holistic', gross)
+        member = s?.member ?? 0; vfos = s?.vfos ?? 0; strategic = s?.strategic ?? null
+      } else {
+        const memberCents = Math.round(netCents * (parseFloat(memberSharePct) || 0) / 100)
+        member = memberCents / 100; vfos = (netCents - memberCents) / 100
+      }
+      levels[level] = {
+        gross_fee: gross.toFixed(2), member_contribution: contribution ? contribution.toFixed(2) : null, net_invoice: (netCents / 100).toFixed(2),
+        member_share: Number(member).toFixed(2), vfos_share: Number(vfos).toFixed(2), strategic_partner_share: strategic == null ? null : Number(strategic).toFixed(2),
+      }
+    }
+    return { paymentPlan, memberContribution: isStrategic ? null : (memberContribution || null), memberSharePct: isStrategic || memberPaysSplit ? null : memberSharePct, pipMeetingCount: maxNA ? null : pipMeetingCount, levels }
+  }
 
   async function handleSubmit() {
     if (!decision) return
@@ -106,6 +137,13 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
       if (!liteCost) { setSubmitError('Please enter Lite cost'); return }
       if (!coreCost) { setSubmitError('Please enter Core cost'); return }
       if (!maxNA && !maxCost) { setSubmitError('Please enter Max cost or check N/A'); return }
+      if (!paymentPlan) { setSubmitError('Please select a payment plan'); return }
+      if (!maxNA && !pipMeetingCount) { setSubmitError('Please enter the PIP meeting count for Max'); return }
+      const pct = parseFloat(memberSharePct)
+      if (!isStrategic && !memberPaysSplit && !(pct >= 0 && pct <= 100)) { setSubmitError("Please enter the member's share as a percentage (0 to 100)"); return }
+      if (!isStrategic && (parseFloat(memberContribution) || 0) >= Math.min(...[liteCost, coreCost, maxNA ? null : maxCost].filter(Boolean).map(v => parseFloat(v) || 0))) {
+        setSubmitError('The Member contribution must be less than every level price'); return
+      }
     }
     setSubmitError('')
     setSubmitting(true)
@@ -130,10 +168,15 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
       formData.coreCost = coreCost
       formData.maxCost = maxCost
       formData.maxNA = maxNA
+      formData.quote = undecidedQuote()
     }
     try {
-      await callApi('msm_save_client_task', { client_id: clientId, task_id: task.id, status: `Completed - ${decision}`, completed_date: new Date().toISOString().split('T')[0], completed_by: null, notes: JSON.stringify(formData) })
-      await callApi('automation_PIPFU_decision', { client_id: clientId, decision, form_data: formData }).catch(err => console.error('Pipeline update error:', err))
+      if (memberEdit) {
+        await callApi('member_holistic_pipfu_decision', { client_id: clientId, task_id: task.id, decision, form_data: formData })
+      } else {
+        await callApi('msm_save_client_task', { client_id: clientId, task_id: task.id, status: `Completed - ${decision}`, completed_date: new Date().toISOString().split('T')[0], completed_by: null, notes: JSON.stringify(formData) })
+        await callApi('automation_PIPFU_decision', { client_id: clientId, decision, form_data: formData }).catch(err => console.error('Pipeline update error:', err))
+      }
       if (onSubmitted) onSubmitted(`Completed - ${decision}`, formData)
     } catch (err) { console.error(err) }
     finally { setSubmitting(false) }
@@ -382,6 +425,51 @@ function PIPDecisionForm({ task, clientId, saveTask, existingData, onSubmitted, 
                 N/A
               </label>
             </div>
+          </div>
+
+          <div style={sectionStyle}>
+            <div style={{ fontSize: '12px', color: '#0095ff', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }}>For every level</div>
+            <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginBottom: '12px' }}>If the client clicks Yes, the agreement goes out at once with these figures.</div>
+            {!isStrategic && (
+              <div style={{ marginBottom: '10px' }}>
+                <label style={labelStyle}>Member contribution <span style={{ textTransform: 'none', opacity: 0.6 }}>(if applicable)</span></label>
+                <div style={{ position: 'relative' }}>
+                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--vfo-muted)', fontSize: '14px' }}>$</span>
+                  <input value={memberContribution} onChange={e => setMemberContribution(e.target.value)} placeholder="0.00" style={{ ...(isViewMode ? readOnlyInput : inputStyle), paddingLeft: '28px' }} readOnly={isViewMode} />
+                </div>
+              </div>
+            )}
+            {memberPaysSplit ? (
+              <div style={{ fontSize: '11px', color: '#0095ff', fontWeight: 600, marginBottom: '10px' }}>Member paying on behalf — all to VFOS, set automatically.</div>
+            ) : isStrategic ? (
+              <div style={{ fontSize: '11px', color: '#0095ff', fontWeight: 600, marginBottom: '10px' }}>Strategic member ({memberType}) — split auto-calculated from each level's price.</div>
+            ) : (
+              <div style={{ marginBottom: '10px' }}>
+                <label style={labelStyle}>Member share (%)</label>
+                <input value={memberSharePct} onChange={e => setMemberSharePct(e.target.value)} placeholder="e.g. 50" style={isViewMode ? readOnlyInput : inputStyle} readOnly={isViewMode} />
+                <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', marginTop: '4px' }}>Of the net invoice value. VFOS gets the rest.</div>
+              </div>
+            )}
+            <div style={{ marginBottom: maxNA ? 0 : '10px' }}>
+              <label style={labelStyle}>Payment plan</label>
+              {isViewMode
+                ? <div style={readOnlyInput}>{paymentPlan || '—'}</div>
+                : <select value={paymentPlan} onChange={e => setPaymentPlan(e.target.value)} style={{ ...inputStyle, background: 'var(--vfo-card)' }}>
+                    <option value="">-- Select --</option>
+                    <option value="Quarterly">Quarterly</option>
+                    <option value="1 Time Payment">1 Time Payment</option>
+                  </select>
+              }
+            </div>
+            {!maxNA && (
+              <div>
+                <label style={labelStyle}>PIP meeting count (Max)</label>
+                {isViewMode
+                  ? <div style={readOnlyInput}>{pipMeetingCount || '—'}</div>
+                  : <input value={pipMeetingCount} onChange={e => setPipMeetingCount(e.target.value)} style={inputStyle} placeholder="e.g. 4" />
+                }
+              </div>
+            )}
           </div>
         </>
       )}

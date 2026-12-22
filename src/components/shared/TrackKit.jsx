@@ -261,19 +261,30 @@ export function SubStepRow({ done, dotColor, name, emails, children, date, open,
   )
 }
 
-// "Automated steps": its own step row, then the tinted box of sub-steps,
-// indented 18px (flush on a phone).
-export function AutoSteps({ done, label = 'Automated steps', children, emails }) {
+// The tinted box of sub-steps under a step, indented 18px (flush on a phone).
+function SubStepBox({ children }) {
   const isPhone = useIsPhone()
+  return (
+    <div style={{ marginLeft: isPhone ? 0 : '18px', padding: isPhone ? '8px 10px' : '8px 14px', background: 'var(--vfo-tint)', borderRadius: '8px', border: '1px solid var(--vfo-border-chip)' }}>
+      {children}
+    </div>
+  )
+}
+
+// Sub-steps under an ordinary StepRow (MAP 1's member steps): put SubStepRows inside.
+export function SubSteps({ children }) {
+  return <div style={{ padding: '7px 0', borderBottom: '1px solid var(--vfo-border-soft)' }}><SubStepBox>{children}</SubStepBox></div>
+}
+
+// "Automated steps": its own step row, then the box of sub-steps.
+export function AutoSteps({ done, label = 'Automated steps', children, emails }) {
   return (
     <div style={{ padding: '7px 0', borderBottom: '1px solid var(--vfo-border-soft)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
         <StepDot done={done} />
         <span className="vfo-stepname" style={{ fontSize: '13px', color: 'var(--vfo-ink)', flex: 1, fontWeight: 600 }}>{label}{emails && <span style={{ marginLeft: '8px' }}>{emails}</span>}</span>
       </div>
-      <div style={{ marginLeft: isPhone ? 0 : '18px', padding: isPhone ? '8px 10px' : '8px 14px', background: 'var(--vfo-tint)', borderRadius: '8px', border: '1px solid var(--vfo-border-chip)' }}>
-        {children}
-      </div>
+      <SubStepBox>{children}</SubStepBox>
     </div>
   )
 }
@@ -314,6 +325,29 @@ export function PhaseCard({ number, badge, state, name, nameAfter, done, total, 
         </div>
       )}
     </div>
+  )
+}
+
+// A step that cannot be done until an earlier one is: the red circle-slash and a short
+// grey reason where the control would sit (the tax track's look, MAP 1 since 2026-12-21).
+export const lockedHintStyle = { fontSize: '11px', color: 'var(--vfo-muted)', fontWeight: 500 }
+export function LockedIcon({ size = 13 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ opacity: 0.75, flexShrink: 0 }}>
+      <circle cx="8" cy="8" r="6.5" stroke="#e74c3c" strokeWidth="1.6" fill="none" />
+      <line x1="3.9" y1="12.1" x2="12.1" y2="3.9" stroke="#e74c3c" strokeWidth="1.6" />
+    </svg>
+  )
+}
+export function LockedStepRow({ name, hint, sub = false }) {
+  const Row = sub ? SubStepRow : StepRow
+  return (
+    <Row done={false} name={name} date={<StepDate value="" readOnly />}>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+        <LockedIcon />
+        <span style={lockedHintStyle}>{hint}</span>
+      </span>
+    </Row>
   )
 }
 

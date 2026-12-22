@@ -117,6 +117,19 @@ const CARDS = [
     offConfirm: 'OFF: suspending a member sends no email.',
   },
   {
+    id: 'member_run_holistic',
+    keys: ['member_run_holistic'],
+    title: 'Member-run Holistic Planning',
+    on: [
+      [null, 'Members who have Holistic Planning get + Add Client on its Clients tab. The form asks who runs the case: VFO Services, or the member (DIY).'],
+      [null, 'DIY needs "DIY Holistic Training" checked on the member\'s profile, which only Fusion members have. Any admin can check it.'],
+      [null, 'Admins add Holistic clients as before.'],
+    ],
+    off: 'No checkbox and no + Add Client. Every Holistic client is added and run by VFO Services, as before.',
+    onConfirm: 'ON: members can add Holistic clients, and trained Fusion members can run them.',
+    offConfirm: 'OFF: members can no longer add Holistic clients.',
+  },
+  {
     id: 'company_accounts',
     keys: ['company_accounts'],
     title: 'Company Accounts',

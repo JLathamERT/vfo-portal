@@ -12,6 +12,7 @@ import { PROGRAM_ORDER } from '../shared/programOrder'
 export const PROGRAM_KEYS = { 'VFO Holistic Planning': 'msm_holistic', 'Partnership Fast Track': 'msm_partnership', 'Tailored Route for Accountants': 'msm_tailored', 'VFO Tax Planning': 'msm_tax', 'Advanced Coaching': 'msm_coaching', 'Standard Coaching': 'msm_standard' }
 // Canonical program order: shared/programOrder.js (Tax first, 2026-11-26).
 const TAX_PROGRAM_NAME = 'VFO Tax Planning'
+const HOLISTIC_PROGRAM_NAME = 'VFO Holistic Planning'
 
 export const MEMBER_TAB_LABELS = {
   profile: 'Profile', msm_home: 'Programs',
@@ -23,11 +24,13 @@ export const MEMBER_TAB_LABELS = {
 
 // ANY member may start a tax client once Jake flips portal_feature_flags.tax_intake;
 // until then VFO Tax Planning follows the rule every other program shares: a
-// member_program_enabled row.
+// member_program_enabled row. Holistic the same way for a member trained to run it
+// (features.holistic_add, 2026-12-21).
 export function orderMemberPrograms(allPrograms, enabledPrograms, features) {
   const taxIntakeEnabled = features?.tax_intake === true
+  const holisticAdd = features?.holistic_add === true
   return (allPrograms || [])
-    .filter(p => (enabledPrograms || []).some(e => e.program_id === p.id) || (taxIntakeEnabled && p.name === TAX_PROGRAM_NAME))
+    .filter(p => (enabledPrograms || []).some(e => e.program_id === p.id) || (taxIntakeEnabled && p.name === TAX_PROGRAM_NAME) || (holisticAdd && p.name === HOLISTIC_PROGRAM_NAME))
     .sort((a, b) => {
       const ia = PROGRAM_ORDER.indexOf(a.name), ib = PROGRAM_ORDER.indexOf(b.name)
       return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib)

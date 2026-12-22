@@ -18,6 +18,9 @@ import { countedTasks, countedDone, phaseState, isPositiveStatus, isTrackStopped
 import { isTrackerTask } from '../shared/trackerSteps'
 import RoleplayStep, { isRoleplayTask } from '../shared/RoleplayStep'
 import TaxIntakeForm from './TaxIntakeForm'
+import AddClientForm from '../shared/AddClientForm'
+import RouteToggle from '../shared/RouteToggle'
+import { useFlash } from '../../lib/flash'
 import { formatDate } from '../../lib/dates'
 import { readable } from '../shared/readableColor'
 import PhoneInput from '../shared/PhoneInput'
@@ -54,6 +57,11 @@ const groupTasks = (list) => {
 // Jake flips it only Test Member 59524 sees any of it and everyone else gets
 // the pre-unit-1 behaviour.
 const TAX_PROGRAM_NAME = 'VFO Tax Planning'
+// Holistic works the same way (2026-12-21, #108): + Add Client on its Clients list for
+// every member who has the program or is trained (features.holistic_add), asking who runs
+// the case. "I run this case (DIY)" needs the training (features.holistic_run). The first
+// client creates the enrollment.
+const HOLISTIC_PROGRAM_NAME = 'VFO Holistic Planning'
 
 // In the one program order (shared/programOrder.js, 2026-11-26).
 const PROGRAMS = [
@@ -229,6 +237,8 @@ export default function MemberMSMTracking({ member, activeTab, onNavigate }) {
   }
 
   const taxIntakeEnabled = features.tax_intake === true
+  const holisticRun = features.holistic_run === true
+  const opensUnenrolled = name => (taxIntakeEnabled && name === TAX_PROGRAM_NAME) || (features.holistic_add === true && name === HOLISTIC_PROGRAM_NAME)
 
   const sectionStyle = { ...cardBox, marginBottom: '20px' }
 
@@ -262,7 +272,7 @@ export default function MemberMSMTracking({ member, activeTab, onNavigate }) {
     const programLinks = PROGRAMS.map(p => {
       const dbProgram = programs.find(prog => prog.name === p.name)
       if (!dbProgram) return null
-      const isEnabled = enabledPrograms.some(e => e.program_id === dbProgram.id) || (taxIntakeEnabled && p.name === TAX_PROGRAM_NAME)
+      const isEnabled = enabledPrograms.some(e => e.program_id === dbProgram.id) || opensUnenrolled(p.name)
       if (!isEnabled) return null
       const tabKey = { holistic: 'msm_holistic', partnership: 'msm_partnership', tailored: 'msm_tailored', tax: 'msm_tax', coaching: 'msm_coaching', standard: 'msm_standard' }[p.key]
       return <LinkTile key={p.key} onClick={() => onNavigate(tabKey)}>{p.name}</LinkTile>
@@ -332,10 +342,10 @@ export default function MemberMSMTracking({ member, activeTab, onNavigate }) {
   if (activeProgramKey) {
     const p = PROGRAMS.find(p => p.key === activeProgramKey)
     const dbProgram = programs.find(prog => prog.name === p?.name)
-    // The flag is what turns the tax program's two bypasses on: visible with no
-    // member_program_enabled row, and a Clients tab with no enrollment row.
-    const isTaxBypass = p?.name === TAX_PROGRAM_NAME && taxIntakeEnabled
-    const isEnabled = dbProgram && (isTaxBypass || enabledPrograms.some(e => e.program_id === dbProgram.id))
+    // Tax (and Holistic for a trained member): visible with no member_program_enabled
+    // row, and a Clients tab with no enrollment row.
+    const bypass = opensUnenrolled(p?.name)
+    const isEnabled = dbProgram && (bypass || enabledPrograms.some(e => e.program_id === dbProgram.id))
 
     if (!isEnabled) return (
       <NotReadyCard page title={p?.name || 'Programs'}>This program isn't part of your portal yet. Speak to your VFO team if you'd like to join it.</NotReadyCard>
@@ -345,14 +355,14 @@ export default function MemberMSMTracking({ member, activeTab, onNavigate }) {
 
     return (
       <div style={{ maxWidth: '900px', margin: '0 auto', padding: 'var(--vfo-gutter)' }}>
-        {(!enrollment && !isTaxBypass)
+        {(!enrollment && !bypass)
           ? <>
               <div style={{ fontFamily: 'Inter, sans-serif', fontWeight: 700, letterSpacing: '-0.02em', fontSize: '22px', color: 'var(--vfo-ink)', marginBottom: '20px' }}>{p.name}</div>
               <div style={{ textAlign: 'center', padding: '40px', color: 'var(--vfo-muted)' }}>You are not yet enrolled in this program.</div>
             </>
-          // Tax Planning with no enrollment still renders: an empty Clients tab
-          // with the Add button, which is what creates the enrollment.
-          : <MemberEnrolledView enrollment={enrollment || null} program={dbProgram} member={member} onEnrollmentsChanged={refreshEnrollments} taxIntakeEnabled={taxIntakeEnabled} />
+          // No enrollment still renders: an empty Clients tab with the Add button,
+          // which is what creates the enrollment.
+          : <MemberEnrolledView enrollment={enrollment || null} program={dbProgram} member={member} onEnrollmentsChanged={refreshEnrollments} taxIntakeEnabled={taxIntakeEnabled} holisticAdd={features.holistic_add === true} holisticRun={holisticRun} />
         }
       </div>
     )
@@ -363,7 +373,7 @@ export default function MemberMSMTracking({ member, activeTab, onNavigate }) {
 
 
 
-function MemberEnrolledView({ enrollment, program, member, onEnrollmentsChanged = null, taxIntakeEnabled = false }) {
+function MemberEnrolledView({ enrollment, program, member, onEnrollmentsChanged = null, taxIntakeEnabled = false, holisticAdd = false, holisticRun = false }) {
   const isPhone = useIsPhone()
   const isCoaching = program.name === 'Advanced Coaching'
   const isStandard = program.name === 'Standard Coaching'
@@ -372,7 +382,9 @@ function MemberEnrolledView({ enrollment, program, member, onEnrollmentsChanged 
   // Tailored Route for Accountants: its Accountants list only, no 90 Day Plan (2026-11-12).
   const isTailored = program.name === TAILORED_PROGRAM
   const isPFT = isAccountantProgram(program.name)
-  const defaultTab = isCoachingLike ? 'home' : (program.name === 'VFO Tax Planning' || isTailored) ? 'clients' : 'training'
+  // Holistic before the member's first client: no enrollment, so no 90 Day Plan to show.
+  const noPlanYet = program.name === HOLISTIC_PROGRAM_NAME && !enrollment
+  const defaultTab = isCoachingLike ? 'home' : (program.name === 'VFO Tax Planning' || isTailored || noPlanYet) ? 'clients' : 'training'
   // Back from a client (ClientDetail) asks for the Clients tab once.
   const [activeTab, setActiveTab] = useState(() => {
     try {
@@ -418,7 +430,7 @@ function MemberEnrolledView({ enrollment, program, member, onEnrollmentsChanged 
           <button style={tabStyle(activeTab === 'clients')} onClick={() => setActiveTab('clients')}>Accountants</button>
         ) : (
           <>
-            <button style={tabStyle(activeTab === 'training')} onClick={() => setActiveTab('training')}>90 Day Plan</button>
+            {!noPlanYet && <button style={tabStyle(activeTab === 'training')} onClick={() => setActiveTab('training')}>90 Day Plan</button>}
             <button style={tabStyle(activeTab === 'clients')} onClick={() => setActiveTab('clients')}>{isPFT ? 'Accountants' : 'Clients'}</button>
           </>
         )}
@@ -432,8 +444,8 @@ function MemberEnrolledView({ enrollment, program, member, onEnrollmentsChanged 
           emptyText="No notes from your coaching team yet."
         />
       )}
-      {activeTab === 'training' && <MemberTrainingView enrollment={enrollment} program={program} memberNumber={member.member_number} />}
-      {activeTab === 'clients' && <MemberClientsView enrollment={enrollment} member={member} program={program} onEnrollmentsChanged={onEnrollmentsChanged} taxIntakeEnabled={taxIntakeEnabled} />}
+      {activeTab === 'training' && !noPlanYet && <MemberTrainingView enrollment={enrollment} program={program} memberNumber={member.member_number} />}
+      {activeTab === 'clients' && <MemberClientsView enrollment={enrollment} member={member} program={program} onEnrollmentsChanged={onEnrollmentsChanged} taxIntakeEnabled={taxIntakeEnabled} holisticAdd={holisticAdd} holisticRun={holisticRun} />}
       {activeTab === 'meetings' && <MemberCoachingMeetings enrollment={enrollment} eyebrow={program.name} />}
       {activeTab === 'renewal' && <MemberCoachingRenewal enrollment={enrollment} />}
     </div>
@@ -798,7 +810,7 @@ function TrackerEntryCard({ entry, onRemove }) {
   )
 }
 
-function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged = null, taxIntakeEnabled = false }) {
+function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged = null, taxIntakeEnabled = false, holisticAdd = false, holisticRun = false }) {
   const isPhone = useIsPhone()
   const navigate = useNavigate()
   const isPFT = isAccountantProgram(program?.name)
@@ -806,6 +818,11 @@ function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged =
   // itself — rides on this. A tax member with the flag off sees the client list
   // exactly as it looked before unit 1.
   const intakeOn = program?.name === TAX_PROGRAM_NAME && taxIntakeEnabled
+  const holisticOn = program?.name === HOLISTIC_PROGRAM_NAME && holisticAdd
+  const [runsBy, setRunsBy] = useState('vfo')
+  const runsHolistic = c => !!c.holistic_run_by_member && String(c.holistic_run_by_member) === String(member?.member_number)
+  const [addedMessage, setAddedMessage] = useState('')
+  useFlash(addedMessage, () => setAddedMessage(''))
   const [clients, setClients] = useState([])
   const [loading, setLoading] = useState(true)
   const [contactsMap, setContactsMap] = useState({})
@@ -880,7 +897,30 @@ function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged =
     onEnrollmentsChanged?.()
   }
 
+  // The list re-reads itself once a first client has made the enrollment (the
+  // useLayoutEffect above is keyed on it).
+  async function addHolisticClient(fields) {
+    const res = await callApi('member_holistic_add_client', { ...fields, runs_by: runsBy })
+    setAddedMessage(`${res.client.first_name} ${res.client.last_name} has been added to Holistic Planning.`)
+    setMode('list')
+    if (enrollment?.id) loadClients(true)
+    else onEnrollmentsChanged?.()
+  }
+
   const sectionStyle = cardBox
+
+  if (holisticOn && mode === 'form') return (
+    <AddClientForm profileBase="/member/client" onSave={addHolisticClient} onCancel={() => setMode('list')}
+      top={(
+        <RouteToggle question="Who runs this case?" value={runsBy} onChange={setRunsBy}
+          options={[
+            { key: 'vfo', title: 'VFO Services runs this case', phoneTitle: 'VFO Services runs it', body: 'Your VFO team runs every step; you follow along.' },
+            { key: 'member', title: 'I run this case (DIY)', phoneTitle: 'I run it (DIY)', body: 'You run every step with your client.' },
+          ]}
+          disabledKeys={holisticRun ? [] : ['member']}
+          note={holisticRun ? 'DIY is switched on for your account.' : 'DIY (run the case yourself) is for Fusion members who have completed DIY Holistic Training.'} />
+      )} />
+  )
 
   if (intakeOn && mode === 'form') return (
     <TaxIntakeForm
@@ -903,7 +943,7 @@ function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged =
 
   const openClient = (c, tab) => navigate(`/member/client/${c.id}?${program?.id ? `program=${program.id}&` : ''}tab=${tab}`, { state: { enrollment_id: enrollment?.id } })
 
-  if (loading) return <ClientsListSkeleton add={intakeOn} table />
+  if (loading) return <ClientsListSkeleton add={intakeOn || holisticOn} table />
 
   const countTile = (n, label) => (
     <div style={{ background: 'var(--vfo-card)', border: '1px solid var(--vfo-border-soft)', borderRadius: '14px', boxShadow: 'var(--vfo-shadow-card)', padding: isPhone ? '10px 14px' : '12px 18px', minWidth: isPhone ? '88px' : '110px' }}>
@@ -920,13 +960,14 @@ function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged =
           {countTile(clients.length, 'Total')}
           {countTile(clients.filter(c => clientStatusKey(c) === 'active').length, 'Active')}
         </div>
-        {intakeOn && (
-          <button type="button" onClick={() => setMode('form')}
+        {(intakeOn || holisticOn) && (
+          <button type="button" onClick={() => { setAddedMessage(''); setRunsBy('vfo'); setMode('form') }}
             style={{ ...btnPrimary, ...(isPhone ? { padding: '7px 14px', fontSize: '12.5px' } : {}), whiteSpace: 'nowrap' }}>
             + Add Client
           </button>
         )}
       </div>
+      {addedMessage && <div style={{ color: 'var(--vfo-success-text)', fontSize: '13.5px', fontWeight: 600, marginBottom: '12px' }}>{addedMessage}</div>}
 
       {/* Laptop: the shared list table (2026-11-26). Phone: the list cards below. */}
       {!isPhone && (
@@ -945,6 +986,7 @@ function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged =
             { key: 'ref', label: 'Ref', width: '120px', get: c => c.client_ref, render: c => <ListText mono>{c.client_ref}</ListText> },
             { key: 'status', label: 'Status', width: '120px', get: c => (c.status ? clientStatusLabel(clientStatusKey(c)) : ''), render: c => c.status ? <ListPill color={clientStatusHex(clientStatusKey(c)) || '#8a94a6'}>{clientStatusLabel(clientStatusKey(c))}</ListPill> : <ListText /> },
             ...(intakeOn ? [{ key: 'route', label: '', width: '90px', render: c => (c.pf_member_number && String(c.pf_member_number) === String(member?.member_number) ? <DirectPill /> : null) }] : []),
+            ...(holisticOn ? [{ key: 'run_by', label: 'Run by', width: '130px', get: c => (runsHolistic(c) ? 'You' : 'VFO Services'), render: c => <ListText>{runsHolistic(c) ? 'You' : 'VFO Services'}</ListText> }] : []),
           ]}
         />
       )}
@@ -963,6 +1005,7 @@ function MemberClientsView({ enrollment, member, program, onEnrollmentsChanged =
                 <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', whiteSpace: 'nowrap' }}>{client.client_ref}</span>
                 {client.status && <span style={statusPillStyle(clientStatusHex(clientStatusKey(client)))}>{clientStatusLabel(clientStatusKey(client))}</span>}
                 {intakeOn && client.pf_member_number && String(client.pf_member_number) === String(member?.member_number) && <DirectPill />}
+                {holisticOn && <span style={{ fontSize: '12px', color: 'var(--vfo-muted)', whiteSpace: 'nowrap' }}>Run by {runsHolistic(client) ? 'you' : 'VFO Services'}</span>}
               </div>
               {contactsMap[client.id]?.length > 0 && <div style={{ fontSize: '12px', color: 'var(--vfo-muted)', marginTop: '4px', fontStyle: 'italic' }}>with {contactsMap[client.id].map(c => `${c.first_name} ${c.last_name}`).join(', ')}</div>}
             </div>

@@ -25,6 +25,7 @@ import { cardBox, formInput } from '../shared/ProfileKit'
 import TaxYearEndNotice from './TaxYearEndNotice'
 import NotReadyCard from '../shared/NotReadyCard'
 import { btnSecondary } from '../shared/buttonStyles'
+import RouteToggle from '../shared/RouteToggle'
 
 // The VFO Tax Planning intake form (q1-q39).
 //
@@ -590,25 +591,6 @@ function TaxIntakeFormBody({
           // jumps; the note under it explains the state without a loading flash.
           const directOk = !!eligibility?.direct_eligible
           const directOff = eligibility && eligibility.direct_enabled === false
-          const questionStyle = { fontSize: '13px', fontWeight: 700, color: 'var(--vfo-heading)', marginBottom: '10px' }
-          const groupStyle = { display: 'inline-flex', border: '1px solid var(--vfo-border-strong)', borderRadius: '999px', padding: '3px', background: 'var(--vfo-card)' }
-          const pillStyle = (on, disabled) => ({ padding: '7px 16px', borderRadius: '999px', border: 'none', cursor: disabled ? 'not-allowed' : 'pointer', fontSize: '12.5px', fontWeight: 600, fontFamily: 'Inter, sans-serif',
-            background: on ? '#125ecc' : 'transparent', color: on ? '#fff' : disabled ? 'var(--vfo-border-strong)' : 'var(--vfo-ink)', transition: 'background 0.15s, color 0.15s' })
-          // Fixed height so switching an option never shoves the next question around.
-          const explainStyle = { fontSize: '13px', color: 'var(--vfo-muted)', lineHeight: 1.6, marginTop: '10px', maxWidth: '640px', minHeight: '42px' }
-          const Toggle = ({ options, value, onChange, disabledKeys = [] }) => (
-            <div role="radiogroup" style={groupStyle}>
-              {options.map(opt => {
-                const disabled = disabledKeys.includes(opt.key)
-                return (
-                  <button key={opt.key} type="button" role="radio" aria-checked={value === opt.key} aria-disabled={disabled}
-                    onClick={() => { if (!disabled) onChange(opt.key) }} style={pillStyle(value === opt.key, disabled)}>
-                    {isPhone ? opt.phoneTitle : opt.title}
-                  </button>
-                )
-              })}
-            </div>
-          )
           // 2 qualifying clients make a member READY; the VFO team's tick on their
           // profile switches Direct on (2026-10-28).
           const directNote = !eligibility
@@ -630,23 +612,17 @@ function TaxIntakeFormBody({
           return (
             <>
               {showRoute && (
-                <div style={{ marginBottom: '24px' }}>
-                  <div style={questionStyle}>1. Who runs this case?</div>
-                  <Toggle options={routeOptions} value={taxRoute} onChange={setTaxRoute} disabledKeys={directOk ? [] : ['direct']} />
-                  <div style={explainStyle}>{routeOptions.find(o => o.key === taxRoute)?.body}</div>
-                  <div style={{ fontSize: '11.5px', color: 'var(--vfo-muted)', marginTop: '4px' }}>{directNote}</div>
+                <RouteToggle question="1. Who runs this case?" options={routeOptions} value={taxRoute} onChange={setTaxRoute}
+                  disabledKeys={directOk ? [] : ['direct']} note={directNote}>
                   {taxRoute === 'direct' && (
                     <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#e06717', lineHeight: 1.55, marginTop: '8px', maxWidth: '640px' }}>
                       Direct always creates a new client. If this person is already your client, choose VFO Services runs this case, so they are not added twice.
                     </div>
                   )}
-                </div>
+                </RouteToggle>
               )}
-              <div style={{ marginBottom: '24px' }}>
-                <div style={questionStyle}>{showRoute ? '2. ' : ''}How will the Tax Planning Form be completed?</div>
-                <Toggle options={fillOptions} value={fillMode} onChange={setFillMode} />
-                <div style={explainStyle}>{fillOptions.find(o => o.key === fillMode)?.body}</div>
-              </div>
+              <RouteToggle question={`${showRoute ? '2. ' : ''}How will the Tax Planning Form be completed?`}
+                options={fillOptions} value={fillMode} onChange={setFillMode} />
             </>
           )
         })()}

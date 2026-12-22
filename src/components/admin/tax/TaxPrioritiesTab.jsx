@@ -3,7 +3,7 @@ import DirectPill from '../../shared/DirectPill'
 import { callApi, loadCachedAction, getSession, getLastSeen, setLastSeen, getWriteCount } from '../../../lib/api'
 import { TaxPlanListSkeleton, TaxPlanTrackSkeleton } from '../../shared/Skeleton'
 import { PhaseNotesButton, PhaseNotesPanel, noteInScope, useOpenLinkedNote } from '../../shared/PhaseNotes'
-import { answerBox, AutoSteps, ListHeader, noMultiClickSelect, PhaseBadge, PhaseCard, STEP_AMBER, StepAnswer, StepChevron, StepDot, StepRight, StepRow, stepSelect, SubStepRow, TrackEmpty, TrackHero } from '../../shared/TrackKit'
+import { answerBox, AutoSteps, ListHeader, LockedIcon, lockedHintStyle, noMultiClickSelect, PhaseBadge, PhaseCard, STEP_AMBER, StepAnswer, StepChevron, StepDot, StepRight, StepRow, stepSelect, SubStepRow, TrackEmpty, TrackHero } from '../../shared/TrackKit'
 import Tag from '../../shared/Tag'
 import { hasStrategicSplit, computeStrategicShares } from '../../../lib/strategicSplits'
 import { MEMBER_PAYS_SPLIT_TYPE, memberPaysTaxShares } from '../../../lib/memberPaysSplit'
@@ -847,17 +847,6 @@ function depositTeamChip(status, international = false) {
   // The value box like every other answer on the row (Jake 2026-11-28), not a tag.
   return <span style={answerBox()} title={title}>{label}</span>
 }
-
-function LockedIcon({ size = 13 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ opacity: 0.75, flexShrink: 0 }}>
-      <circle cx="8" cy="8" r="6.5" stroke="#e74c3c" strokeWidth="1.6" fill="none" />
-      <line x1="3.9" y1="12.1" x2="12.1" y2="3.9" stroke="#e74c3c" strokeWidth="1.6" />
-    </svg>
-  )
-}
-
-const lockedHintStyle = { fontSize: '11px', color: 'var(--vfo-muted)', fontWeight: 500 }
 
 // Owner marker beside a step name, on every surface. Deliberately quieter than
 // the status chips it shares a row with: it answers "whose step is this?", it is
