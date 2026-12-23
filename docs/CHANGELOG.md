@@ -8,6 +8,11 @@
 
 ---
 
+## 2026-12-23 — Client Announcements go to clients shown as Active only — by Jake
+
+- **What went wrong:** the list picked clients by `clients.status = 'active'`. Since the automatic client status (2026-11-23) only Lost is set on that field, so it said "active" for clients every screen shows as Inactive, Pending or Next tax year. The holiday email (HOLIDAY_2026) went to 115 clients; 22 were Inactive and 3 Pending, and a member replied asking for it to stop for a client who had not gone ahead.
+- **Fix (`actions/client-announcements/index.ts`):** the list keeps only clients whose shown status is Active (`shownStatus`: Lost by hand, then `clients.auto_status`) while the `client_auto_status` switch is On; off, `clients.status` as before. Live list 115 → 78. `docs/flows/client-announcements.md` says which field and why.
+
 ## 2026-12-23 — Email history tracks only the portal's own emails, not mail typed by hand in the aipc mailbox — by Paxton
 
 **Why.** Jake, reviewing Stage 1 before its release: don't save emails typed by hand in the aipc mailbox; only track what the portal sent (the ones carrying `X-VFO-Email-Id`), keep the check for portal drafts sent or deleted from Gmail, and skip everything else. This also answers the spec's open question (Issue #818).
