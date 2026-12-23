@@ -124,6 +124,8 @@ Append-only sequence ledger. Each row reserves a number-of-type for a client/adv
 
 **`TAX_agreement_resent`** + its member-pays twin (2026-11-25, migration `20261125160000_tax_agreement_resent_emails.sql`, Send): the *Re-send agreement* email; Cc / Bcc as `TAX_agreementsent|Yes`, the client dropped from the twin. [flows/tax-planning.md](../flows/tax-planning.md) Step 4.
 
+**`CONTRACT_agreement_resent`** + its "(member signing/paying on clients behalf)" twin (2026-12-22, migration `20261222130000_contract_agreement_resent.sql`, pipeline `MAP 1`): MAP 1's *Re-send agreement* email. To / Cc / Bcc, Send / Draft and active are copied from each database's own `CONTRACT_agreementsent|Yes` row and its twin. [flows/client-email-resend.md](../flows/client-email-resend.md).
+
 **Tax intake templates (2026-09-17/18, migrations `20260917120100_tax_intake_email_templates.sql`, `20260917200000_tax_intake_client_route.sql`, `20260917210000_tax_intake_deposit_docs.sql`, `20260918140000_tax_deposit_refund_subject.sql` — unit 1 of [DIRECT to Tax Planning](../plans/direct-tax-planning/README.md), flow in [flows/tax-intake.md](../flows/tax-intake.md)):** five NEW `TAX` rows, **all `send_mode=false`** (Draft — including 277, which means a member's "Send link" only creates a Gmail draft until Jake flips it), all Bcc Anton + Paul, all with the pipeline's Tracy + Tray `@vfo-services.com` Cc seeded explicitly (#326), and one re-addressed row:
 
 | id | template_name | To | Cc | Drafted by | Tokens |
@@ -179,3 +181,13 @@ Subjects: 289 / 290 `VFO Services - Tax Planning Deposit Processing - [Client Na
 | **299** | `TAX_decision_reminder\|rapid (member signing/paying on clients behalf)` | its member twin (128) | the same, member paying (`sendReminderEmailUnified` suffix) | the same |
 
 The ids are the seed order. **No real (non-sandbox) send of any of 293–299 has happened yet** — every run was on sandbox fixtures.
+
+---
+
+## `client_email_resends`
+
+One row per **Re-send email** (2026-12-22, migration `20261222120000_client_email_resend.sql`, RLS deny-all; [flows/client-email-resend.md](../flows/client-email-resend.md)). `scope` (`tax` / `map1` / `pip` / `regular` / `pft`) + `scope_id` = the case: `client_tax_plans.id`, `client_priority_tracks.id`, or for `map1` and `pft` the CLIENT id. `client_id`, `email_key` (the `RESEND_MAP` entry), `template_name`, `sent_to`, `mode` (`sent` / `draft`), `status` (`sending` / `done` / `failed`), `error`, `first_sent_at` (the step's date before this re-send), `resent_by`, `resent_by_role`, `created_at`. A unique partial index on (`scope`, `scope_id`, `email_key`) where `status = 'sending'` lets only one claim in at a time; the code treats a `sending` row older than 5 minutes as failed. MAP 1's Re-send agreement also takes a `sending` row (`map1_agreement`) as its double-click lock.
+
+## `client_email_reasons`
+
+The reason an admin typed into a decline or refund email, so **Re-send email** can send it again (2026-12-22, migration `20261222170000_client_email_reasons.sql`, RLS deny-all). `scope`, `scope_id`, `email_key` as above, `reason`, `saved_by`, `created_at`; unique on (`scope`, `scope_id`, `email_key`), a later one replaces it. Written by the step that first sends the email (`saveEmailReason`, `utils/client-email-reasons.ts`), from 2026-12-22 on: TPOM declined, Deposit refunded, PFT Meeting 1 declined by the member, PFT declined by ERT. An email sent before has no row and no Re-send button.

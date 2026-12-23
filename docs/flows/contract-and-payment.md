@@ -159,6 +159,8 @@ Each arrow is implemented either as:
 **External calls:** html2pdf.app, BoldSign send + getEmbeddedSignLink, Google OAuth + Gmail drafts.
 **Chains:** none — waits for BoldSign webhook.
 
+> **`resend: true` — Re-send agreement (2026-12-22, switch `client_email_resend`).** For an agreement BoldSign says is **expired, declined or revoked** (`map1_agreement_status_load`), on a case that isn't stopped and whose client isn't lost: claim a `client_email_resends` lock row (`map1_agreement`) so a double click makes one agreement, make a NEW document from the row's own terms, store the new `boldsign_doc_id`, set `c17_followup_sent_date` to today, clear `c17_reminder_sent_at` / `c17_pf_notified_at` / `c17_pf_ack_at` and the agreement-ended bell, and email `CONTRACT_agreement_resent` (or its member-pays twin). 409 while the old one can still be signed, 502 if BoldSign can't be read. The payment dates printed on it count from the new day; the real charge dates are still set by the first payment. Separately, **Re-send email** sends the original `CONTRACT_agreementsent|Yes` email again with a fresh link for the same document. Both: [client-email-resend.md](client-email-resend.md).
+
 ---
 
 ## Step 5 — Client signs in BoldSign
