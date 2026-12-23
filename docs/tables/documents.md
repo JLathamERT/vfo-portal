@@ -191,3 +191,7 @@ One row per **Re-send email** (2026-12-22, migration `20261222120000_client_emai
 ## `client_email_reasons`
 
 The reason an admin typed into a decline or refund email, so **Re-send email** can send it again (2026-12-22, migration `20261222170000_client_email_reasons.sql`, RLS deny-all). `scope`, `scope_id`, `email_key` as above, `reason`, `saved_by`, `created_at`; unique on (`scope`, `scope_id`, `email_key`), a later one replaces it. Written by the step that first sends the email (`saveEmailReason`, `utils/client-email-reasons.ts`), from 2026-12-22 on: TPOM declined, Deposit refunded, PFT Meeting 1 declined by the member, PFT declined by ERT. An email sent before has no row and no Re-send button.
+
+## `client_announcement_sends`
+
+One row per copy of a **Client Announcements** email (2026-12-23, migration `20261223120000_client_announcements.sql`, RLS deny-all; [flows/client-announcements.md](../flows/client-announcements.md)). `announcement` (the `email_templates.template_name` under `CLIENT_ANNOUNCEMENTS`), `email` (lower-cased, the address it went to), `client_id` (FK `clients`, ON DELETE SET NULL), `client_name`, `status` (`sending` / `sent` / `failed`, CHECK), `error`, `sent_by` (the admin's name), `claimed_at`, `sent_at`. UNIQUE (`announcement`, `email`) is the no-second-copy guard: a send claims the row first, and only a `failed` row or a `sending` row older than 5 minutes can be retaken.

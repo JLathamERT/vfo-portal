@@ -30,6 +30,9 @@ const SECTIONS = [
   { key: 'meetings', label: 'Meetings', pipeline: 'MEETINGS' },
   { key: 'vfo_certified', label: 'VFO Certified Nominations', pipeline: 'VFO_CERTIFIED' },
   { key: 'client_portal', label: 'Client Portal', pipeline: 'CLIENT_PORTAL' },
+  // Client Announcements (2026-12-23): one email to every active client, sent from
+  // Automation & Config > Client Announcements.
+  { key: 'client_announcements', label: 'Client Announcements', pipeline: 'CLIENT_ANNOUNCEMENTS' },
   // SDP - Advanced Tax Strategy Governance (2026-11-17): SDP's own emails, kept in
   // their own pipeline and section, apart from ours.
   { key: 'sdp_atsg', label: 'SDP - Advanced Tax Strategy Governance', pipeline: 'SDP_ATSG' },
@@ -239,7 +242,8 @@ function TemplateCard({ tmpl, label, onSendModeChange }) {
   )
 }
 
-export default function EmailTemplatesPanel() {
+// embedded: drawn under the Emails & Notifications heading and sub-tabs (automationGroups.jsx).
+export default function EmailTemplatesPanel({ embedded = false }) {
   const [templates, setTemplates] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -278,7 +282,7 @@ export default function EmailTemplatesPanel() {
     finally { setBulkBusy('') }
   }
 
-  if (loading) return <EmailTemplatesSkeleton sections={SECTIONS.length} />
+  if (loading) return <EmailTemplatesSkeleton sections={SECTIONS.length} embedded={embedded} />
 
   // index templates by pipeline + template_name
   const byPipeline = {}
@@ -289,7 +293,7 @@ export default function EmailTemplatesPanel() {
 
   return (
     <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
-      <PageHeading eyebrow="Automation & Config" title="Email Templates" style={{ marginBottom: '8px' }} />
+      {!embedded && <PageHeading eyebrow="Automation & Config" title="Email Templates" style={{ marginBottom: '8px' }} />}
       <p style={{ fontSize: '13px', color: 'var(--vfo-muted)', margin: '0 0 24px' }}>
         Emails are listed in the order they fire. Each email has a <strong>Draft / Send</strong> switch: Draft means it lands in Gmail Drafts for review before you send it yourself; Send means it goes out automatically. Use a section&rsquo;s &ldquo;All draft / All send&rdquo; buttons to set the whole group, then flip individual emails the other way if needed. Expand an email to edit <strong>who receives it</strong> (TO / CC / BCC — mix role chips like Client, Member, Assigned PF with real email addresses) plus its subject and body.
       </p>

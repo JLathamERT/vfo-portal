@@ -9,6 +9,9 @@ export const mv = (name, label, recip) => [name + MV, label + ' — version used
 // adds (client family / assigned PF) — the editable CC/BCC lists below each
 // email are the internal-team additions on top of these.
 export const TEMPLATE_META = {
+  'CLIENT_ANNOUNCEMENTS': [
+    ['HOLIDAY_2026', 'End-of-year holiday message, sent from Automation & Config > Client Announcements to every active Holistic Planning and Tax Planning client', 'To: Client only, one copy each · Auto-Cc: the client\'s Additional Contacts'],
+  ],
   'CLIENT_PORTAL': [
     ['CLIENT_portal_access', 'The member clicked "Send portal access" on their client — the client\'s portal login link (Basic portal: VFO Showroom)', 'To: Client only (a login email — no Cc)'],
     ['CLIENT_intro_request', 'A client clicked "Request an introduction" on a specialist in their portal Showroom — asks the member to make the introduction', 'To: Member · Bcc: Tracy'],

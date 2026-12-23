@@ -8,6 +8,22 @@
 
 ---
 
+## 2026-12-23 — Client Announcements: one email to every active client, one copy each, and Automation & Config in three entries — by Jake
+
+**Why.** Tracy asked to send every VFO Services client an end-of-year thank-you, with a graphic from Taylor, and asked whether it could go by Bcc. Jake wanted it sent so no client could see another's address, from the usual aipc mailbox, to active clients only, with no Cc to the member (Portal Backlog #112).
+
+**What was built.**
+- **Automation & Config → Emails & Notifications → Client Announcements** (superadmins only): the list of active Holistic Planning (program 1) and Tax Planning (program 4) clients, one per email address, with a tick box each; a preview; **Send me a test**; and **Send to N clients** after an "Are you sure?", sent from the browser in batches of 4 with a progress bar and Stop. Each client gets their own copy, To them alone, with their Additional Contacts copied as on every client email. [flows/client-announcements.md](flows/client-announcements.md).
+- The wording is an `email_templates` row under the new pipeline `CLIENT_ANNOUNCEMENTS` (one row per announcement), edited in Email Templates. It must be on Send, or the screen and the server refuse.
+- `client_announcement_sends` (RLS deny-all, UNIQUE (announcement, email)) records each copy: claimed as `sending` before it goes, then `sent` or `failed`. A second click, a refresh or a second tab skips anyone claimed or sent; only a failed or 5-minute-stale claim is retaken. The browser sends client ids only; addresses come from the server's own list.
+- A public Storage bucket `email-images` for pictures shown in emails (the holiday graphic), written only from the dashboard.
+- Three actions, `client_announcement_load`, `_test`, `_send`: SUPERADMIN_ONLY plus the ADMIN_ONLY belt and an in-handler check. Action count 816 → 819.
+- **Automation & Config regrouped** (Jake: the thirteen entries ran off the bottom of the screen): **Pipelines** (nine sub-tabs: the pipeline trackers), **Growth Credits**, and **Emails & Notifications** (Email Templates, Notification Editor, Team Notification Emails, Client Announcements). `admin/automationGroups.jsx` draws the heading and `SubTabs`; the email pages take `embedded` and drop their own heading. Each sub-tab keeps its section key, so a remembered section opens on its pill.
+
+**Tested on the test site** (`vfo-admin-api-jake` v297, a stand-in email with an existing test-site picture): the test copy and its picture; a send to 11 of 12 with one unticked; after a refresh only the 12th sent; a failed row resent and a fresh `sending` row skipped (both set by hand); Draft blocks both buttons. Not exercised: Stop mid-run, a call failing part way, leaving the page mid-send, the picker with two announcements, a client with an Additional Contact on Cc, the "sent to clients no longer active" count (JLathamERT/vfo-edge-functions#815).
+
+**Not in this release.** The live email itself: Tracy's wording and Taylor's graphic come later in the same chat, approved by Jake, then added on live (template row + the graphic in `email-images`) and sent from live.
+
 ## 2026-12-22 — Re-send client emails: a Re-send email button on the client-email step a case is at, and MAP 1's Re-send agreement — by Paxton
 
 **Why.** Portal Backlog #20 (requested by Tracy, 2026-08-11). When a client lost or never got an email, the only fix was to redo the step or write the email by hand. The spec ("Spec: Re-send client emails", now [specs/client-email-resend.md](specs/client-email-resend.md) with build notes) asks for one small button on whichever client-email step a case is at, which sends the same email again and changes nothing else.

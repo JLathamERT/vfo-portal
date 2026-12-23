@@ -209,7 +209,8 @@ function RuleCard({ rule, admins, adminsByEmail, onSaved }) {
   )
 }
 
-export default function NotificationEditorPanel() {
+// embedded: drawn under the Emails & Notifications heading and sub-tabs (automationGroups.jsx).
+export default function NotificationEditorPanel({ embedded = false }) {
   const [rules, setRules] = useState([])
   const [admins, setAdmins] = useState([])
   const [loading, setLoading] = useState(true)
@@ -232,7 +233,7 @@ export default function NotificationEditorPanel() {
     finally { setLoading(false) }
   }
 
-  if (loading) return <EmailTemplatesSkeleton sections={AREA_ORDER.length} buttons={false} introLines={4} />
+  if (loading) return <EmailTemplatesSkeleton sections={AREA_ORDER.length} buttons={false} introLines={4} embedded={embedded} />
 
   const adminsByEmail = Object.fromEntries(admins.map(a => [a.email, a]))
   const byArea = {}
@@ -244,7 +245,7 @@ export default function NotificationEditorPanel() {
 
   return (
     <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
-      <PageHeading eyebrow="Automation & Config" title="Notification Editor" style={{ marginBottom: '8px' }} />
+      {!embedded && <PageHeading eyebrow="Automation & Config" title="Notification Editor" style={{ marginBottom: '8px' }} />}
       <p style={{ fontSize: '13px', color: 'var(--vfo-muted)', margin: '0 0 24px' }}>
         Every in-portal bell notification, grouped by pipeline. Expand a notification to change who receives it, how many days a
         follow-up waits before firing, or to switch it off. FYI notifications have a Done button in the bell; ACTION REQUIRED ones

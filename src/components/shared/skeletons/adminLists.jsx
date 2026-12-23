@@ -118,10 +118,11 @@ export function AccountingRowsSkeleton({ boxes = [190, 170], search = 240, block
 
 // Email Templates / Notification Editor: title, intro lines, then the collapsed
 // section bars. `sections` = the panel's real number of sections.
-export function EmailTemplatesSkeleton({ sections = 12, buttons = true, introLines = 2 }) {
+// embedded: under the Emails & Notifications heading and sub-tabs, so no title of its own.
+export function EmailTemplatesSkeleton({ sections = 12, buttons = true, introLines = 2, embedded = false }) {
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
-      <Skeleton width={220} height={24} style={{ marginBottom: '12px' }} />
+    <div style={{ padding: '24px', maxWidth: embedded ? '1200px' : '1000px', margin: '0 auto' }}>
+      {!embedded && <Skeleton width={220} height={24} style={{ marginBottom: '12px' }} />}
       <SkeletonText lines={introLines} style={{ marginBottom: '24px' }} />
       {Array.from({ length: sections }).map((_, i) => (
         <div key={i} style={{ marginBottom: '10px', border: '1px solid var(--vfo-border-soft)', borderRadius: '12px', background: 'var(--vfo-input)', padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -141,10 +142,10 @@ export function EmailTemplatesSkeleton({ sections = 12, buttons = true, introLin
 
 // Team Notification Emails: title + intro, the 'Sent to this list' card, then the
 // People card with its rows and the add-a-person form.
-export function TeamNotificationEmailsSkeleton({ rows = 3 }) {
+export function TeamNotificationEmailsSkeleton({ rows = 3, embedded = false }) {
   return (
-    <div style={{ padding: '24px', maxWidth: '1000px', margin: '0 auto' }}>
-      <Skeleton width={280} height={24} style={{ marginBottom: '12px' }} />
+    <div style={{ padding: '24px', maxWidth: embedded ? '1200px' : '1000px', margin: '0 auto' }}>
+      {!embedded && <Skeleton width={280} height={24} style={{ marginBottom: '12px' }} />}
       <SkeletonText lines={2} style={{ marginBottom: '24px' }} />
       <CardShell style={{ marginBottom: '20px' }}>
         <Skeleton width={140} height={12} style={{ marginBottom: '16px' }} />
