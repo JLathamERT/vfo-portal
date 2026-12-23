@@ -8,6 +8,7 @@ import StepDate from '../../shared/StepDate'
 import { readable } from '../../shared/readableColor'
 import { TAILORED_PROGRAM } from '../../shared/accountantPrograms'
 import PostMeetingDecision, { AWAITING, DECISION_STEP_NAME, decisionStatusColors, StatusPill } from './PostMeetingDecision'
+import ResendEmailButton, { useResendOptions } from '../../shared/ResendEmailButton'
 
 // Tailored Route for Accountants (2026-11-12): two steps. The Tailored meeting
 // (Completed / No show, recorded only), then the Post Meeting Decision Email
@@ -47,6 +48,23 @@ export default function TailoredRouteTrack({ clientId, programId, client, readOn
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState({})
   const [expanded, setExpanded] = useState({})
+
+  // Re-send client emails (2026-12-22, utils/client-email-resend.ts on the backend):
+  // admins only. A member's view is readOnly, and a tax planner or a mirrored member
+  // never gets this tracker (ClientDetail). The case is the pft_engagement row; the
+  // server says which emails can be re-sent now.
+  const engRow = engagement?.engagement || null
+  const resendOpts = useResendOptions({
+    scope: 'pft', scopeId: clientId, enabled: !readOnly,
+    refreshKey: [
+      engRow?.id, engRow?.decision_email_sent_at, engRow?.decision_response, engRow?.decision_question_open_at,
+      Array.isArray(engRow?.decision_questions) ? engRow.decision_questions.length : 0,
+    ].join('|'),
+  })
+  const resendButton = (emailKey) => {
+    const option = resendOpts.byKey(emailKey)
+    return option ? <ResendEmailButton option={option} resend={resendOpts.resend} onDone={async () => { await reloadEngagement(); resendOpts.reload() }} /> : null
+  }
 
   const snapKey = `tratrack:${clientId}:${programId ?? ''}`
 
@@ -160,7 +178,7 @@ export default function TailoredRouteTrack({ clientId, programId, client, readOn
     if (task.name === DECISION_TASK) {
       return (
         <PostMeetingDecision key={task.id} task={task} p={p} readOnly={readOnly} client={client} eng={eng} onboarding={onboarding}
-          onSend={(options, message) => handleDecisionSend(task, options, message)} onAck={applyStallAck} onReply={handleReply} onOpenOnboarding={openOnboarding} />
+          onSend={(options, message) => handleDecisionSend(task, options, message)} onAck={applyStallAck} onReply={handleReply} onOpenOnboarding={openOnboarding} resendButton={resendButton} />
       )
     }
     return <MeetingStep key={task.id} task={task} p={p} readOnly={readOnly} saving={!!saving[task.id]} onSelect={(v) => saveTask(task.id, v, p.completed_date)} onDate={(d) => saveTask(task.id, p.status, d)} />

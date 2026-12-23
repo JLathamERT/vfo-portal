@@ -8,6 +8,7 @@ import { btnPrimary, btnState, btnStep, stepChoice, stepSend } from '../../share
 import PipPurchaseDecisionForm from './PipPurchaseDecisionForm'
 import StepDate from '../../shared/StepDate'
 import StepEmailsChip from '../../shared/StepEmailsChip'
+import ResendEmailButton, { useResendOptions } from '../../shared/ResendEmailButton'
 import { readable } from '../../shared/readableColor'
 import { useIsPhone } from '../../../lib/useMediaQuery'
 import { BackLink, cardBox, formInput, ProfileCard } from '../../shared/ProfileKit'
@@ -62,6 +63,21 @@ function PipMeetingDetailView({ track, phases, progress, onBack, onProgressChang
   const [reconfirmTz, setReconfirmTz] = useState('ET')
   const [reconfirmSending, setReconfirmSending] = useState(false)
   const isPhone = useIsPhone()
+  // Re-send client emails (utils/client-email-resend.ts on the backend): admins only.
+  // readOnly is every non-admin view (member, client portal) and mirror a mirrored
+  // member, so neither loads anything. The server says which emails can go again now.
+  const resendOpts = useResendOptions({
+    scope: 'pip', scopeId: track.id, enabled: !readOnly && !mirror,
+    refreshKey: [
+      scheduledDate, scheduledTime, scheduledTz, track.pip_payment_email_sent_at, track.pip_payment_status,
+      // The confirmation goes once "PIP Meeting presentation" is answered.
+      Object.values(localProgress || {}).map(r => r?.status || '').join(','),
+    ].join('|'),
+  })
+  const resendButton = (emailKey) => {
+    const option = resendOpts.byKey(emailKey)
+    return option ? <ResendEmailButton option={option} resend={resendOpts.resend} onDone={resendOpts.reload} /> : null
+  }
 
   useEffect(() => {
     const expandState = {}
@@ -252,7 +268,8 @@ function PipMeetingDetailView({ track, phases, progress, onBack, onProgressChang
                     // `pending` = the PIP ACH is in flight (pip_payment_status
                     // 'processing'). Mirrors AutoRow in AdvisorOnboarding.jsx —
                     // orange dot + orange tag instead of nothing.
-                    const autoStep = (label, stepDone, tag = null, emailTpls = null, date = null, pending = false) => (
+                    // `control`: a small button beside the date (Re-send email).
+                    const autoStep = (label, stepDone, tag = null, emailTpls = null, date = null, pending = false, control = null) => (
                       <SubStepRow
                         done={stepDone || pending}
                         dotColor={!stepDone && pending ? '#e06717' : undefined}
@@ -261,6 +278,7 @@ function PipMeetingDetailView({ track, phases, progress, onBack, onProgressChang
                         date={<StepDate value={stepDone ? date : ''} readOnly />}
                       >
                         {stepDone && tag ? <StepAnswer>{tag}</StepAnswer> : !stepDone && pending ? <Tag color="#e06717">Bank payment clearing</Tag> : null}
+                        {control}
                       </SubStepRow>
                     )
                     const methodTag = !mirror && track.pip_payment_method_type
@@ -269,7 +287,7 @@ function PipMeetingDetailView({ track, phases, progress, onBack, onProgressChang
                     const allDone = false
                     return (
                       <AutoSteps key={task.id} done={allDone}>
-                          {autoStep('Payment link sent (ACH or Card choice)', !!track.pip_payment_email_sent_at, null, [{ name: 'PIP_payment', when: 'Automatic — payment link' }], track.pip_payment_email_sent_at)}
+                          {autoStep('Payment link sent (ACH or Card choice)', !!track.pip_payment_email_sent_at, null, [{ name: 'PIP_payment', when: 'Automatic — payment link' }], track.pip_payment_email_sent_at, false, resendButton('pip_payment_link'))}
                           {/* The ACH confirmation email no longer gets its own step — the
                               step completes on the payment alone. Preview it here. */}
                           {autoStep('Payment collected', !!track.pip_payment_completed_at, methodTag, [{ name: 'PIP_confirmation', when: 'Bank transfer (ACH) only — card gets the invoice/receipt instead' }], track.pip_payment_completed_at, track.pip_payment_status === 'processing')}
@@ -352,6 +370,7 @@ function PipMeetingDetailView({ track, phases, progress, onBack, onProgressChang
                               {/* Reschedule reopens the same form (pre-filled from the track) and
                                   re-sends the same confirmation email with the new slot. */}
                               {!readOnly && <button onClick={openReconfirm} style={btnStep}>Reschedule</button>}
+                              {resendButton('pip_meeting_confirm')}
                             </div>
                           : readOnly
                             ? null

@@ -68,8 +68,9 @@ export function StatusPill({ status, color }) {
   return <StepAnswer color={readable(color)}>{status}</StepAnswer>
 }
 
-export function autoStep(label, done, at = null) {
-  return <SubStepRow done={done} name={label} date={<StepDate value={done ? at : ''} readOnly />} />
+// `control`: a small button in the row's control slot, beside the date (Re-send email).
+export function autoStep(label, done, at = null, control = null) {
+  return <SubStepRow done={done} name={label} date={<StepDate value={done ? at : ''} readOnly />}>{control}</SubStepRow>
 }
 
 // "Reached out?" under a 4-business-day PF notice (automation_stall_ack, the
@@ -231,7 +232,9 @@ function DecisionStep({ task, displayName, p, readOnly, client, onSend }) {
 // handoff. A PFT accountant decided before 2026-12-01 by the admin's own buttons
 // has no decision email: its choice comes from the step's status and only the
 // handoff rows show.
-function DecisionHistory({ eng, status, onboarding, readOnly, onAck, onReply, onOpenOnboarding }) {
+function DecisionHistory({ eng, status, onboarding, readOnly, onAck, onReply, onOpenOnboarding, resendButton }) {
+  // Re-send email: the tracker's resendButton(emailKey), admins only (null elsewhere).
+  const resend = (key) => resendButton ? resendButton(key) : null
   const emailSent = !!eng?.decision_email_sent_at
   const decResp = eng?.decision_response || (emailSent ? null : STATUS_CHOICE[status] || null)
   if (!emailSent && !decResp) return null
@@ -254,14 +257,14 @@ function DecisionHistory({ eng, status, onboarding, readOnly, onAck, onReply, on
     <AutoSteps done={complete}>
       {emailSent && (
         <>
-        {autoStep(`Decision email sent to the accountant (${OPTION_LABELS[eng.decision_options] || OPTION_LABELS.ft_associate_no})`, true, eng.decision_email_sent_at)}
+        {autoStep(`Decision email sent to the accountant (${OPTION_LABELS[eng.decision_options] || OPTION_LABELS.ft_associate_no})`, true, eng.decision_email_sent_at, resend('pft_decision'))}
         {eng.decision_message && (
           <div style={{ padding: '6px 0 6px 14px', borderBottom: '1px solid var(--vfo-border-soft)' }}>
             <div style={{ fontSize: '10px', fontWeight: 700, color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '2px' }}>Your message</div>
             <div style={{ fontSize: '12px', color: 'var(--vfo-ink)', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{eng.decision_message}</div>
           </div>
         )}
-        {questions.map((q, i) => <DecisionQuestionRow key={i} q={q} isOpen={i === openIdx} chose={!!decResp} readOnly={readOnly} onReply={onReply} />)}
+        {questions.map((q, i) => <DecisionQuestionRow key={i} q={q} isOpen={i === openIdx} chose={!!decResp} readOnly={readOnly} onReply={onReply} control={i === questions.length - 1 ? resend('pft_question_reply') : null} />)}
         {reminderStep(eng.decision_reminder_sent_at)}
         {pfNotifiedStep('decision', eng.decision_pf_notified_at, eng.decision_pf_ack_at)}
         {decResp
@@ -287,11 +290,13 @@ function DecisionHistory({ eng, status, onboarding, readOnly, onAck, onReply, on
 }
 
 // The step and its history, as both trackers render them.
-export default function PostMeetingDecision({ task, displayName, p, readOnly, client, eng, onboarding, onSend, onAck, onReply, onOpenOnboarding }) {
+// `resendButton(emailKey)`: the tracker's Re-send email button for pft_decision /
+// pft_question_reply, or null (admins only; omitted = none).
+export default function PostMeetingDecision({ task, displayName, p, readOnly, client, eng, onboarding, onSend, onAck, onReply, onOpenOnboarding, resendButton }) {
   return (
     <div>
       <DecisionStep task={task} displayName={displayName} p={p} readOnly={readOnly} client={client} onSend={onSend} />
-      <DecisionHistory eng={eng} status={p.status} onboarding={onboarding} readOnly={readOnly} onAck={onAck} onReply={onReply} onOpenOnboarding={onOpenOnboarding} />
+      <DecisionHistory eng={eng} status={p.status} onboarding={onboarding} readOnly={readOnly} onAck={onAck} onReply={onReply} onOpenOnboarding={onOpenOnboarding} resendButton={readOnly ? null : resendButton} />
     </div>
   )
 }

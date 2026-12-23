@@ -6,6 +6,7 @@ import { AutoSteps, ListHeader, PhaseCard, STEP_GREEN, StepAnswer, StepRow, step
 import { btnPrimary, btnState, btnStep, stepChoice, stepSend, stepStop } from '../../shared/buttonStyles'
 import StepDate from '../../shared/StepDate'
 import StepEmailsChip from '../../shared/StepEmailsChip'
+import ResendEmailButton, { useResendOptions } from '../../shared/ResendEmailButton'
 import { readable } from '../../shared/readableColor'
 import { useIsPhone } from '../../../lib/useMediaQuery'
 import { statusPillStyle } from '../../shared/statusColors'
@@ -76,7 +77,7 @@ const parseSlotNotes = (s) => {
 // PIP 1 Confirmation Email (PipConfirmStep): "with date" (date/time/tz), "date not
 // confirmed", and "declined". Drafts the email via the backend, then records the
 // task status. Self-contained so its date/time inputs survive parent re-renders.
-function Map4ConfirmStep({ trackId, task, p, track, onDone, emailCtx }) {
+function Map4ConfirmStep({ trackId, task, p, track, onDone, emailCtx, resendButton = null }) {
   const [showDate, setShowDate] = useState(false)
   const [rescheduling, setRescheduling] = useState(false)
   const [date, setDate] = useState('')
@@ -151,6 +152,7 @@ function Map4ConfirmStep({ trackId, task, p, track, onDone, emailCtx }) {
           : <div className="vfo-stepchips" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
               <StepAnswer color={readable(statusColor)}>{p.status}</StepAnswer>
               <button onClick={openReschedule} style={btnStep}>Reschedule</button>
+              {resendButton}
             </div>
         : showDate
           ? dateForm(() => setShowDate(false))
@@ -169,7 +171,7 @@ function Map4ConfirmStep({ trackId, task, p, track, onDone, emailCtx }) {
 // Below, an "AI PC Admin"-style auto group shows the email-sent + form-completed
 // sub-steps (the client's answers reveal under a chevron), mirroring the Specialist
 // Preliminary-Meeting pattern. Completion flags are read off the track.
-function Map4FollowupStep({ trackId, task, p, track, onDone, emailCtx, readOnly = false }) {
+function Map4FollowupStep({ trackId, task, p, track, onDone, emailCtx, readOnly = false, resendButton = null }) {
   const [showDate, setShowDate] = useState(false)
   const [date, setDate] = useState('')
   const [enteredDate, setEnteredDate] = useState(track.map4_meeting_date || '')
@@ -221,8 +223,9 @@ function Map4FollowupStep({ trackId, task, p, track, onDone, emailCtx, readOnly 
   const aipcDone = emailSent && formDone
   const movingForward = formData.q3_moving_forward || ''
 
-  const autoStep = (label, done, at = null) => (
-    <SubStepRow done={done} name={label} date={<StepDate value={done ? at : ''} readOnly />} />
+  // `control`: a small button beside the date (Re-send email).
+  const autoStep = (label, done, at = null, control = null) => (
+    <SubStepRow done={done} name={label} date={<StepDate value={done ? at : ''} readOnly />}>{control}</SubStepRow>
   )
 
   // 48h client reminder / 96h PF notification for the stalled follow-up form.
@@ -268,7 +271,7 @@ function Map4FollowupStep({ trackId, task, p, track, onDone, emailCtx, readOnly 
 
       {enteredDate && (
           <AutoSteps done={aipcDone}>
-            {autoStep('MAP 4 follow-up email sent', emailSent, followupSentAt)}
+            {autoStep('MAP 4 follow-up email sent', emailSent, followupSentAt, emailSent ? resendButton : null)}
             {reminderStep(reminderSentAt)}
             {pfNotifiedStep(stallNotifiedAt)}
             <div>
@@ -297,7 +300,7 @@ function Map4FollowupStep({ trackId, task, p, track, onDone, emailCtx, readOnly 
   )
 }
 
-function PriorityTrackView({ track, phases, progress, specialists, onBack, onProgressChange, readOnly = false, memberNotes = false, memberCanAdd = false, onTrackUpdate, notes = [], onNotesChange, clientId, emailCtx, initialNoteId = null }) {
+function PriorityTrackView({ track, phases, progress, specialists, onBack, onProgressChange, readOnly = false, memberNotes = false, memberCanAdd = false, onTrackUpdate, onTrackRefresh, notes = [], onNotesChange, clientId, emailCtx, initialNoteId = null }) {
   // Phase notes belong to THIS priority (plus untagged older notes) — a client
   // with two priorities never sees one's notes inside the other.
   const noteScope = { priority_track_id: track.id }
@@ -308,6 +311,22 @@ function PriorityTrackView({ track, phases, progress, specialists, onBack, onPro
   const [trackStatus, setTrackStatus] = useState(track.status || 'live')
   const [togglingStatus, setTogglingStatus] = useState(false)
   const isPhone = useIsPhone()
+  // Re-send client emails (utils/client-email-resend.ts on the backend): admins only.
+  // readOnly is every non-admin view (member, client portal), which loads nothing.
+  // The server says which emails can go again now.
+  const resendOpts = useResendOptions({
+    scope: 'regular', scopeId: track.id, enabled: !readOnly,
+    refreshKey: [
+      track.map4_meeting_date, track.map4_followup_sent_at, track.map4_form_submitted_at,
+      // The confirmation goes once "MAP 4 meeting" is answered.
+      Object.values(localProgress || {}).map(r => `${r?.status || ''}:${r?.completed_date || ''}`).join(','),
+    ].join('|'),
+  })
+  // A re-sent follow-up restarts its reminders, so the track is read again for its dates.
+  const resendButton = (emailKey) => {
+    const option = resendOpts.byKey(emailKey)
+    return option ? <ResendEmailButton option={option} resend={resendOpts.resend} onDone={async () => { await onTrackRefresh?.(); resendOpts.reload() }} /> : null
+  }
 
   async function toggleTrackStatus() {
     const newStatus = trackStatus === 'live' ? 'stopped' : 'live'
@@ -472,6 +491,7 @@ function PriorityTrackView({ track, phases, progress, specialists, onBack, onPro
                       p={p}
                       track={track}
                       emailCtx={emailCtx}
+                      resendButton={resendButton('regular_map4_confirm')}
                       onDone={(taskId, status, date) => {
                         const updated = { task_id: taskId, status, completed_date: date }
                         setLocalProgress(pr => ({ ...pr, [taskId]: { ...pr[taskId], ...updated } }))
@@ -489,6 +509,7 @@ function PriorityTrackView({ track, phases, progress, specialists, onBack, onPro
                       track={track}
                       emailCtx={emailCtx}
                       readOnly={readOnly}
+                      resendButton={resendButton('regular_map4_followup')}
                       onDone={(taskId, status, date) => {
                         const updated = { task_id: taskId, status, completed_date: date }
                         setLocalProgress(pr => ({ ...pr, [taskId]: { ...pr[taskId], ...updated } }))
@@ -654,6 +675,20 @@ function RegularPrioritiesTab({ clientId, programId, client, specialists, readOn
     finally { setLoading(false); setSnapPending(false) }
   }
 
+  // Re-reads the open priority's track row in place (no skeleton), so dates a step
+  // wrote on the server show without leaving the page.
+  async function refreshSelectedTrack() {
+    if (!selectedTrack) return
+    try {
+      const data = await callApi('msm_load_priority_tracks', { client_id: clientId })
+      const fresh = (data.tracks || []).find(t => t.id === selectedTrack.id)
+      if (fresh) {
+        setSelectedTrack(fresh)
+        setPriorityTracks(prev => prev.map(t => t.id === fresh.id ? fresh : t))
+      }
+    } catch (err) { console.error(err) }
+  }
+
   async function addPriority() {
     if (!newPriority) { setAddStatus('Select a priority.'); return }
     if (!newSpecialist) { setAddStatus('Select a specialist.'); return }
@@ -776,6 +811,7 @@ function RegularPrioritiesTab({ clientId, programId, client, specialists, readOn
         memberNotes={memberNotes}
         memberCanAdd={memberCanAdd}
         onTrackUpdate={loadData}
+        onTrackRefresh={refreshSelectedTrack}
         notes={notes}
         onNotesChange={onNotesChange}
         clientId={clientId}
