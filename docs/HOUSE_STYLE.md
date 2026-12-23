@@ -145,7 +145,8 @@ Model: Client Overview's look; Advisors for the code. Top to bottom:
 2. One toolbar row: search (`listSearchStyle`, `type="search"`), `ListFilterButton`, `SortSelect`. It wraps on a narrow screen.
 3. `ListTable`: uppercase header row, click a column to sort, rows that lift on hover, `ListName` / `ListText` cells.
 4. **A client's name opens the profile; the row opens the plan** (`ClientNameLink`, #632). A person's row opens their profile. The plan is the program's own tab: `planTabFor(program name)` in `shared/personLinks.jsx` (MAP 1, Tax, PFT, Tailored Route). A list whose clients are not portal clients (SDP ATSG) opens the same record from the name and the row.
-5. `ListTable`'s empty line; the matching skeleton (`DirectoryListSkeleton`, `ClientOverviewSkeleton`) at the same width.
+5. **Rows you pick from** get a check box in a first column, and that column's header holds one **Select all** check box that selects or clears the rows the search shows. No Select all / Clear all buttons (Jake, 2026-12-23, Client Announcements).
+6. `ListTable`'s empty line; the matching skeleton (`DirectoryListSkeleton`, `ClientOverviewSkeleton`) at the same width.
 
 **Columns, in order** (Jake, 2026-11-28, Member Overview): who they are (number, name, category, type), where they stand (status, standing), who looks after them (MSM, engagement), their book (clients), then the date they joined. Category is plain words, and so is a client's plan on Client Overview ("Tax Planning", with "· Direct" in orange on a Direct case; Jake 2026-11-28); status is a `Tag` (Active / Lost / Removed); standing is its own column of `Tag`s (Suspended, Paused, In Arrears) with "—" when none. A list of programs is not a column (it made a tall, busy row). The table under an opened row follows the same order (ref, name, status, PF, joined), sized to its columns and centred, not stretched to the page.
 
