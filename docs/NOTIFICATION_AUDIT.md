@@ -144,6 +144,7 @@
 > **The 2026-10-21 additions, no section below:** `Payment Failure Alerts` **+2**, both Jake, dismissible FYI, deduped while
 > unread (migration `20261022130000`): **`FAILURE_email_delivery`** (sort 210) — raised by the delivery layer itself when a
 > Gmail draft / auto-send / sign-in or a PDF render still fails after its automatic retries (`utils/delivery-failure-alert.ts`);
+> The same rule also carries **"Mailbox check failing - sent emails are not being saved"** (2026-12-23, Email history): one bell after an hour of `automation_EMAILS_sync` failures, cleared on its next good run.
 > **`FAILURE_documents_missing`** (sort 220) — the daily `automation_DOCS_missing_sweep` (jobid 20), one per paid payment
 > with no receipt or receipt email. Also **`MEMBERSHIP_gc_renewal_short`** (`Membership Fees`, sort 22, Tray) — a Growth
 > Credit membership short of credits at renewal (migration `20261022120000`).
