@@ -160,7 +160,12 @@ export default function ClientAnnouncementsPanel({ embedded = false }) {
       key: 'cc', label: 'Also copied', get: r => r.cc.length,
       render: r => r.cc.length ? <ListText style={{ wordBreak: 'break-all' }}>{r.cc.map(c => c.email).join(', ')}</ListText> : <ListText style={{ color: 'var(--vfo-faint)' }}>—</ListText>,
     },
-    { key: 'member', label: 'Member', get: r => r.member_name || '', render: r => <ListText>{r.member_name || r.member_number || '—'}</ListText> },
+    {
+      key: 'member', label: 'Member (copied)', get: r => r.member_name || '',
+      render: r => (r.member_name || r.member_number)
+        ? <ListName sub={r.member_email || 'No email on file, not copied'} oneLine title={r.member_name || r.member_number}>{r.member_name || r.member_number}</ListName>
+        : <ListText style={{ color: 'var(--vfo-faint)' }}>—</ListText>,
+    },
     { key: 'status', label: 'Status', get: r => r.status, render: r => <StatusCell r={r} /> },
   ]
 
