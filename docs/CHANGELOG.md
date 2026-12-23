@@ -8,6 +8,15 @@
 
 ---
 
+## 2026-12-23 — Client Announcements copy the member — by Jake
+
+**Why.** In the email thread Jake agreed to Tracy's ask that each client's member be copied on the holiday email; the first release (the entry below) copied only the client's own Cc contacts.
+
+**What changed.** Each client's copy now has the client's member on Cc too, at `members.email`, beside any Additional Contacts flagged for Cc (`actions/client-announcements/index.ts`: `member_email` on each recipient, one de-duplicated Cc list that never repeats the To address). A member with several clients gets one copy per client, each naming its client in the subject. The page's member column is now **Member (copied)** and shows the address, or "No email on file, not copied". The test copy still goes to the superadmin alone. No new action, column or migration; action count stays 819.
+
+**The holiday email itself** (data, not code): the approved wording (Tracy's, with "Warmest wishes," closing into the standard footer) and Taylor's banner (`email-images/holiday-banner-2026.png`, 600 × 200) are saved on both sites as `CLIENT_ANNOUNCEMENTS` / `HOLIDAY_2026`. Live's row was added on Draft and goes to Send only after this release, so it could not be sent without the member Cc.
+
+**Tested on the test site** (`vfo-admin-api-jake` v303): the test copy with the banner and the new wording; a send to two clients of two different members, each arriving with the client on To and the member on Cc (read from the test-site guard's "would have gone to" box). The old test-site send rows were deleted first so the clients could be sent again. Not exercised: a client with both a Cc contact and a member (no such test client), and a member with no email (none on live: all 115 have one).
 ## 2026-12-23 — Email history, Stage 1: a viewable copy of every email the portal sends, Sent Emails, and the mailbox check — by Paxton
 
 **Why.** Ian asked to see exactly which email a client was sent from a step, without searching Gmail or guessing which buttons and forms were in it (Portal Backlog #56). The spec ("Spec: Email history", Workbench, 2026-12-22) has four stages; this is Stage 1, admin only. The plan of record is [plans/email-history/README.md](plans/email-history/README.md), how it works [flows/email-history.md](flows/email-history.md).

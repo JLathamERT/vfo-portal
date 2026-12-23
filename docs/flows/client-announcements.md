@@ -14,7 +14,7 @@ Decided on the server only (`loadRecipients`, `actions/client-announcements/inde
 - clients with `clients.status = 'active'` enrolled (`client_enrollments` → `member_enrollments.program_id`) in **VFO Holistic Planning (1)** or **VFO Tax Planning (4)**. Lost and pending clients, Partnership Fast Track and Tailored Route are left out;
 - **one copy per email address**: when two client records share an address, the older record is used;
 - the client's **Additional Contacts** flagged *Cc on emails* are copied on their own client's copy and named in the greeting when flagged for it, as on every client email. A contact who is themselves an active client on the list gets their own copy instead and is not Cc'd;
-- the member is not copied (Jake, 2026-12-23).
+- the client's **member** is copied too, at their work email (`members.email`), as Tracy asked (Jake, 2026-12-23). A member with ten clients gets ten copies, one per client, each naming its client in the subject. A member with no email on file is simply not copied; the page's *Member (copied)* column shows the address or says so. The **test** copy goes to the superadmin alone, with nobody on Cc.
 
 The screen lists everyone with a tick box. Unticking someone leaves them out of this send only.
 
