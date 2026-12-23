@@ -30,6 +30,8 @@ import SpecialistAutomationPanel from '../components/admin/SpecialistAutomationP
 import EmailTemplatesPanel from '../components/admin/EmailTemplatesPanel'
 import NotificationEditorPanel from '../components/admin/NotificationEditorPanel'
 import TeamNotificationEmailsPanel from '../components/admin/TeamNotificationEmailsPanel'
+import ClientAnnouncementsPanel from '../components/admin/ClientAnnouncementsPanel'
+import { AutomationGroupHeader } from '../components/admin/automationGroups'
 import PortalHeader from '../components/shared/PortalHeader'
 import AdminNavBar from '../components/admin/AdminNavBar'
 import { canSeeAdminTab } from '../components/admin/adminTabs'
@@ -760,6 +762,9 @@ export default function AdminPortal() {
             />
           )}
 
+          {activeTab === 'automation' && (
+            <AutomationGroupHeader section={automationSection} session={session} onSelect={selectAutomationSection} />
+          )}
           {activeTab === 'automation' && automationSection === 'map1_pipeline' && (
             <AutomationPanel section={automationSection} />
           )}
@@ -803,13 +808,16 @@ export default function AdminPortal() {
             <MeetingsPage link={meetingLink} onLinkUsed={() => setMeetingLink(null)} />
           )}
           {activeTab === 'automation' && automationSection === 'email_templates' && (
-            <EmailTemplatesPanel />
+            <EmailTemplatesPanel embedded />
           )}
           {activeTab === 'automation' && automationSection === 'notification_editor' && (
-            <NotificationEditorPanel />
+            <NotificationEditorPanel embedded />
           )}
           {activeTab === 'automation' && automationSection === 'team_notification_emails' && (
-            <TeamNotificationEmailsPanel />
+            <TeamNotificationEmailsPanel embedded />
+          )}
+          {activeTab === 'automation' && automationSection === 'client_announcements' && session?.is_superadmin && (
+            <ClientAnnouncementsPanel embedded />
           )}
 
           {activeTab === 'accounting' && canSeeTab('accounting') && accountingSection === 'payments' && (

@@ -3,6 +3,7 @@ import CollapsibleNavBar from '../shared/CollapsibleNavBar'
 import { TopTab, TOP_TAB_DIVIDER } from '../shared/topBarTabs'
 import { IS_STAGING } from '../../lib/environment'
 import { canSeeAdminTab } from './adminTabs'
+import { automationMenuOptions } from './automationGroups'
 import { useCompanyAccountsOn } from './companyAccounts/useCompanyAccountsOn'
 
 // The admin nav bar (Advisors ▾ … More ▾), moved out of AdminPortal.jsx on
@@ -219,21 +220,8 @@ const taxPlannersDropdownItems = [
   },
 ]
 
-const automationOptions = [
-  { key: 'map1_pipeline', label: 'Holistic Planning - MAP 1' },
-  { key: 'tax_pipeline', label: 'Holistic Planning - Tax Priorities' },
-  { key: 'pip_pipeline', label: 'Holistic Planning - PIP Meetings' },
-  { key: 'standalone_tax_pipeline', label: 'Tax Planning' },
-  { key: 'advisor_pipeline', label: 'Advisor Onboarding' },
-  { key: 'accountant_pipeline', label: 'Accountant Onboarding' },
-  { key: 'pft_pipeline', label: 'Partnership Fast Track' },
-  { key: 'specialist_pipeline', label: 'Specialist Onboarding' },
-  { key: 'specialist_revenue_pipeline', label: 'VFO Specialist Revenue' },
-  { key: 'growth_credits', label: 'Growth Credits' },
-  { key: 'email_templates', label: 'Email Templates' },
-  { key: 'notification_editor', label: 'Notification Editor' },
-  { key: 'team_notification_emails', label: 'Team Notification Emails' },
-]
+// Automation & Config: three entries, two with sub-tabs (automationGroups.jsx, 2026-12-23).
+const automationOptions = automationMenuOptions()
 
 const accountingSubmenus = [
   {

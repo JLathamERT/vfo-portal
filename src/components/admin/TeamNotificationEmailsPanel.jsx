@@ -68,7 +68,8 @@ function PersonRow({ person, onlyOne, busy, onSave, onRemove }) {
   )
 }
 
-export default function TeamNotificationEmailsPanel() {
+// embedded: drawn under the Emails & Notifications heading and sub-tabs (automationGroups.jsx).
+export default function TeamNotificationEmailsPanel({ embedded = false }) {
   const [people, setPeople] = useState([])
   const [admins, setAdmins] = useState([])
   const [usedBy, setUsedBy] = useState([])
@@ -125,14 +126,14 @@ export default function TeamNotificationEmailsPanel() {
     setNewName(a.name || ''); setNewEmail(a.email || ''); setAddErr('')
   }
 
-  if (loading) return <TeamNotificationEmailsSkeleton />
+  if (loading) return <TeamNotificationEmailsSkeleton embedded={embedded} />
 
   const onList = new Set(people.map(p => p.email.toLowerCase()))
   const addable = admins.filter(a => a.email && !onList.has(a.email.toLowerCase()))
 
   return (
     <div style={{ padding: '24px', maxWidth: '1200px', margin: '0 auto' }}>
-      <PageHeading eyebrow="Automation & Config" title="Team Notification Emails" style={{ marginBottom: '8px' }} />
+      {!embedded && <PageHeading eyebrow="Automation & Config" title="Team Notification Emails" style={{ marginBottom: '8px' }} />}
       <p style={{ fontSize: '13px', color: 'var(--vfo-muted)', margin: '0 0 24px' }}>
         The people who receive the internal team emails. Any email template whose recipients include "Team" goes to everyone on
         this list. Changing the list does not change anyone's admin login.
