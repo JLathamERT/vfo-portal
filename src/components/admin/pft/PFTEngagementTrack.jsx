@@ -699,7 +699,7 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
     const mNum = meetingNumber(task.name)
     if (mNum) {
       if (mNum === 3 && gateStatus !== 'Yes') return null
-      const step = <MeetingStep task={task} meeting={mNum} p={p} readOnly={readOnly} client={client} onSend={(decision, d, t, z, r, resched) => handleMeetingSend(task, mNum, decision, d, t, z, r, resched)} onCompleteNoEmail={() => saveTask(task.id, 'Complete', p.completed_date)} onDate={(d) => saveTask(task.id, p.status, d)} resend={resendButton(`pft_meeting${mNum}_confirm`)} />
+      const step = <MeetingStep task={task} meeting={mNum} p={p} readOnly={readOnly} client={client} onSend={(decision, d, t, z, r, resched) => handleMeetingSend(task, mNum, decision, d, t, z, r, resched)} onCompleteNoEmail={() => saveTask(task.id, 'Complete', p.completed_date)} onDate={(d) => saveTask(task.id, p.status, d)} resend={<>{resendButton(`pft_meeting${mNum}_confirm`)}{resendButton(`pft_meeting${mNum}_declined`)}</>} />
       if (mNum === 2) {
         return <div key={task.id}>{step}<DiscoveryViewer eng={eng} readOnly={readOnly} client={client} onAck={applyStallAck} /></div>
       }

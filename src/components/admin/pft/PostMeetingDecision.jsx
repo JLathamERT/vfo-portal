@@ -270,7 +270,7 @@ function DecisionHistory({ eng, status, onboarding, readOnly, onAck, onReply, on
         {decResp
           ? autoStep(`Accountant chose "${PATH_LABEL[decResp]}${decResp === 'no' ? '' : meetingLabel}"`, true, eng.decision_response_at)
           : autoStep('Waiting for the accountant to choose', false)}
-        {decResp === 'no' && autoStep('Decline email sent to the accountant', true)}
+        {decResp === 'no' && autoStep('Decline email sent to the accountant', true, eng.decision_response_at, resend('pft_decision_no'))}
         </>
       )}
         {(decResp === 'vfo_ft' || decResp === 'vfo_associate') && (

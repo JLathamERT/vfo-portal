@@ -70,6 +70,7 @@ function PipMeetingDetailView({ track, phases, progress, onBack, onProgressChang
     scope: 'pip', scopeId: track.id, enabled: !readOnly && !mirror,
     refreshKey: [
       scheduledDate, scheduledTime, scheduledTz, track.pip_payment_email_sent_at, track.pip_payment_status,
+      track.pip_confirmation_email_sent_at, track.pip_payment_completed_at, track.pip_invoice_receipt_email_sent_at,
       // The confirmation goes once "PIP Meeting presentation" is answered.
       Object.values(localProgress || {}).map(r => r?.status || '').join(','),
     ].join('|'),
@@ -290,8 +291,8 @@ function PipMeetingDetailView({ track, phases, progress, onBack, onProgressChang
                           {autoStep('Payment link sent (ACH or Card choice)', !!track.pip_payment_email_sent_at, null, [{ name: 'PIP_payment', when: 'Automatic — payment link' }], track.pip_payment_email_sent_at, false, resendButton('pip_payment_link'))}
                           {/* The ACH confirmation email no longer gets its own step — the
                               step completes on the payment alone. Preview it here. */}
-                          {autoStep('Payment collected', !!track.pip_payment_completed_at, methodTag, [{ name: 'PIP_confirmation', when: 'Bank transfer (ACH) only — card gets the invoice/receipt instead' }], track.pip_payment_completed_at, track.pip_payment_status === 'processing')}
-                          {autoStep('Invoice and receipt created and emailed to client', !!track.pip_invoice_receipt_email_sent_at, null, [{ name: 'PIP_invoicereceipt_email', when: 'Automatic — invoice + receipt' }], track.pip_invoice_receipt_email_sent_at)}
+                          {autoStep('Payment collected', !!track.pip_payment_completed_at, methodTag, [{ name: 'PIP_confirmation', when: 'Bank transfer (ACH) only — card gets the invoice/receipt instead' }], track.pip_payment_completed_at, track.pip_payment_status === 'processing', resendButton('pip_confirmation'))}
+                          {autoStep('Invoice and receipt created and emailed to client', !!track.pip_invoice_receipt_email_sent_at, null, [{ name: 'PIP_invoicereceipt_email', when: 'Automatic — invoice + receipt' }], track.pip_invoice_receipt_email_sent_at, false, resendButton('pip_invoice'))}
                           {!mirror && autoStep('Revenue shares paid · Email member to confirm revenue share details', !!track.pip_rev_share_completed_at && !!track.pip_rev_member_email_sent_at, null, [{ name: 'PIP_member_revshare', when: 'Automatic — member revenue-share notice' }], track.pip_rev_share_completed_at)}
                       </AutoSteps>
                     )

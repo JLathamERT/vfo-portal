@@ -491,7 +491,7 @@ function PriorityTrackView({ track, phases, progress, specialists, onBack, onPro
                       p={p}
                       track={track}
                       emailCtx={emailCtx}
-                      resendButton={resendButton('regular_map4_confirm')}
+                      resendButton={<>{resendButton('regular_map4_confirm')}{resendButton('regular_map4_declined')}</>}
                       onDone={(taskId, status, date) => {
                         const updated = { task_id: taskId, status, completed_date: date }
                         setLocalProgress(pr => ({ ...pr, [taskId]: { ...pr[taskId], ...updated } }))
