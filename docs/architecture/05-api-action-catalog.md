@@ -408,7 +408,7 @@ Five AUTH actions in `ADMIN_ONLY_ACTIONS` with no tab key (every admin), plus on
 | `email_pdf` | `{id}` → `{filename, pdf_base64}`, made on the click, never stored; 502 on a failure, no bell. 45 s in `api.js`. |
 | `email_attachment` | `{id, index}` → a 5-minute signed link into `sent-emails`; refused until the mailbox check has copied the file. |
 | `emails_list` | `{scope: member\|client\|all, tab?, search?, filter?, sort?, offset?}` → 100 rows a page, sorted and filtered on the server, `pipelines`, `last_check_at`. |
-| `automation_EMAILS_sync` (**PUBLIC**, service-role only) | The mailbox check, `email-sync-5min`: Sent mail by Gmail history, drafts sent or deleted, files, hourly re-file (`refile: true` forces it). One bell to Jake after an hour of failures. |
+| `automation_EMAILS_sync` (**PUBLIC**, service-role only) | The mailbox check, `email-sync-5min`: the portal's own Sent mail by Gmail history (header-less mail is skipped), drafts sent or deleted, files, hourly re-file (`refile: true` forces it). One bell to Jake after an hour of failures. |
 
 ### VFO Certified Nominations (More ▾ → VFO Certified Nominations — added 2026-12-15, [flows/vfo-certified.md](../flows/vfo-certified.md))
 

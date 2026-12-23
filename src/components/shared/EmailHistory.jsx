@@ -24,7 +24,6 @@ const DRAFT_AMBER = '#8a5a00'
 const PROGRAM_NAMES = { PARTNERSHIP_FAST_TRACK: 'Partnership Fast Track', MEMBER_MEMBERSHIP_FEES: 'Membership fees', SDP_ATSG: 'SDP ATSG', VFO_CERTIFIED: 'VFO Certified', VFO_SPECIALIST_REVENUE: 'Specialist revenue' }
 const programName = p => PROGRAM_NAMES[p] || pipelineLabel(p)
 const STATUS_WORDS = { sent: 'Sent', draft: 'Draft', discarded: 'Discarded' }
-const HAND = 'Written by hand in Gmail'
 
 const clip = (
   <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -94,7 +93,6 @@ export default function EmailHistory({ scope, memberNumber, clientId, tab = 'all
     ...(!all ? [{ key: 'role', label: 'On the email as', options: ['To', 'Cc'] }] : []),
     { key: 'status', label: 'Status', options: tab === 'drafts' ? ['Draft', 'Discarded'] : ['Sent', 'Draft'] },
     ...(pipelines.length ? [{ key: 'program', label: 'Program', options: pipelines.map(programName) }] : []),
-    { key: 'hand', label: 'Written by hand', options: [HAND] },
   ].map(g => ({ ...g, get: () => null }))
 
   const serverFilter = useMemo(() => {
@@ -103,7 +101,6 @@ export default function EmailHistory({ scope, memberNumber, clientId, tab = 'all
       role: one('role'),
       status: one('status'),
       pipelines: (filter.program || []).map(l => labelToPipe[l]).filter(Boolean),
-      hand: (filter.hand || []).length > 0,
     }
   }, [filter, labelToPipe])
 
@@ -149,7 +146,7 @@ export default function EmailHistory({ scope, memberNumber, clientId, tab = 'all
   const columns = [
     { key: 'at', label: 'Date sent', width: '120px', get: r => r.at, type: 'date', render: r => <DateCell row={r} /> },
     { key: 'subject', label: 'Subject', width: all ? '2.2fr' : '2.4fr', render: r => (
-      <ListName sub={[r.hand ? HAND : null, !all && r.roles?.length === 1 && r.roles[0] === 'cc' ? 'Copied on it' : null].filter(Boolean).join(' · ') || null}>{r.subject}</ListName>
+      <ListName sub={!all && r.roles?.length === 1 && r.roles[0] === 'cc' ? 'Copied on it' : null}>{r.subject}</ListName>
     ) },
     { key: 'to', label: 'To', width: '1.2fr', get: r => r.to?.[0] || '', render: r => <ListText>{r.to?.join(', ')}</ListText> },
     { key: 'cc', label: 'Cc', width: '1.2fr', get: r => r.cc?.[0] || '', render: r => <ListText>{r.cc?.join(', ')}</ListText> },
