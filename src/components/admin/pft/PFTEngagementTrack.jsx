@@ -14,6 +14,7 @@ import { formatDate } from '../../../lib/dates'
 import { checkMessage, fixMessage } from '../../shared/messageCheck'
 import MessageCheckModal from '../../shared/MessageCheckModal'
 import ResendEmailButton, { useResendOptions } from '../../shared/ResendEmailButton'
+import SentEmailAnswer from '../../shared/SentEmailAnswer'
 
 // Read-only per-step email previews (see StepEmailsChip). Meeting 1 uses the
 // member-declined variant; Meetings 2/3 use the ERT/VFOS-declined variant.
@@ -192,7 +193,9 @@ const US_DECLINE_CLOSING = 'We appreciate the opportunity to have connected with
 // no-email backfill. The "we declined" button opens an inline reason + email
 // preview card modelled on the Tax 3 decline card.
 // `resend`: the Re-send email button for this confirmation, or null.
-function MeetingStep({ task, meeting, p, readOnly, client, onSend, onCompleteNoEmail, onDate, resend = null }) {
+// `sentEmails`: the saved emails this step sent, newest first (email history), so its
+// answer opens the real email. Admins only: a member's view gets none.
+function MeetingStep({ task, meeting, p, readOnly, client, onSend, onCompleteNoEmail, onDate, resend = null, sentEmails = null }) {
   const [showDate, setShowDate] = useState(false)
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
@@ -275,7 +278,9 @@ function MeetingStep({ task, meeting, p, readOnly, client, onSend, onCompleteNoE
             </div>
           : isDone
             ? <div className="vfo-stepchips" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                <StatusPill status={p.status} color={statusColor} />
+                {p.status === 'Complete' || p.status === 'Completed'
+                  ? <StatusPill status={p.status} color={statusColor} />
+                  : <SentEmailAnswer status={p.status} color={readable(statusColor)} emails={sentEmails} />}
                 {canReschedule && <button onClick={openReschedule} disabled={!!pending} style={btnState(btnStep, !!pending)}>Reschedule</button>}
                 {!readOnly && resend}
               </div>
@@ -455,6 +460,16 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState({})
   const [expanded, setExpanded] = useState({})
+  // Email history: { <task_id>: [{ id, subject, status, at }] }, loaded with the track
+  // so a step's answer is a button from the first paint. Admins only for now.
+  const [stepEmails, setStepEmails] = useState({})
+  const loadStepEmails = () => readOnly
+    ? Promise.resolve({ steps: {} })
+    : callApi('emails_for_steps', { client_id: clientId }).catch(err => { console.error(err); return { steps: {} } })
+  async function reloadStepEmails() {
+    const res = await loadStepEmails()
+    setStepEmails(res?.steps || {})
+  }
 
   // Re-send client emails (2026-12-22, utils/client-email-resend.ts on the backend):
   // admins only. A member's view is readOnly, and a tax planner or a mirrored member
@@ -474,7 +489,7 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
   })
   const resendButton = (emailKey) => {
     const option = resendOpts.byKey(emailKey)
-    return option ? <ResendEmailButton option={option} resend={resendOpts.resend} onDone={async () => { await reloadEngagement(); resendOpts.reload() }} /> : null
+    return option ? <ResendEmailButton option={option} resend={resendOpts.resend} onDone={async () => { await reloadEngagement(); resendOpts.reload(); reloadStepEmails() }} /> : null
   }
 
   const snapKey = `pfttrack:${clientId}:${programId ?? ''}`
@@ -483,7 +498,7 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
   useLayoutEffect(() => {
     const snap = getLastSeen(snapKey)
     if (snap) {
-      applyTrack(snap.trackData, snap.progressData, snap.engData)
+      applyTrack(snap.trackData, snap.progressData, snap.engData, snap.emailData)
       setLoading(false)
     }
     loadTrack(!!snap)
@@ -492,20 +507,22 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
   async function loadTrack(quiet = false) {
     if (quiet !== true) setLoading(true)
     try {
-      const [trackData, progressData, engData] = await Promise.all([
+      const [trackData, progressData, engData, emailData] = await Promise.all([
         loadCachedAction('msm_load_client_track', { program_id: programId, track_type: 'partnership_fast_track' }),
         callApi('msm_load_client_progress', { client_id: clientId }),
         callApi('pft_load_engagement', { client_id: clientId }),
+        loadStepEmails(),
       ])
-      applyTrack(trackData, progressData, engData)
-      setLastSeen(snapKey, { trackData, progressData, engData })
+      applyTrack(trackData, progressData, engData, emailData)
+      setLastSeen(snapKey, { trackData, progressData, engData, emailData })
     } catch (err) { console.error(err) }
     finally { setLoading(false) }
   }
 
-  function applyTrack(trackData, progressData, engData) {
+  function applyTrack(trackData, progressData, engData, emailData) {
     const loadedPhases = trackData.phases || []
     setPhases(loadedPhases)
+    setStepEmails(emailData?.steps || {})
     const prog = {}
     ;(progressData.progress || []).forEach(p => { prog[p.task_id] = p })
     setProgress(prog)
@@ -554,6 +571,7 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
     const notes = decision === 'confirm_date' ? [date, time, tz].filter(Boolean).join(' ') : null
     const today = new Date().toISOString().split('T')[0]
     setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status, completed_date: today, notes } }))
+    reloadStepEmails()
     // Meeting 2's email makes the engagement row (and its discovery link) on first send.
     if (meeting === 2) await reloadEngagement()
   }
@@ -699,7 +717,7 @@ function PFTEngagementTrack({ clientId, programId, client, readOnly = false, mem
     const mNum = meetingNumber(task.name)
     if (mNum) {
       if (mNum === 3 && gateStatus !== 'Yes') return null
-      const step = <MeetingStep task={task} meeting={mNum} p={p} readOnly={readOnly} client={client} onSend={(decision, d, t, z, r, resched) => handleMeetingSend(task, mNum, decision, d, t, z, r, resched)} onCompleteNoEmail={() => saveTask(task.id, 'Complete', p.completed_date)} onDate={(d) => saveTask(task.id, p.status, d)} resend={<>{resendButton(`pft_meeting${mNum}_confirm`)}{resendButton(`pft_meeting${mNum}_declined`)}</>} />
+      const step = <MeetingStep task={task} meeting={mNum} p={p} readOnly={readOnly} client={client} onSend={(decision, d, t, z, r, resched) => handleMeetingSend(task, mNum, decision, d, t, z, r, resched)} onCompleteNoEmail={() => saveTask(task.id, 'Complete', p.completed_date)} onDate={(d) => saveTask(task.id, p.status, d)} resend={<>{resendButton(`pft_meeting${mNum}_confirm`)}{resendButton(`pft_meeting${mNum}_declined`)}</>} sentEmails={stepEmails[task.id] || stepEmails[String(task.id)]} />
       if (mNum === 2) {
         return <div key={task.id}>{step}<DiscoveryViewer eng={eng} readOnly={readOnly} client={client} onAck={applyStallAck} /></div>
       }

@@ -11,6 +11,7 @@ import MemberPortalAccessCard from '../components/member/MemberPortalAccessCard'
 import ClientConnectedMembersCard from '../components/shared/ClientConnectedMembersCard'
 import MemberCIQ from '../components/shared/MemberCIQ'
 import ClientPaymentsTab from '../components/payments/ClientPaymentsTab'
+import EmailHistory, { EmailHistorySkeleton } from '../components/shared/EmailHistory'
 import PFTEngagementTrack from '../components/admin/pft/PFTEngagementTrack'
 import TaxPrioritiesTab from '../components/admin/tax/TaxPrioritiesTab'
 import PaymentContinuationTab from '../components/admin/migration/PaymentContinuationTab'
@@ -323,7 +324,7 @@ export default function ClientDetail() {
     }
     const profile = isMember
       ? ['home', 'ciq', 'vault']
-      : ['home', 'details', 'vault', ...(client?.member_number ? ['ciq'] : []), 'payments', 'settings', ...(session?.is_superadmin ? ['continuation'] : [])]
+      : ['home', 'details', 'vault', ...(client?.member_number ? ['ciq'] : []), 'payments', 'emails', 'settings', ...(session?.is_superadmin ? ['continuation'] : [])]
     if (prog?.name === 'Partnership Fast Track') return [...profile, 'pft']
     if (prog?.name === TAILORED) return [...profile, 'tailored']
     if (prog?.name === 'VFO Tax Planning') return [...profile, 'tax']
@@ -477,7 +478,7 @@ export default function ClientDetail() {
                     {!tier1Own && <button style={tabStyle(activeTab === 'ciq')} onClick={() => setActiveTab('ciq')}>CIQ</button>}
                     <button style={tabStyle(activeTab === 'vault')} onClick={() => setActiveTab('vault')}>Vault</button>
                   </>
-                : <ClientTabDropdown label="Profile" isActive={activeTab === 'home' || activeTab === 'details' || activeTab === 'vault' || activeTab === 'ciq' || activeTab === 'payments' || activeTab === 'settings' || activeTab === 'continuation'} options={[{key:'home',label:'Profile'},{key:'details',label:'Edit Profile'},{key:'vault',label:'Vault'},...(client?.member_number ? [{key:'ciq',label:'CIQ'}] : []),{key:'payments',label:'Payments'},{key:'settings',label:'Settings'},...(session?.is_superadmin ? [{key:'continuation',label:'Payment Continuation'}] : [])]} onSelect={handleTabSelect} />
+                : <ClientTabDropdown label="Profile" isActive={activeTab === 'home' || activeTab === 'details' || activeTab === 'vault' || activeTab === 'ciq' || activeTab === 'payments' || activeTab === 'emails' || activeTab === 'settings' || activeTab === 'continuation'} options={[{key:'home',label:'Profile'},{key:'details',label:'Edit Profile'},{key:'vault',label:'Vault'},...(client?.member_number ? [{key:'ciq',label:'CIQ'}] : []),{key:'payments',label:'Payments'},{key:'emails',label:'Emails'},{key:'settings',label:'Settings'},...(session?.is_superadmin ? [{key:'continuation',label:'Payment Continuation'}] : [])]} onSelect={handleTabSelect} />
               }
               {/* A client in no program (Client Overview > Unassigned) gets only the
                   Profile menu - no program tabs until an admin adds it to one. */}
@@ -556,6 +557,7 @@ export default function ClientDetail() {
                 and never share / delete / request-docs / drag-to-move. */}
             {activeTab === 'vault' && (isAdmin || isPlanner || isMember) && <ClientVaultTab clientId={parseInt(clientId)} sectionStyle={sectionStyle} specialists={specialists} readOnly={isPlanner || isMirror || tier1Own} allowUpload={isPlanner || (isMirror && mirror.can_upload === true)} memberMode={isMember} clientRef={client?.client_ref} recipientName={`${client?.first_name || ''} ${client?.last_name || ''}`.trim() || undefined} recipientFirst={client?.first_name || undefined} />}
             {activeTab === 'payments' && isAdmin && <ClientPaymentsTab clientId={parseInt(clientId)} sectionStyle={sectionStyle} />}
+            {activeTab === 'emails' && isAdmin && <EmailHistory scope="client" clientId={parseInt(clientId)} />}
             {activeTab === 'settings' && isAdmin && (
               <ProfileCard icon="lock" title="Client Login" sub="Send a setup email so this client can create their own portal passcode.">
                 <SendSetupEmailButton loginType="client" subjectId={parseInt(clientId)} hint="Emails them a secure link. The client sets their own passcode." />
@@ -1189,5 +1191,6 @@ function ClientTabSkeleton({ tab, readOnly, planner, openPlan, sectionStyle }) {
   if (tab === 'ciq') return <CiqListSkeleton single />
   if (tab === 'vault') return <VaultSectionsSkeleton sections={3} />
   if (tab === 'payments') return <div style={sectionStyle}><PaymentsTabSkeleton /></div>
+  if (tab === 'emails') return <EmailHistorySkeleton />
   return <ClientProfileTabSkeleton />
 }

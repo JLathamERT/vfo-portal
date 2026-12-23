@@ -6,6 +6,7 @@ import MemberCIQ from '../shared/MemberCIQ'
 import MemberShowroom from '../member/MemberShowroom'
 import MemberPaymentsTab from '../payments/MemberPaymentsTab'
 import MemberActivityTab from './MemberActivityTab'
+import EmailHistory from '../shared/EmailHistory'
 import MemberIntroductionsTab from './MemberIntroductionsTab'
 import MSMTracking from './MSMTracking'
 import AdvisorOnboarding from './AdvisorOnboarding'
@@ -587,7 +588,7 @@ function MemberDirectoryView({
             const showroomOpts = ['showroom', 'specialists', 'website'].filter(k => labelOf[k]).map(key => ({ key, label: labelOf[key] }))
             return (
               <>
-                <FeatureTabDropdown label="Profile" isActive={['profile_details','profile_edit','profile_introductions','profile_history','profile_payments','profile_activity','settings'].includes(memberFeatureTab)} options={[{key:'profile_details',label:'Profile'},{key:'profile_edit',label:'Edit Profile'},{key:'profile_introductions',label:'Introductions'},{key:'profile_history',label:'Type History'},{key:'profile_payments',label:'Payments'},{key:'profile_activity',label:'Activity'},{key:'settings',label:'Settings'}]} onSelect={go} onLabelClick={() => go('profile_details')} />
+                <FeatureTabDropdown label="Profile" isActive={['profile_details','profile_edit','profile_introductions','profile_history','profile_payments','profile_activity','profile_emails','settings'].includes(memberFeatureTab)} options={[{key:'profile_details',label:'Profile'},{key:'profile_edit',label:'Edit Profile'},{key:'profile_introductions',label:'Introductions'},{key:'profile_history',label:'Type History'},{key:'profile_payments',label:'Payments'},{key:'profile_activity',label:'Activity'},{key:'profile_emails',label:'Emails'},{key:'settings',label:'Settings'}]} onSelect={go} onLabelClick={() => go('profile_details')} />
                 <button style={pill(memberFeatureTab === 'vault')} onClick={() => go('vault')}>Vault</button>
                 <FeatureTabDropdown label="Programs" isActive={msmOptions.map(o => o.key).includes(memberFeatureTab)} options={msmOptions} onSelect={go} onLabelClick={() => go('msm_meetings')} />
                 {showroomOpts.length > 1
@@ -602,6 +603,7 @@ function MemberDirectoryView({
           {['profile_details','profile_edit','profile_history'].includes(memberFeatureTab) && <MemberProfile member={selectedMember} allMembers={allMembers} onDataChange={onDataChange} activeSection={memberFeatureTab} hiddenFields={hiddenFields} typeOptionsOverride={showModel ? null : typeOptions} onOpenMember={onOpenMember} memberConnections={memberConnections} onSaved={() => { setMemberFeatureTab('profile_details'); sessionStorage.setItem(featureTabKey, 'profile_details'); window.scrollTo(0, 0) }} />}
           {memberFeatureTab === 'profile_payments' && <MemberPaymentsTab member={selectedMember} />}
           {memberFeatureTab === 'profile_activity' && <MemberActivityTab member={selectedMember} />}
+          {memberFeatureTab === 'profile_emails' && <EmailHistory scope="member" memberNumber={selectedMember?.plugin_member_number} />}
           {memberFeatureTab === 'profile_introductions' && <MemberIntroductionsTab member={selectedMember} />}
           {['msm_meetings','msm_clients','msm_program_holistic','msm_program_partnership','msm_program_tailored','msm_program_tax','msm_program_coaching','msm_program_standard'].includes(memberFeatureTab) && <MSMTracking member={selectedMember} activeSection={memberFeatureTab} onDataChange={onDataChange} bypassEnableGate={msmBypassEnableGate} allowedProgramKeys={msmAllowedPrograms} />}          {memberFeatureTab === 'specialists' && <MemberSpecialists member={selectedMember} allExperts={allExperts} allExclusionMap={allExclusionMap} ecoMap={ecoMap} onDataChange={onDataChange} />}
           {memberFeatureTab === 'showroom' && <MemberShowroom experts={allExperts} exclusions={allExclusionMap[selectedMember.plugin_member_number] || []} ecoMap={ecoMap} showMemberServices showRevenueShare showVault showAccredited />}
