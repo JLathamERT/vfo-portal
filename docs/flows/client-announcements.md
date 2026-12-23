@@ -22,7 +22,7 @@ The screen lists everyone with a tick box. Unticking someone leaves them out of 
 
 - An `email_templates` row under pipeline **`CLIENT_ANNOUNCEMENTS`**, one row per announcement (`template_name`, e.g. `HOLIDAY_2026`), edited in Email Templates → Client Announcements. Tokens: `[Client First]` (with greeting names) and `[Client Name]`. The subject ends " - [Client Name]" (`withSubjectName`).
 - It must be set to **Send**: on Draft the screen says so and both buttons are off, and the server refuses (409).
-- From the portal's usual mailbox (aipc@vfo-services.com); replies go there. The standard sign-off is added by the delivery layer (`deliverRaw`).
+- From the portal's usual mailbox (aipc@vfo-services.com); replies go there. The standard sign-off is added by the delivery layer (`deliverRaw`) unless the template signs off its own way: a sign-off element carrying `data-vfo-own-signoff` leaves the standard footer off (`utils/email-signature.ts`). The holiday email does: it ends "Warmest wishes," and a blue line "VFO Services Team: Tracy, Evan, Tray and Jake" (Tracy's ask, 2026-12-23).
 - **A picture** (the holiday graphic) is an `<img>` in the template body, 600 px wide (`width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;"`), loaded from the public Storage bucket **`email-images`**. Upload the file there in the Supabase dashboard (PNG or JPG, 1200 px wide, under 2 MB) and use its public URL. Keep any words that matter in the text too: some email apps hide pictures until the reader allows them.
 
 ## Sending
