@@ -26,13 +26,16 @@ import { statusPillStyle } from './statusColors'
 // (Portal Backlog's lanes, Ready to announce and Live).
 // `footer`: { [column key]: content } drawn as a tinted total row under the rows,
 // in the same columns, never sorted (the Tax Planner KPI case lists, 2026-12-14).
-export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, rowProps, dense = false, hideHeader = false, footer, style }) {
+// `presorted`: the rows already arrive in the header sort's order, sorted on the
+// server over more rows than are loaded (Email history, 2026-12-23); the header still
+// shows and changes `headerSort`, and the page reloads its rows from that.
+export default function ListTable({ columns, rows, rowKey, onRowClick, empty = 'Nothing matches the current filters.', minWidth, resetSortOn, headerSort, renderExpanded, rowProps, dense = false, hideHeader = false, footer, presorted = false, style }) {
   const own = useHeaderSort()
   const { sort, onSort, reset } = headerSort || own
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (resetSortOn !== undefined) reset() }, [resetSortOn])
   const sortable = Object.fromEntries(columns.filter(c => c.get).map(c => [c.key, { get: c.get, type: c.type }]))
-  const shown = sortByColumn(rows, sort, sortable)
+  const shown = presorted ? rows : sortByColumn(rows, sort, sortable)
   const grid = columns.map(c => c.width || '1fr').join(' ')
   const pad = dense ? '14px' : '18px'
   const cellAlign = c => (c.align === 'right' ? { justifySelf: 'end', textAlign: 'right' }

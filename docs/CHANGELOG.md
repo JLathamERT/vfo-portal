@@ -8,6 +8,23 @@
 
 ---
 
+## 2026-12-23 — Email history, Stage 1: a viewable copy of every email the portal sends, Sent Emails, and the mailbox check — by Paxton
+
+**Why.** Ian asked to see exactly which email a client was sent from a step, without searching Gmail or guessing which buttons and forms were in it (Portal Backlog #56). The spec ("Spec: Email history", Workbench, 2026-12-22) has four stages; this is Stage 1, admin only. The plan of record is [plans/email-history/README.md](plans/email-history/README.md), how it works [flows/email-history.md](flows/email-history.md).
+
+**What was built.**
+- **Saving.** The three senders (`draftGmail`, `gmailDraftFetch`, `deliverRaw`) read each message just before the Gmail write, add an `X-VFO-Email-Id` header, and save the copy once Gmail accepts it (`utils/portal-email-archive.ts`); `maybeSendDraft` marks it Sent. The copy is read before the test site's guard, so it keeps the intended recipients. Saving is wrapped so it can never stop or delay an email. The Partnership Fast Track meeting email records its step.
+- **Login emails are never saved** (Paxton, 2026-12-23, changing the spec's "saved without the code"): the two one-time codes, the passcode reset and the four login setup emails, by template and by subject. Any `/set-password?` or `/member-setup?` link is removed before saving; the two client portal welcome emails keep their text.
+- **Tables** `portal_emails`, `portal_email_people` (filing by person, `ambiguous` when an address is shared: 31 such addresses on live), `portal_email_sync`, all RLS deny-all; the service-role function `portal_email_people_for`; the private bucket `sent-emails`; the switch `email_history`, Off, for Stage 4.
+- **Reading, admin only:** `emails_for_steps`, `email_open` (cleaned, links switched off with "Goes to: site/page" and no query string sent to the browser, drawn in Gmail's reading style), `email_pdf` (made on the click, never stored, `renderHtmlToPdfQuiet` so a failure shows the person an error instead of belling Jake), `email_attachment` (5-minute signed link), `emails_list` (sorted, searched and filtered on the server, 100 a page).
+- **Screens:** the Partnership Fast Track meeting step's answer opens the email, or a list with Latest when it sent more than once (`SentEmailAnswer`, `EmailViewer`); Profile ▾ Emails on a member and on a client; More ▾ **Sent Emails** (All, No match, Drafts). `ListTable` gained `presorted` for a list the server sorts.
+- **The mailbox check** `automation_EMAILS_sync` (service-role, every 5 minutes from migration `20261223160000`): new Sent mail by Gmail history (drafts sent from Gmail marked Sent with what was actually sent, hand-typed mail saved, files copied into `sent-emails`), deleted drafts marked Discarded, unmatched mail re-filed hourly, one bell to Jake after an hour of failures (rule `FAILURE_email_delivery`, cleared on recovery). `getGmailAccessToken` gained `quiet`.
+- `api.js`: `email_pdf` gets 45 s; `emails_for_steps`, `email_open` and `email_attachment` count as reads. The test site's full Reset also empties `sent-emails`. Action count 819 → 825.
+
+**Tested on the test site** (`vfo-admin-api-paxton` v60 to v66, Paxton): a Meeting 2 confirmation saved with its intended To / Cc / Bcc and its step, filed under the client and two members; the step button, the two-email list with Latest, links off, Download PDF; Profile ▾ Emails on both, sorting, search, filters, Sent Emails' three tabs; a hand-typed email with a PDF saved, filed and its file copied, one to an outside address under No match, and a second check run with no duplicates. The check was run by hand (the scheduled job calls the shared backend, which gets it only on merge). Not exercised: "Show more" past 100 rows, a draft sent or deleted in Gmail (the test site sends every draft at once), the hour-long failure bell, the hourly re-file finding a new match, and a login email (none was sent after the change).
+
+**Not in this release.** The scheduled job (`20261223160000_email_sync_job.sql`) goes on the test site after the merge and on live at the release. Stages 2 to 4: the other trackers, the old-mail import, the member and client pages.
+
 ## 2026-12-23 — Client Announcements: one email to every active client, one copy each, and Automation & Config in three entries — by Jake
 
 **Why.** Tracy asked to send every VFO Services client an end-of-year thank-you, with a graphic from Taylor, and asked whether it could go by Bcc. Jake wanted it sent so no client could see another's address, from the usual aipc mailbox, to active clients only, with no Cc to the member (Portal Backlog #112).

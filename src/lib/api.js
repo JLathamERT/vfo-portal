@@ -70,6 +70,9 @@ const LONG_TIMEOUT_ACTIONS = {
   // deleting one asks IAG to cancel it first. WRITES: never auto-retried.
   specialist_revenue_send_request: 45000,
   specialist_revenue_delete_request: 30000,
+  // Email history's Download PDF: a render at html2pdf.app with its own spaced retries.
+  // Writes nothing (the PDF is never stored).
+  email_pdf: 45000,
 }
 // tax_direct_* are the member-callable twins of automation_TAX_* (unit 2 phase
 // 5) and chain the same external services, so they share the slow-write tier.
@@ -84,10 +87,12 @@ function timeoutFor(action) {
 // naming conventions (load_*, *_load_*, *_load) or appears in the explicit list
 // below. Read actions are safe to auto-retry on timeout because re-running them
 // has no server-side side effects.
+// Email history (2026-12-23): the saved-email reads (email_pdf is slow and stays out).
+const EMAIL_HISTORY_READS = new Set(['emails_for_steps', 'email_open', 'email_attachment'])
 function isReadAction(action) {
   if (!action) return false
   if (/^load_|_load(_|$)/.test(action)) return true
-  return action === 'vault_list'
+  return action === 'vault_list' || EMAIL_HISTORY_READS.has(action)
 }
 
 // Login actions return 401 on bad credentials — that's a wrong-password, NOT an

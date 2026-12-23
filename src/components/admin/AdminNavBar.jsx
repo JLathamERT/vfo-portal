@@ -303,6 +303,8 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
     { key: 'more_diag', options: [{ key: '__tax_diagnostics', label: 'Tax Diagnostics' }] },
     { key: 'more_vfocert', options: [{ key: '__vfo_certified', label: 'VFO Certified Nominations' }] },
     { key: 'more_faq', options: [{ key: '__faq_editor', label: 'FAQ Editor' }] },
+    // Email history (2026-12-23, #56): every email the portal saved.
+    { key: 'more_sent', options: [{ key: '__sent_emails', label: 'Sent Emails' }] },
     { key: 'more_backlog', options: [{ key: '__portal_backlog', label: 'Portal Backlog' }] },
     ...(canSeeTab('feature_switches') ? [{ key: 'more_switches', options: [{ key: '__feature_switches', label: 'Feature Switches' }] }] : []),
     ...(canSeeTab('automation') ? [{

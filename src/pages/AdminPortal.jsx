@@ -17,6 +17,7 @@ import TaxDiagnosticsPanel from '../components/admin/TaxDiagnosticsPanel'
 import SdpAtsgPanel from '../components/sdp-atsg/SdpAtsgPanel'
 import CompanyAccountsPage from '../components/admin/companyAccounts/CompanyAccountsPage'
 import PortalBacklogPanel from '../components/admin/PortalBacklogPanel'
+import SentEmailsPage from '../components/admin/SentEmailsPage'
 import VfoCertifiedNominations from '../components/admin/VfoCertifiedNominations'
 import AdminEditor from '../components/admin/AdminEditor'
 import AdminSettings from '../components/admin/AdminSettings'
@@ -507,6 +508,14 @@ export default function AdminPortal() {
     setShowSettings(false)
   }
 
+  function selectSentEmails() {
+    setActiveTab('sent_emails')
+    sessionStorage.setItem('adminActiveTab', 'sent_emails')
+    setNavClickCount(c => c + 1)
+    setShowEditor(false)
+    setShowSettings(false)
+  }
+
   function selectPortalBacklog() {
     setActiveTab('portal_backlog')
     sessionStorage.setItem('adminActiveTab', 'portal_backlog')
@@ -600,6 +609,7 @@ export default function AdminPortal() {
     if (tab === 'tax_diagnostics') return selectTaxDiagnostics()
     if (tab === 'sdp_atsg') return selectSdpAtsg()
     if (tab === 'portal_backlog') return selectPortalBacklog()
+    if (tab === 'sent_emails') return selectSentEmails()
     if (tab === 'vfo_certified') return selectVfoCertified()
     if (tab === 'leaderboards') return selectLeaderboards()
     if (tab === 'company_accounts') return selectCompanyAccounts()
@@ -714,6 +724,9 @@ export default function AdminPortal() {
           )}
           {activeTab === 'vfo_certified' && (
             <VfoCertifiedNominations key={`cert-${navClickCount}`} session={session} link={certLink} onLinkUsed={() => setCertLink(null)} />
+          )}
+          {activeTab === 'sent_emails' && (
+            <SentEmailsPage key={`sent-${navClickCount}`} />
           )}
           {activeTab === 'portal_backlog' && (
             <PortalBacklogPanel link={backlogLink} onLinkUsed={() => setBacklogLink(null)} />

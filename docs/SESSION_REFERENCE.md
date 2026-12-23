@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-23 → 8 + 811 = **819**)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-23 → 8 + 817 = **825**)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -78,8 +78,6 @@ gh issue list --repo JLathamERT/vfo-edge-functions --state open --search "<area>
 ```
 
 Labels: `owed` a job to do · `watch` waits on a real event · `parked` don't fix without fresh approval · `decision` needs a person's call · `needs-check` not proven either way · `money` · `security` · `website` · `backend` · `from-hub` moved from here.
-
-**Feature switches** (`portal_feature_flags`): every key, who it gates and where it stands → [flows/feature-switches.md](flows/feature-switches.md).
 
 **ACCESS LISTS — read the code, never a list of names here.** `isTaxAdmin` / `TAX_VIEWERS` → `constants/tax-access.ts` · `isErtManager` / `ERT_MANAGERS` → `constants/ert-access.ts` (**deliberately a separate list — widening TAX_VIEWERS must not widen ERT**) · the two-human add-member gate → `src/components/admin/MembersPanel.jsx` `canAddMembers` (frontend-only, #353) · sales-team names → `constants/onboarding-team.ts`. Code is authoritative; these lists change without a doc edit.
 
@@ -179,6 +177,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | **Feature switches** (`portal_feature_flags`): every key, what it gates, how it is flipped | [flows/feature-switches.md](flows/feature-switches.md) |
 | **Re-send client emails** — the *Re-send email* button, `RESEND_MAP`, MAP 1 Re-send agreement; change a mapped email only in its shared sender (#858) *(v: 2026-12-22)* | [flows/client-email-resend.md](flows/client-email-resend.md) |
 | **Client Announcements** (email every active client) | [flows/client-announcements.md](flows/client-announcements.md) |
+| **Email history** — saved emails, Sent Emails, the mailbox check *(v: 2026-12-23)* | [flows/email-history.md](flows/email-history.md) |
 | `api.js`, orchestration, caching, timeouts | [architecture/06-orchestration-files.md](architecture/06-orchestration-files.md) |
 | Tax pipeline (**any** step, incl. the **Rapid Route**, the **Feature Switches** `portal_licensing` / `tpom_additional_benefits` / `tax_reminders` … | [flows/tax-planning.md](flows/tax-planning.md) · plan status, Re-engage, form picker: [flows/tax-plan-status.md](flows/tax-plan-status.md) |
 | **The public VFO Tax Diagnostic** (`/tax-diagnostic`, **pay-first since 2026-09-30** — auto-approve, a lead's Confirm / Deny + refund, Dismiss, the admin Tax Diagnostics page (tabs … | [flows/tax-intake.md](flows/tax-intake.md) · plan of record [plans/direct-tax-planning/README.md](plans/direct-tax-planning/README.md) |
