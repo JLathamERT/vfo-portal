@@ -25,6 +25,11 @@ const LONG_TIMEOUT_ACTIONS = {
   // Change status on a tax plan (2026-11-23): sends the client's email before it
   // answers. A WRITE, never auto-retried.
   tax_plan_status_set: 60000,
+  // Re-send client emails (2026-12-22): an agreement re-send asks BoldSign for a fresh
+  // signing link (up to five tries) before the email goes. A WRITE, never auto-retried;
+  // a second press inside two minutes is refused by the server.
+  client_email_resend: 60000,
+  tax_direct_email_resend: 60000,
   // The test site's resets: a WRITE, never auto-retried. Pressing again is safe.
   staging_reset_mine: 120000,
   staging_reset_all: 120000,

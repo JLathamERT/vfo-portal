@@ -356,3 +356,5 @@ Dispatched: `automation_PFT_meetingemail`/`_decisionemail`/**`_undecided`** + `p
 pages share), `components/admin/pft/DecisionQuestionRow.jsx` (a question + reply box), `components/admin/pft/PostMeetingDecision.jsx`
 (the Post Meeting Decision Email step + its history, both trackers since 2026-12-01). Tailored Route: `components/admin/pft/TailoredRouteTrack.jsx`, `pages/TailoredDecidePage.jsx`
 (`/tailored-decide`), `components/shared/accountantPrograms.js`. Nav: ClientDetail "Back to Accountants" restore + Phase-6 deep-link into Accountant Onboarding.
+
+**Re-send email (2026-12-22, switch `client_email_resend`).** Admins get a small *Re-send email* button on each client email a step sent while it is the current one (Partnership Fast Track and Tailored Route: the three meeting confirmations and their declines, the Post Meeting Decision email, the question reply and the decline after a No; a typed decline reason is saved in `client_email_reasons`). [client-email-resend.md](client-email-resend.md).

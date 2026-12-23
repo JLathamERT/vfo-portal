@@ -11,6 +11,8 @@ import Tag from '../../shared/Tag'
 import { AutoSteps, PhaseCard, StepAnswer, StepChevron, StepRow, stepSelect, SubStepRow, TrackEmpty, TrackHero } from '../../shared/TrackKit'
 import { btnState, btnStep, stepChoice, stepSend, stepStop } from '../../shared/buttonStyles'
 import Map1PricingSplitCard from './Map1PricingSplitCard'
+import AgreementResend from '../tax/AgreementResend'
+import ResendEmailButton, { useResendOptions } from '../../shared/ResendEmailButton'
 import StepDate from '../../shared/StepDate'
 import StepEmailsChip from '../../shared/StepEmailsChip'
 import { readable } from '../../shared/readableColor'
@@ -65,7 +67,7 @@ const parseSlotNotes = (s) => {
 // "date not confirmed", and "declined". Drafts the email via the backend, then
 // records the task status. `meeting` is 'pip1' or 'followup'. Self-contained so
 // its date/time inputs keep state across parent re-renders.
-function PipConfirmStep({ clientId, task, p, meeting, readOnly, onDone, emailCtx }) {
+function PipConfirmStep({ clientId, task, p, meeting, readOnly, onDone, emailCtx, resendControl = null }) {
   const [showDate, setShowDate] = useState(false)
   const [rescheduling, setRescheduling] = useState(false)
   const [date, setDate] = useState('')
@@ -132,6 +134,7 @@ function PipConfirmStep({ clientId, task, p, meeting, readOnly, onDone, emailCtx
           : <div className="vfo-stepchips" style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
               <StepAnswer color={readable(statusColor)}>{p.status}</StepAnswer>
               {!readOnly && <button onClick={openReschedule} style={btnStep}>Reschedule</button>}
+              {resendControl}
             </div>
         : readOnly
           ? null
@@ -162,6 +165,26 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
   const [togglingStatus, setTogglingStatus] = useState(false)
   const navigate = useNavigate()
   const isPhone = useIsPhone()
+  // Re-send client emails (2026-12-22, utils/client-email-resend.ts on the backend):
+  // admins only (a member's view is readOnly, a mirror always is, and tax planners
+  // never reach this tab). The server says which emails can be re-sent now, so a row
+  // draws a button only for what it returns. The case is the pipeline_map1 row.
+  const resendOpts = useResendOptions({
+    scope: 'map1', scopeId: clientId, enabled: !readOnly && !mirror,
+    refreshKey: [
+      pipelineData?.c13_decision, pipelineData?.c14_email_sent, pipelineData?.c14_email_sent_at, pipelineData?.c15_token, pipelineData?.c15_final_decision,
+      Array.isArray(pipelineData?.undecided_questions) ? pipelineData.undecided_questions.length : 0,
+      pipelineData?.c16_sent, pipelineData?.boldsign_doc_id, pipelineData?.c17_followup_sent_date, pipelineData?.c17_client_signed,
+      pipelineData?.checkout_token, pipelineData?.pay1_email_sent_at, pipelineData?.pay1_status, pipelineData?.payment_method_type, pipelineData?.status,
+      pipelineData?.confirmation_status, pipelineData?.invoice_email_sent_at, pipelineData?.rec1_status, pipelineData?.c15_final_decision_at,
+      // A meeting confirmation goes once its presentation step is answered.
+      Object.values(progress).map(r => `${r?.status || ''}:${r?.completed_date || ''}`).join(','),
+    ].join('|'),
+  })
+  const resendButton = (emailKey) => {
+    const option = resendOpts.byKey(emailKey)
+    return option ? <ResendEmailButton option={option} resend={resendOpts.resend} onDone={async () => { await refreshAfterResend(); resendOpts.reload() }} /> : null
+  }
 
   const snapKey = `map1track:${clientId}:${programId ?? ''}:${readOnly ? 'member' : 'admin'}`
 
@@ -202,6 +225,22 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
       setLastSeen(snapKey, { trackData, progressData, clientRow, pipelineLoaded })
     } catch (err) { console.error(err) }
     finally { setLoading(false) }
+  }
+
+  // After a re-send or the PIP Follow Up decision: the row and the step statuses again
+  // (a re-send can move a step's date), without loadTrack's skeleton or its re-expanding
+  // of the phases.
+  async function refreshAfterResend() {
+    try {
+      const [progressData, pData] = await Promise.all([
+        callApi('msm_load_client_progress', { client_id: clientId }),
+        callApi('automation_load_pipeline_data', { table_name: 'pipeline_map1' }),
+      ])
+      const prog = {}
+      ;(progressData.progress || []).forEach(p => { prog[p.task_id] = p })
+      setProgress(prog)
+      applyPipeline((pData.rows || []).find(r => r.client_id === clientId) || null)
+    } catch (err) { console.error('MAP 1 refresh after re-send failed:', err) }
   }
 
   function applyPipeline(clientRow) {
@@ -524,6 +563,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                     'Engagement agreement created and sent for signing': [
                       { name: 'CONTRACT_agreementsent|Yes', when: 'Sent automatically when the decision is Yes' },
                       { name: 'CONTRACT_signing_reminder', when: 'Automatic reminder if unsigned (2 business days)' },
+                      { name: 'CONTRACT_agreement_resent', when: 'Re-send agreement: the first one expired, was declined or was withdrawn' },
                     ],
                     'Engagement agreement signed by CEO': [
                       { name: 'CONTRACT_ceocountersign|Yes', when: 'Automatic — asks the CEO to countersign' },
@@ -562,7 +602,8 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                   // pass a string to override the tag text (bank verification).
                   // Mirrors AutoRow in AdvisorOnboarding.jsx — orange dot + orange
                   // tag instead of "Not completed".
-                  const autoStep = (label, done = false, tag = null, na = false, at = null, pending = false) => {
+                  // `control`: a small button in the row's control slot, beside the date (Re-send email).
+                  const autoStep = (label, done = false, tag = null, na = false, at = null, pending = false, control = null) => {
                     const emailTpls = STEP_EMAIL_TPLS[label]
                     const showPending = !done && !na && !!pending
                     return (
@@ -577,6 +618,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                           ? <Tag color="#e06717">{typeof pending === 'string' ? pending : 'Bank payment clearing'}</Tag>
                           : na ? <StepAnswer>N/A</StepAnswer>
                           : done && tag ? <StepAnswer>{tag}</StepAnswer> : null}
+                        {control}
                       </SubStepRow>
                     )
                   }
@@ -597,6 +639,13 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                     </>
                   ) : null
 
+                  // Re-send agreement (2026-12-22): a new BoldSign agreement once the one out can
+                  // no longer be signed. Admins only; its status action answers null while the
+                  // client_email_resend switch is off, so nothing shows then.
+                  const agreementResend = (!readOnly && !mirror) ? (
+                    <AgreementResend row={pipelineData} sentField="c16_sent" signedField="c17_client_signed" statusAction="map1_agreement_status_load" statusBody={{ client_id: clientId }} sendAction="automation_CONTRACT_sendagreement" sendBody={{ client_id: clientId }} onSent={() => loadTrack(true)} />
+                  ) : null
+
                   // Revenue share is N/A when member share is set to $0 (member gets
                   // no share). Applies to both regular + member-paid pipelines.
                   const isZeroShare = (v) => parseFloat(String(v ?? '').replace(/[$,]/g, '')) === 0
@@ -611,22 +660,23 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                         <StepAnswer color={readable(decisionColor)}>{decisionLabel}</StepAnswer>
                       </div>
 
-                      {pipDecision === 'No' && autoStep('Decline email sent to client')}
+                      {pipDecision === 'No' && autoStep('Decline email sent to client', pipelineData?.c14_email_sent === 'Yes', null, false, pipelineData?.c14_email_sent_at, false, resendButton('map1_decision_no'))}
 
                       {pipDecision === 'Yes' && (() => {
                         const pd = pd_yes
                         return (
                           <>
-                            {autoStep('Engagement agreement created and sent for signing', pd?.c16_sent === 'Yes', null, false, pd?.c17_followup_sent_date)}
+                            {autoStep('Engagement agreement created and sent for signing', pd?.c16_sent === 'Yes', null, false, pd?.c17_followup_sent_date, false, resendButton('map1_agreement'))}
+                            {agreementResend}
                             {reminderStep(pd?.c17_reminder_sent_at)}
                             {pfNotifiedStep('c17', pd?.c17_pf_notified_at, pd?.c17_pf_ack_at)}
                             {autoStep('Engagement agreement signed', pd?.c17_client_signed === 'Yes')}
                             {autoStep('Engagement agreement signed by CEO', pd?.c18_ceo_signed === 'Yes')}
-                            {autoStep('Payment link sent (ACH or Card choice)', !!pd?.pay1_email_sent_at || !!pd?.pay1_status, null, false, pd?.pay1_email_sent_at)}
+                            {autoStep('Payment link sent (ACH or Card choice)', !!pd?.pay1_email_sent_at || !!pd?.pay1_status, null, false, pd?.pay1_email_sent_at, false, resendButton('map1_payment_link'))}
                             {reminderStep(pd?.pay1_reminder_sent_at)}
                             {pfNotifiedStep('pay1', pd?.pay1_pf_notified_at, pd?.pay1_pf_ack_at)}
-                            {autoStep('Payment collected', pd?.pay1_status === 'succeeded', !mirror && pd?.pay1_status && pd?.payment_method_type ? pd.payment_method_type.toUpperCase() : null, false, pd?.pay1_date, pay1Pending(pd))}
-                            {autoStep('Invoice and receipt created and emailed to client', !!pd?.invoice_number, null, false, pd?.invoice_email_sent_at)}
+                            {autoStep('Payment collected', pd?.pay1_status === 'succeeded', !mirror && pd?.pay1_status && pd?.payment_method_type ? pd.payment_method_type.toUpperCase() : null, false, pd?.pay1_date, pay1Pending(pd), <>{resendButton('map1_check_instructions')}{resendButton('map1_payment_confirmation')}</>)}
+                            {autoStep('Invoice and receipt created and emailed to client', !!pd?.invoice_number, null, false, pd?.invoice_email_sent_at, false, resendButton('map1_first_invoice'))}
                             {!mirror && autoStep('Revenue share paid', ['Yes', 'Money Mapping', 'N/A — No Share Due'].includes(pd?.rec1_rev_paid), null, isZeroShare(pd?.member_share), pd?.rec1_rev_completed_at)}
                             {!mirror && autoStep('Member notified of revenue share', pd?.c24_email_sent === true, null, isZeroShare(pd?.member_share), pd?.c24_email_sent_at)}
                           </>
@@ -641,7 +691,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
 
                         return (
                           <>
-                            {autoStep('Decision email sent', emailSent, null, false, pd?.c14_email_sent_at)}
+                            {autoStep('Decision email sent', emailSent, null, false, pd?.c14_email_sent_at, false, resendButton('map1_decision_undecided'))}
                             {reminderStep(pd?.c14_reminder_sent_at)}
                             {pfNotifiedStep('c14', pd?.c14_pf_notified_at, pd?.c14_pf_ack_at)}
                             {autoStep('Client response received', !!finalDec, null, false, pd?.c15_final_decision_at)}
@@ -653,7 +703,7 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                                   </StepAnswer>
                                 </div>
 
-                                {finalDec === 'No' && autoStep('Decline email sent to client', true)}
+                                {finalDec === 'No' && autoStep('Decline email sent to client', true, null, false, pd?.c15_final_decision_at, false, resendButton('map1_final_no'))}
 
                                 {finalDec === 'Yes' && (
                                   <>
@@ -679,16 +729,17 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                                             <div style={{ display: 'flex', padding: '2px 0' }}><span style={{ fontSize: '11px', color: 'var(--vfo-muted)', width: '140px' }}>Payment plan</span><span style={{ fontSize: '11px', color: 'var(--vfo-ink-2)' }}>{pd?.payment_plan || '—'}</span></div>
                                           </div>
                                         )}
-                                        {autoStep('Engagement agreement created and sent for signing', pd?.c16_sent === 'Yes', null, false, pd?.c17_followup_sent_date)}
+                                        {autoStep('Engagement agreement created and sent for signing', pd?.c16_sent === 'Yes', null, false, pd?.c17_followup_sent_date, false, resendButton('map1_agreement'))}
+                                        {agreementResend}
                                         {reminderStep(pd?.c17_reminder_sent_at)}
                                         {pfNotifiedStep('c17', pd?.c17_pf_notified_at, pd?.c17_pf_ack_at)}
                                         {autoStep('Engagement agreement signed', pd?.c17_client_signed === 'Yes')}
                                         {autoStep('Engagement agreement signed by CEO', pd?.c18_ceo_signed === 'Yes')}
-                                        {autoStep('Payment link sent (ACH or Card choice)', !!pd?.pay1_email_sent_at || !!pd?.pay1_status, null, false, pd?.pay1_email_sent_at)}
+                                        {autoStep('Payment link sent (ACH or Card choice)', !!pd?.pay1_email_sent_at || !!pd?.pay1_status, null, false, pd?.pay1_email_sent_at, false, resendButton('map1_payment_link'))}
                                         {reminderStep(pd?.pay1_reminder_sent_at)}
                                         {pfNotifiedStep('pay1', pd?.pay1_pf_notified_at, pd?.pay1_pf_ack_at)}
-                                        {autoStep('Payment collected', pd?.pay1_status === 'succeeded', !mirror && pd?.pay1_status && pd?.payment_method_type ? pd.payment_method_type.toUpperCase() : null, false, pd?.pay1_date, pay1Pending(pd))}
-                                        {autoStep('Invoice and receipt created and emailed to client', !!pd?.invoice_number, null, false, pd?.invoice_email_sent_at)}
+                                        {autoStep('Payment collected', pd?.pay1_status === 'succeeded', !mirror && pd?.pay1_status && pd?.payment_method_type ? pd.payment_method_type.toUpperCase() : null, false, pd?.pay1_date, pay1Pending(pd), <>{resendButton('map1_check_instructions')}{resendButton('map1_payment_confirmation')}</>)}
+                                        {autoStep('Invoice and receipt created and emailed to client', !!pd?.invoice_number, null, false, pd?.invoice_email_sent_at, false, resendButton('map1_first_invoice'))}
                                         {!mirror && autoStep('Revenue share paid', ['Yes', 'Money Mapping', 'N/A — No Share Due'].includes(pd?.rec1_rev_paid), null, isZeroShare(pd?.member_share), pd?.rec1_rev_completed_at)}
                                         {!mirror && autoStep('Member notified of revenue share', pd?.c24_email_sent === true, null, isZeroShare(pd?.member_share), pd?.c24_email_sent_at)}
                                       </>
@@ -780,6 +831,9 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                       meeting={task.name === 'PIP Follow-up Confirmation Email' ? 'followup' : 'pip1'}
                       readOnly={readOnly}
                       emailCtx={emailCtx}
+                      resendControl={task.name === 'PIP Follow-up Confirmation Email'
+                        ? <>{resendButton('map1_pipfu_confirm')}{resendButton('map1_pipfu_declined')}</>
+                        : <>{resendButton('map1_pip1_confirm')}{resendButton('map1_pip1_declined')}</>}
                       onDone={(taskId, status, date) => setProgress(pr => ({ ...pr, [taskId]: { ...pr[taskId], task_id: taskId, status, completed_date: date } }))}
                     />
                   )
@@ -854,6 +908,9 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                             memberType={client?.member_type}
                             onSubmitted={(status, data) => {
                               setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status, completed_date: new Date().toISOString().split('T')[0], notes: JSON.stringify(data) } }))
+                              // The decision stamps the MAP 1 row (decision, email sent, stop):
+                              // reload it so the PC Admin rows and their Re-send buttons show now.
+                              refreshAfterResend()
                             }}
                           />
                         )}

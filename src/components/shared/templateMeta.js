@@ -27,6 +27,8 @@ export const TEMPLATE_META = {
     ['PIP1_reconfirmation|No', 'Client clicked "No" on the decision email — close-out confirmation', 'To: Client · Auto-Cc: Member + PF'],
     ['CONTRACT_agreementsent|Yes', 'Client said yes — congratulations email with the agreement signing link', 'To: Client · Auto-Cc: Member + PF'],
     mv('CONTRACT_agreementsent|Yes', 'Client said yes — congratulations email with the agreement signing link', 'To: Member · Auto-Cc: PF'),
+    ['CONTRACT_agreement_resent', 'Re-send agreement — the first one expired, was declined or was withdrawn', 'To: Client · Auto-Cc: Member + PF'],
+    mv('CONTRACT_agreement_resent', 'Re-send agreement — the first one expired, was declined or was withdrawn', 'To: Member · Auto-Cc: PF'),
     ['CONTRACT_ceocountersign|Yes', 'Internal — asks Anton (CEO) to countersign once the client has signed', 'To: Anton (CEO)'],
     ['CONTRACT_paymentemail|Yes', 'Sent as soon as the agreement is signed — link to make the first payment', 'To: Client'],
     mv('CONTRACT_paymentemail|Yes', 'Sent as soon as the agreement is signed — link to make the first payment', 'To: Member'),

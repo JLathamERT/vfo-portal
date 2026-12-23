@@ -204,3 +204,5 @@ Plus existing `msm_save_priority_task` was extended to persist `notes` (used to 
 - **No reminder cron** for stalled PIP payments. If a client never clicks `/pip-pay`, the link does not auto-resend. Could be added later if needed (would mirror MAP1's `_revshare_sweep` reminder ladder). **Still true as of 2026-08-24** — the held-payout pass added to the 02:00 MAP 1 sweep that day is a payout backstop for `Held - Member …` rows only; it sends nothing and chases nobody.
 - **No deep-link to a specific PIP meeting** via URL. `PipMeetingDetailSkeleton` exists but is currently unreachable (the parent only enters detail view by user click, which has all data in memory).
 - **Auto-complete trigger** for `pip_completed_date` — wired but currently only set on Phase 3 submit. There's no specific "meeting held" task that triggers it from Phase 2.
+
+**Re-send email (2026-12-22, switch `client_email_resend`).** Admins get a small *Re-send email* button on each client email a step sent while it is the current one (PIP: meeting confirmation, payment link, bank transfer confirmation, invoice + receipt). [client-email-resend.md](client-email-resend.md).

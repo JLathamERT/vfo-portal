@@ -8,6 +8,83 @@
 
 ---
 
+## 2026-12-22 — Re-send client emails: a Re-send email button on the client-email step a case is at, and MAP 1's Re-send agreement — by Paxton
+
+**Why.** Portal Backlog #20 (requested by Tracy, 2026-08-11). When a client lost or never got an email, the only fix was to redo the step or write the email by hand. The spec ("Spec: Re-send client emails", now [specs/client-email-resend.md](specs/client-email-resend.md) with build notes) asks for one small button on whichever client-email step a case is at, which sends the same email again and changes nothing else.
+
+**What changed.**
+- **Backend:**
+  - **The map:** `utils/client-email-resend.ts` is the one map (`RESEND_MAP`) of 53 emails:
+    - Tax: 25.
+    - MAP 1: 12.
+    - PIP: 4.
+    - MAP 4: 3.
+    - Partnership Fast Track and Tailored: 9.
+
+    For each email it says when it was sent, when it is out of date, whether it needs a live plan, how to send it, and how to restart its reminder ladder.
+  - **New actions:** `client_email_resend_options` / `client_email_resend` (ADMIN_ONLY), their Direct-member twins `tax_direct_email_resend_options` / `tax_direct_email_resend`, and `map1_agreement_status_load`. The action count goes from 811 to 816.
+  - **Shared senders:** about 40 handlers had their email's build-and-send code moved into an exported function, which the step and the re-send both call. The first send is meant to be byte-for-byte as before. A re-send never calls the step's action.
+  - **MAP 1 Re-send agreement:** `automation_CONTRACT_sendagreement` gained `resend: true`, copying Tax's 2026-11-25 Re-send agreement, with its own `CONTRACT_agreement_resent` email and member twin. Paxton approved the wording.
+  - **Saved reasons:** the TPOM declined, Deposit refunded and two PFT decline emails now save their typed reason in `client_email_reasons`.
+- **Database:**
+  - **`20261222120000`:** the `client_email_resend` switch (Off) and the `client_email_resends` table.
+  - **`20261222130000`:** the two MAP 1 templates.
+  - **`20261222170000`:** the `client_email_reasons` table.
+
+  Both tables use RLS deny-all. All three migrations are on the test site; they go on live at release.
+- **Website:**
+  - **The button:** `shared/ResendEmailButton.jsx` (the button, its pop-up and `useResendOptions`) appears in the Tax, MAP 1, PIP, MAP 4, PFT and Tailored trackers, and on a Direct member's own plan.
+  - **Agreements:** `AgreementResend.jsx` now takes its actions as props, so MAP 1 can use it.
+  - **Switch card:** a *Re-send client emails* card on Feature Switches.
+  - **MAP 1 rows:** "Decline email sent to client" now shows done after a No. The PIP Follow Up decision rows now refresh straight after Submit.
+
+**Built in five phases across two chats (Paxton):**
+1. The switch, table, button and the Tax agreement and payment link.
+2. The rest of Stage 1 Tax.
+3. Stage 1 MAP 1, PIP, MAP 4, PFT and Tailored, plus MAP 1's Re-send agreement.
+4. Stage 2: (a) Tax, with the reasons table; (b) MAP 1, PIP, MAP 4 and PFT.
+5. The acceptance list.
+
+**Decided along the way:**
+- A re-send rebuilds the email from the shared sender, never from a stored copy.
+- MAP 1 and PFT are keyed by the client id.
+- A stopped MAP 1 case or a client marked lost gets no link-email re-send and no Re-send agreement.
+- MAP 1's double-click guard is a lock row, not a new column.
+- The re-sent MAP 1 agreement email always uses the `agreementsent|Yes` wording.
+- A decline sent before this change has no saved reason, so it gets no button.
+- MAP 1's question reply and its later quarterly receipts are left out.
+
+**What broke and was fixed:**
+- **A review of first sends against `origin/main`** (read-only, by a helper agent) found two differences on the failure path, both fixed:
+  - The MAP 1 payment confirmation fetched two Gmail tokens. If the second fetch failed, Tracy's new-case email was skipped without an error.
+  - The Tax card retainer no longer stopped when it couldn't get a Gmail token.
+- **One difference was left on purpose:** if Google returns a malformed token response, the MAP 1 invoice step now reports success. Nothing is saved either way.
+- **The re-send pop-up showed a date-only step one day early.** Fixed.
+
+**Tested on the test site** (Paxton's copy `vfo-admin-api-paxton`, last deployed as v59 from this branch; smoke gate passed after each phase and after the final fixes; dev server on `localhost:5174`):
+- **The switch:** Off hides every button and refuses the calls.
+- **Access:** no session gets 401. Tax planners are refused, and on the Direct plan they see no button. A member sees and uses the button only on their own Direct plan: classic plans and other members' clients are refused.
+- **Safety:** a double send is refused, reminders restart after a re-send, and a paused plan or a client who has moved on is refused. After the client's email was changed, the pop-up showed the new address.
+- **Layout:** checked on phone and in dark mode.
+- **Every Stage 1 and Stage 2 re-send in all six trackers,** including MAP 4 declined and all three Tailored emails (decision, question reply, decline).
+- **Invoice and receipt re-sends** attached the Drive PDFs with their numbers unchanged.
+
+**Not exercised:**
+- A member-pays case being routed to the member.
+- MAP 1 check instructions on a new case.
+- The cron-sent MAP 4 follow-up form.
+- Live's Draft wording, beyond the pop-up's wording: the test site sends every email at once.
+- Whether the old BoldSign link still works after a new one is issued.
+- Reading the re-sent emails in the tester's inbox.
+
+These are filed as #811. The two MAP 1 emails left out are #812, and the older bugs found along the way are #813 (all on `vfo-edge-functions`). #641 is answered for MAP 1.
+
+**Docs:**
+- **New:** [flows/client-email-resend.md](flows/client-email-resend.md) and [specs/client-email-resend.md](specs/client-email-resend.md).
+- **Updated:** `flows/feature-switches.md`, `contract-and-payment.md`, `tax-planning.md`, `pip-meetings.md`, `partnership-fast-track.md` and `flows/README.md`; `architecture/05-api-action-catalog.md` and `07-server-chains.md`; `tables/documents.md` and `tables/README.md`; GOTCHAS #858-#861; and the hub's DOC MAP and action count.
+
+---
+
 ## 2026-12-22 — Feature Switches tab: seven switches that are on for good leave the tab — by Jake
 
 **Why.** Jake: Company Accounts, Portal tours, the Tax year-end notice, the Black Friday sale, Events, Automatic client status and SDP ATSG for SDP planners are all on for good, so they no longer belong on the Feature Switches tab. Two options were weighed: hide them from the tab (rows stay On, no backend change) or remove the switch reads from the code (as `member_tiers` / `tier1_onboarding` were on 2026-10-30). Jake chose hiding: it is website-only, and a feature can still be turned off by SQL. Removing the reads would also have left the 2026 year-end notice showing forever with no way off but a code change.
