@@ -11,10 +11,15 @@ import { btnPrimary, btnSecondary, btnStep, btnState } from './buttonStyles'
 // Admins call the plain actions; a member on their own Direct tax plan calls the
 // tax_direct_ twins with tax_plan_id. Nothing shows while the switch is off.
 
+// A step that keeps only a day (a tracker step's completed date) comes back as midnight
+// UTC: show it as that calendar day, as the tracker row does, not a day early in US time.
+const DAY_ONLY = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?(Z|\+00(:?00)?))?$/
 const fmtDay = (iso) => {
   if (!iso) return ''
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })
+  if (Number.isNaN(d.getTime())) return ''
+  const dayOnly = DAY_ONLY.test(String(iso))
+  return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', ...(dayOnly ? { timeZone: 'UTC' } : {}) })
 }
 
 /**

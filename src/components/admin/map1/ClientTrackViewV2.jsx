@@ -227,8 +227,9 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
     finally { setLoading(false) }
   }
 
-  // After a re-send: the row and the step statuses again (a re-send can move a step's
-  // date), without loadTrack's skeleton or its re-expanding of the phases.
+  // After a re-send or the PIP Follow Up decision: the row and the step statuses again
+  // (a re-send can move a step's date), without loadTrack's skeleton or its re-expanding
+  // of the phases.
   async function refreshAfterResend() {
     try {
       const [progressData, pData] = await Promise.all([
@@ -907,6 +908,9 @@ function ClientTrackViewV2({ clientId, programId, client, readOnly = false, memb
                             memberType={client?.member_type}
                             onSubmitted={(status, data) => {
                               setProgress(prev => ({ ...prev, [task.id]: { ...prev[task.id], task_id: task.id, status, completed_date: new Date().toISOString().split('T')[0], notes: JSON.stringify(data) } }))
+                              // The decision stamps the MAP 1 row (decision, email sent, stop):
+                              // reload it so the PC Admin rows and their Re-send buttons show now.
+                              refreshAfterResend()
                             }}
                           />
                         )}
