@@ -17,6 +17,12 @@
 - `emails_list` drops the `hand` filter and field; the lists drop the "Written by hand" filter and line.
 - Stage 3 (importing old mail) is on hold: mail sent before Stage 1 has no header, so the rule leaves it nothing to import until a decision (Issue #820).
 
+## 2026-12-23 — Client Announcements: a Select all check box — by Jake
+
+**Why.** Before the first live send Jake wanted to send to one client first, and clearing 114 boxes one by one was too slow.
+
+**What changed.** The check-box column's header on Client Announcements holds one **Select all** check box: it selects or clears every row the search shows; sent rows stay checked. No extra buttons (a first try with Tick all / Untick all buttons was dropped: one header box, and the word is "check", never "tick", HOUSE_STYLE). The note under the preview now says when the email has its own sign-off instead of always promising the standard one. HOUSE_STYLE list pages gain the header Select all rule. Website only. Checked on the dev server: clearing all, then checking one client, gave "Send to 1 client".
+
 ## 2026-12-23 — Client Announcements copy the member; a template can sign off its own way — by Jake
 
 **Why.** In the email thread Jake agreed to Tracy's ask that each client's member be copied on the holiday email; the first release (the entry below) copied only the client's own Cc contacts.

@@ -95,6 +95,7 @@ export default function ClientAnnouncementsPanel({ embedded = false }) {
   }
   const q = search.trim().toLowerCase()
   const shown = q ? recipients.filter(r => `${r.name} ${r.email} ${r.member_name || ''} ${r.client_ref || ''}`.toLowerCase().includes(q)) : recipients
+  const shownOpen = shown.filter(r => r.status !== 'sent')
 
   async function sendTest() {
     setTestBusy(true); setTestMsg('')
@@ -145,11 +146,26 @@ export default function ClientAnnouncementsPanel({ embedded = false }) {
     setSkipped(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   }
 
+  // The header check box: select or clear every row the search shows (all rows with no
+  // search). Sent rows stay checked.
+  function selectShown(on) {
+    setSkipped(s => {
+      const n = new Set(s)
+      for (const r of shown) { if (r.status === 'sent') continue; if (on) n.delete(r.client_id); else n.add(r.client_id) }
+      return n
+    })
+  }
+
   if (!data && !loadError) return <PanelSkeleton embedded={embedded} />
 
   const columns = [
     {
-      key: 'pick', label: '', width: '36px', stop: true,
+      key: 'pick', width: '36px', stop: true,
+      label: (
+        <input type="checkbox" aria-label="Select all" disabled={sending || !shownOpen.length}
+          checked={shownOpen.length > 0 && shownOpen.every(r => !skipped.has(r.client_id))}
+          onChange={e => selectShown(e.target.checked)} />
+      ),
       render: r => (
         <input type="checkbox" aria-label={`Send to ${r.name}`} disabled={r.status === 'sent' || sending}
           checked={r.status === 'sent' || !skipped.has(r.client_id)} onChange={() => toggle(r.client_id)} />
@@ -231,7 +247,7 @@ export default function ClientAnnouncementsPanel({ embedded = false }) {
             <iframe ref={frameRef} title="Email preview" srcDoc={data.preview.html} sandbox="allow-same-origin"
               onLoad={() => { const h = frameRef.current?.contentDocument?.body?.scrollHeight; if (h) setFrameHeight(Math.min(h + 24, 1400)) }}
               style={{ width: '100%', height: `${frameHeight}px`, border: '1px solid var(--vfo-border-soft)', borderRadius: '10px', background: '#fff' }} />
-            <div style={{ fontSize: '12px', color: 'var(--vfo-faint)', marginTop: '8px' }}>Shown for a client called Jane Smith. The standard VFO Services sign-off is added under it.</div>
+            <div style={{ fontSize: '12px', color: 'var(--vfo-faint)', marginTop: '8px' }}>Shown for a client called Jane Smith. {data.preview.html.includes('data-vfo-own-signoff') ? 'It ends with its own sign-off, so the standard VFO Services sign-off is not added.' : 'The standard VFO Services sign-off is added under it.'}</div>
           </div>
 
           <div style={{ display: 'flex', gap: '10px', marginBottom: '16px' }}>
