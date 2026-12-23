@@ -16,7 +16,7 @@ A saved copy of every email the portal sends from the aipc mailbox, so the team 
 
 | Table | What |
 |---|---|
-| `portal_emails` | One row per email. `status` draft / sent / discarded; `source` portal / gmail (typed by hand); `to_list` / `cc_list` / `bcc_list` jsonb `{name, address}`; `to_sort` / `cc_sort` (first recipient, for sorting); `body_html`; `attachments` jsonb `{name, size, path}` (`path` null until the file is copied); the Gmail ids (`gmail_message_id` unique); `client_id`, `member_number`, `task_id`, `context_*`. |
+| `portal_emails` | One row per email. `status` draft / sent / discarded; `source` portal (since 2026-12-23 every row; `gmail`, typed by hand, is no longer written); `to_list` / `cc_list` / `bcc_list` jsonb `{name, address}`; `to_sort` / `cc_sort` (first recipient, for sorting); `body_html`; `attachments` jsonb `{name, size, path}` (`path` null until the file is copied); the Gmail ids (`gmail_message_id` unique); `client_id`, `member_number`, `task_id`, `context_*`. |
 | `portal_email_people` | Who it is filed under: one row per person and role (to / cc), `via` own / contact, `ambiguous`. Cascades when the person is deleted; the email stays. |
 | `portal_email_sync` | One row: where the mailbox check stopped (`last_history_id`), its last run, last success, last error, `failing_since`. The `import_*` columns are Stage 2's. |
 
@@ -34,7 +34,7 @@ Every To and Cc address is matched to members and clients. Filing is by person, 
 | `email_open` `{id}` | The email, cleaned (`cleanEmailHtml`: no scripts, frames, forms, `on*` handlers or `javascript:` links) and with links switched off (`rewriteLinks`): each link loses its href and shows "Goes to: host/path", so no query string or token reaches the browser. Returned as a whole page in Gmail's reading style (`emailDocument`: Arial at Gmail's "small" size, Gmail's link blue, images fitted), so it looks as it did in the inbox; the PDF uses the same style. Unknown id: 404 "Not found". |
 | `email_pdf` `{id}` | Made on the click by `renderHtmlToPdfQuiet` (no Jake bell on failure, the person sees the error) and never stored. |
 | `email_attachment` `{id, index}` | A 300-second signed link, or 409 while the file is not copied yet. |
-| `emails_list` | `scope` member / client / all (`tab` all / no_match / drafts), with `search` (subject, To, Cc), `filter` (`role`, `status`, `pipelines[]`, `hand`) and `sort` (`at` / `to` / `cc`, `dir`). Sorted and searched on the server over the whole history, 100 rows a page. Discarded drafts only in Drafts. |
+| `emails_list` | `scope` member / client / all (`tab` all / no_match / drafts), with `search` (subject, To, Cc), `filter` (`role`, `status`, `pipelines[]`) and `sort` (`at` / `to` / `cc`, `dir`). Sorted and searched on the server over the whole history, 100 rows a page. Discarded drafts only in Drafts. |
 
 ## Screens
 
@@ -46,7 +46,7 @@ Every To and Cc address is matched to members and clients. Filing is by person, 
 
 Service-role only, scheduled every 5 minutes at 2, 7, 12... past the hour (migration `20261223160000_email_sync_job.sql`, copied from the meetings sweep's command). Each run:
 
-1. Reads Gmail history for new Sent messages since `last_history_id`, at most 40 a run. A message with our header: a draft sent from Gmail is marked Sent and its copy replaced by what was sent, hand edits included, then re-filed; a copy that failed to save is saved now; one already Sent only gets its files copied. A message without the header is saved as written by hand (`source = 'gmail'`), unless it is a login email; on the test site, header-less "[TEST]" mail from the shared backend is skipped.
+1. Reads Gmail history for new Sent messages since `last_history_id`, at most 40 a run. A message with our header: a draft sent from Gmail is marked Sent and its copy replaced by what was sent, hand edits included, then re-filed; a copy that failed to save is saved now; one already Sent only gets its files copied. A message without the header is skipped: mail typed by hand in the aipc mailbox, or sent by another copy of the backend, is never saved (Jake, 2026-12-23). Only the portal's own emails are tracked.
 2. Drafts no longer in the Drafts folder: found sent in their thread, or marked Discarded.
 3. Copies the files of up to 5 recent saved emails that have none copied yet.
 4. In the first 5 minutes of each hour (or `refile: true`): mail with no filing is matched again, so a member or client added since finds it.

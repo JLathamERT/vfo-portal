@@ -8,6 +8,15 @@
 
 ---
 
+## 2026-12-23 — Email history tracks only the portal's own emails, not mail typed by hand in the aipc mailbox — by Paxton
+
+**Why.** Jake, reviewing Stage 1 before its release: don't save emails typed by hand in the aipc mailbox; only track what the portal sent (the ones carrying `X-VFO-Email-Id`), keep the check for portal drafts sent or deleted from Gmail, and skip everything else. This also answers the spec's open question (Issue #818).
+
+**What changed.**
+- `automation_EMAILS_sync` skips every Sent message without our header (it used to save it as "Written by hand", `source = 'gmail'`). Drafts sent or deleted in Gmail, a copy the sender failed to save, file copying and the hourly re-file are unchanged. The test site's "[TEST]" special case is gone: the header rule covers it.
+- `emails_list` drops the `hand` filter and field; the lists drop the "Written by hand" filter and line.
+- Stage 3 (importing old mail) is on hold: mail sent before Stage 1 has no header, so the rule leaves it nothing to import until a decision (Issue #820).
+
 ## 2026-12-23 — Client Announcements copy the member; a template can sign off its own way — by Jake
 
 **Why.** In the email thread Jake agreed to Tracy's ask that each client's member be copied on the holiday email; the first release (the entry below) copied only the client's own Cc contacts.
