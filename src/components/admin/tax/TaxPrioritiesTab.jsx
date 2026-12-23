@@ -3073,6 +3073,11 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
       livePlan?.rapid_question_open_at, Array.isArray(livePlan?.rapid_questions) ? livePlan.rapid_questions.length : 0,
       livePlan?.tax4_meeting_confirm_email_sent_at, livePlan?.post_review_decision_email_sent_at, livePlan?.post_review_client_decision,
       livePlan?.implementation_decision_email_sent, livePlan?.implementation_final_decision,
+      // Stage 2: confirmations, invoices and receipts, refunds and declines.
+      livePlan?.retainer_confirmation_email_sent_at, livePlan?.retainer_invoice_email_sent_at, livePlan?.post_review_refund_requested_at,
+      livePlan?.post_review_refund_confirmed_at, livePlan?.post_review_refund_request_cleared_at, livePlan?.refund_status, livePlan?.final_retainer_receipt_email_sent_at,
+      livePlan?.implementation_charge_status, livePlan?.implementation_confirmation_email_sent_at, livePlan?.implementation_receipt_email_sent_at,
+      livePlan?.deposit_refund_status, livePlan?.tax_stopped_at, livePlan?.reengaged_at,
       // A meeting email goes once its presentation step is answered.
       Object.values(localProgress || {}).map(r => r?.status || '').join(','),
     ].join('|'),
@@ -4595,8 +4600,8 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
         { label: 'Engagement agreement signed',                       done: livePlan?.client_signed === 'Yes' },
         { label: 'Engagement agreement signed by CEO',                done: livePlan?.ceo_signed === 'Yes', chip: (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Engagement agreement signed by CEO" templates={[{ name: 'TAX_ceocountersign|Yes', when: 'Automatic — asks the CEO to countersign' }, { name: 'TAX_signing_reminder', when: 'Automatic reminder if unsigned (2 business days)' }]} context={emailCtx} /> },
         { label: 'Payment link sent (ACH or Card choice)',            done: !!livePlan?.checkout_token, at: tax3Pay?.payment_email_sent_at, stall: livePlan?.reengaged_at ? null : 'payment', control: resendButton('tax_payment_link'), chip: (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Payment link sent (ACH or Card choice)" templates={[{ name: 'TAX_paymentemail|Yes', when: 'Automatic — retainer payment link' }, { name: 'TAX_payment_reminder', when: 'Automatic reminder if unpaid (2 business days)' }]} context={emailCtx} /> },
-        { label: 'Payment collected',                                 done: !retainerPending && (tax3Pay?.retainer_confirmation_status === 'Sent' || tax3Pay?.retainer_confirmation_status === CONFIRMATION_CARD_SKIP), pending: retainerPending, at: tax3Pay?.retainer_date, control: resendButton('tax_check_instructions'), chip: (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Payment collected" templates={[{ name: 'TAX_confirmationemail|card', when: 'No longer sent automatically — card gets the invoice/receipt instead' }, { name: 'TAX_confirmationemail|ach', when: 'If paid by bank transfer (ACH) — the only method that gets a confirmation' }, { name: 'TAX_confirmationemail|check', when: 'If paid by check' }, { name: 'TAX_paidbycheck|check', when: 'When admin records a check is on the way' }]} context={emailCtx} /> },
-        { label: 'Invoice and receipt created and emailed to client', done: tax3Pay?.retainer_invoice_email_sent === true, at: tax3Pay?.retainer_invoice_email_sent_at, chip: (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Invoice and receipt created and emailed to client" templates={[{ name: 'TAX_invoicereceipt_email|retainer', when: 'Retainer invoice + receipt' }]} context={emailCtx} /> },
+        { label: 'Payment collected',                                 done: !retainerPending && (tax3Pay?.retainer_confirmation_status === 'Sent' || tax3Pay?.retainer_confirmation_status === CONFIRMATION_CARD_SKIP), pending: retainerPending, at: tax3Pay?.retainer_date, control: <>{resendButton('tax_check_instructions')}{!livePlan?.reengaged_at && resendButton('tax_payment_confirmation')}</>, chip: (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Payment collected" templates={[{ name: 'TAX_confirmationemail|card', when: 'No longer sent automatically — card gets the invoice/receipt instead' }, { name: 'TAX_confirmationemail|ach', when: 'If paid by bank transfer (ACH) — the only method that gets a confirmation' }, { name: 'TAX_confirmationemail|check', when: 'If paid by check' }, { name: 'TAX_paidbycheck|check', when: 'When admin records a check is on the way' }]} context={emailCtx} /> },
+        { label: 'Invoice and receipt created and emailed to client', done: tax3Pay?.retainer_invoice_email_sent === true, at: tax3Pay?.retainer_invoice_email_sent_at, control: livePlan?.reengaged_at ? null : resendButton('tax_retainer_docs'), chip: (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Invoice and receipt created and emailed to client" templates={[{ name: 'TAX_invoicereceipt_email|retainer', when: 'Retainer invoice + receipt' }]} context={emailCtx} /> },
       ]
       const signingEmailSent = livePlan?.agreement_sent === 'Yes'
       // The client's Yes sends the agreement on its own on a Rapid plan and on an
@@ -4731,7 +4736,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
             <span className="vfo-stepname" style={{ fontSize: '13px', color: 'var(--vfo-ink)', flex: 1, minWidth: '200px' }}>{stepName(task, phase)}</span>
           </div>
           <div style={{ marginLeft: isPhone ? 0 : '18px', padding: isPhone ? '8px 10px' : '8px 14px', background: 'var(--vfo-tint)', borderRadius: '8px', border: '1px solid var(--vfo-border-chip)' }}>
-            {decision === 'No' && autoStep('Decline email sent to client', true)}
+            {decision === 'No' && autoStep('Decline email sent to client', true, null, null, false, resendButton('tax_decline'))}
             {decision === 'Rapid' && (() => {
               // Rapid Route (2026-09-25): the Rapid email is the Undecided email
               // (tax_decision 'Undecided'), so the client's answer lands on
@@ -4764,7 +4769,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                   {finalDec === 'No' && (
                     <>
                       {autoStep('Client confirmed — Stop', true, null, livePlan?.tax_final_decision_at)}
-                      {autoStep('Decline email sent to client', true)}
+                      {autoStep('Decline email sent to client', true, null, null, false, resendButton('tax_decline'))}
                     </>
                   )}
                 </>
@@ -4819,7 +4824,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                   {finalDec === 'No' && (
                     <>
                       {autoStep(viaExtra ? 'PF confirmed — No after extra meeting' : 'Client confirmed — Stop', true, null, viaExtra ? null : livePlan?.tax_final_decision_at)}
-                      {autoStep('Decline email sent to client', true)}
+                      {autoStep('Decline email sent to client', true, null, null, false, resendButton('tax_decline'))}
                     </>
                   )}
 
@@ -5162,12 +5167,12 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
 
       const chargeCascade = !implFeeDue ? (
         <>
-          {autoStep('No implementation fee due — retainer covers the full fee', true, null, livePlan?.implementation_final_decision_at)}
+          {autoStep('No implementation fee due — retainer covers the full fee', true, null, livePlan?.implementation_final_decision_at, false, resendButton('tax_implementation_proceeding'))}
         </>
       ) : (
         <>
-          {autoStep('Implementation fee charged to saved payment method', chargeStatus === 'succeeded', (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Implementation fee auto-charged using saved payment method" templates={[{ name: 'TAX_implementdecision|Proceeding', when: 'Automatic — drafted when the client clicks Proceed on the implementation decision email' }, { name: 'TAX_invoicereceipt_email|implementation', when: 'Automatic — implementation invoice + receipt' }, { name: 'TAX_implementation_charge_failed', when: 'Automatic — if the implementation charge fails' }]} context={emailCtx} />, livePlan?.implementation_charge_date, chargeStatus === 'processing')}
-          {autoStep('Implementation fee receipt created and emailed to client', recStatus === 'Sent', null, livePlan?.implementation_receipt_email_sent_at)}
+          {autoStep('Implementation fee charged to saved payment method', chargeStatus === 'succeeded', (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Implementation fee auto-charged using saved payment method" templates={[{ name: 'TAX_implementdecision|Proceeding', when: 'Automatic — drafted when the client clicks Proceed on the implementation decision email' }, { name: 'TAX_invoicereceipt_email|implementation', when: 'Automatic — implementation invoice + receipt' }, { name: 'TAX_implementation_charge_failed', when: 'Automatic — if the implementation charge fails' }]} context={emailCtx} />, livePlan?.implementation_charge_date, chargeStatus === 'processing', <>{resendButton('tax_implementation_proceeding')}{resendButton('tax_implementation_confirmation')}</>)}
+          {autoStep('Implementation fee receipt created and emailed to client', recStatus === 'Sent', null, livePlan?.implementation_receipt_email_sent_at, false, resendButton('tax_implementation_receipt'))}
           {!mirror && autoStep(livePlan?.implementation_rev_paid === IMPL_REV_NO_SHARE ? 'Implementation fee revenue share verified (no member share due — nothing to pay or email)' : 'Implementation fee revenue share verified, member paid, member emailed', implRevShareDone(livePlan), (readOnly || plannerMode) ? null : <StepEmailsChip pipeline="TAX" title="Implementation fee revenue share verified, member paid, member emailed" templates={[{ name: 'TAX_member_revshare|retainer', when: 'Automatic — member revenue-share notice (retainer)' }, { name: 'TAX_member_revshare|implementation', when: 'Automatic — member revenue-share notice (implementation)' }, { name: 'TAX_planner_revshare|retainer', when: 'Automatic — tax planner revenue-share notice (retainer)' }, { name: 'TAX_planner_revshare|implementation', when: 'Automatic — tax planner revenue-share notice (implementation)' }]} context={emailCtx} />, livePlan?.implementation_rev_email_sent_at || livePlan?.implementation_rev_completed_at)}
         </>
       )
@@ -5179,7 +5184,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
             <span className="vfo-stepname" style={{ fontSize: '13px', color: 'var(--vfo-ink)', flex: 1, minWidth: '200px' }}>{stepName(task, phase)}</span>
           </div>
           <div style={{ marginLeft: isPhone ? 0 : '18px', padding: isPhone ? '8px 10px' : '8px 14px', background: 'var(--vfo-tint)', borderRadius: '8px', border: '1px solid var(--vfo-border-chip)' }}>
-            {implDecision === 'Not Implementing' && autoStep('Decline email sent to client', emailSentFor === 'Not Implementing')}
+            {implDecision === 'Not Implementing' && autoStep('Decline email sent to client', emailSentFor === 'Not Implementing', null, null, false, resendButton('tax_not_implementing'))}
 
             {implDecision === 'Proceed' && (
               <>
@@ -5189,7 +5194,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                 {implFinal === 'Decline' && (
                   <>
                     {autoStep('Client clicked Decline', true, null, livePlan?.implementation_final_decision_at)}
-                    {autoStep('Decline email sent to client', true)}
+                    {autoStep('Decline email sent to client', true, null, null, false, resendButton('tax_not_implementing'))}
                   </>
                 )}
                 {implFinal === 'Auto-Locked' && (
@@ -5222,7 +5227,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                 {implFinal === 'Decline' && (
                   <>
                     {autoStep('Client clicked No (do not proceed)', true, null, livePlan?.implementation_final_decision_at)}
-                    {autoStep('Decline email sent to client', true)}
+                    {autoStep('Decline email sent to client', true, null, null, false, resendButton('tax_not_implementing'))}
                   </>
                 )}
               </>
@@ -5337,9 +5342,9 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                 </span>
               )}
               {refunded
-                ? <span style={chipStyle('#e74c3c')}>Refunded{mirror ? '' : ` $${livePlan?.deposit_refund_amount}`}</span>
+                ? <><span style={chipStyle('#e74c3c')}>Refunded{mirror ? '' : ` $${livePlan?.deposit_refund_amount}`}</span>{resendButton('tax_deposit_refund')}</>
                 : stopped
-                  ? <span style={chipStyle('#e74c3c')}>Stopped</span>
+                  ? <><span style={chipStyle('#e74c3c')}>Stopped</span>{resendButton('tax_stop_no_deposit')}</>
                   : decision
                     ? <span style={answerStyle(statusColor)}>{decision}</span>
                     : memberLocked
@@ -5626,6 +5631,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                         {isBooked && rescheduleBtn}
                         {resendButton('tax_tpom_booked')}
                         {resendButton('tax_rapid_confirmed')}
+                        {resendButton('tax_tpom_declined')}
                       </div>
                     : memberLocked
                       ? null
@@ -5794,12 +5800,14 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
       const refundRequestedAt = livePlan?.post_review_refund_requested_at
       const refundCancelled = !!refundRequestedAt
       const stopCancelled = refundCancelled && !emailSentAt
+      // The yes's own emails: "thank you for confirming", then the final retainer receipt.
+      const yesResend = <>{resendButton('tax_postreview_confirmed')}{resendButton('tax_final_retainer_receipt')}</>
       const clientYesRows = (label) => refundCancelled ? (
         <>
           {autoStep(stopCancelled ? 'Stop - Refund picked' : 'Client requested a refund', true, { at: refundRequestedAt })}
-          {autoStep(`Refund cancelled by ${livePlan?.post_review_refund_request_cleared_by || 'the team'}`, true, { at: livePlan?.post_review_client_decision_at })}
+          {autoStep(`Refund cancelled by ${livePlan?.post_review_refund_request_cleared_by || 'the team'}`, true, { at: livePlan?.post_review_client_decision_at, control: yesResend })}
         </>
-      ) : autoStep(label, true, { at: livePlan?.post_review_client_decision_at })
+      ) : autoStep(label, true, { at: livePlan?.post_review_client_decision_at, control: yesResend })
       const canAnswerRefund = !readOnly && !plannerMode && !mirror && !directMode
       async function answerRefundRequest(kind) {
         const ask = kind === 'confirm'
@@ -5823,7 +5831,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
       )
       const refundRequestRows = (firstLabel) => (
         <>
-          {autoStep(firstLabel, true, { at: refundRequestedAt || livePlan?.post_review_client_decision_at, chip: refundRequestChip })}
+          {autoStep(firstLabel, true, { at: refundRequestedAt || livePlan?.post_review_client_decision_at, chip: refundRequestChip, control: resendButton('tax_refund_request') })}
           {refundConfirmedAt
             ? autoStep(`Refund confirmed by ${livePlan?.post_review_refund_confirmed_by || 'the team'}`, true, { at: refundConfirmedAt })
             : !refundDone && (
@@ -5840,7 +5848,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                 )}
               </div>
             )}
-          {autoStep('Refund processed + email sent', refundDone,{ chip: refundChip, at: refundDate })}
+          {autoStep('Refund processed + email sent', refundDone,{ chip: refundChip, at: refundDate, control: resendButton('tax_refund_processed') })}
           {refundDone && !livePlan?.reengaged_at && canAnswerRefund && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 0', borderBottom: '1px solid var(--vfo-border-soft)', flexWrap: 'wrap' }}>
               <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'transparent', flexShrink: 0, border: '1px solid var(--vfo-faint)' }} />
@@ -5903,10 +5911,11 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                         name={<>Payment collected{reengageCollectedChip && <span style={{ marginLeft: '8px' }}>{reengageCollectedChip}</span>}</>}
                         date={<StepDate value={collected ? livePlan?.retainer_date : ''} readOnly />}>
                         {clearing && <Tag color={STEP_AMBER}>{livePlan?.retainer_bank_verification_pending_at ? 'Pending — bank verification' : 'Bank payment clearing'}</Tag>}
+                        {resendButton('tax_payment_confirmation')}
                       </SubStepRow>
                     )
                   })()}
-                  {autoStep('Invoice and receipt created and emailed to client', livePlan?.retainer_invoice_email_sent === true, { at: livePlan?.retainer_invoice_email_sent_at, chip: reengageInvoiceChip })}
+                  {autoStep('Invoice and receipt created and emailed to client', livePlan?.retainer_invoice_email_sent === true, { at: livePlan?.retainer_invoice_email_sent_at, chip: reengageInvoiceChip, control: resendButton('tax_retainer_docs') })}
                   {autoStep('Retainer cleared - continuing (locked in, no further refund)', !!clientDecision, { at: livePlan?.post_review_client_decision_at })}
                   {!mirror && autoStep('Revenue share verified, member paid, member emailed', clientDecision ? revShareSettled : false, { na: !!clientDecision && zeroShare, chip: revshareChip, at: livePlan?.retainer_rev_email_sent_at || livePlan?.retainer_rev_completed_at })}
                 </>
