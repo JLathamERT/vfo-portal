@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-22 → 8 + 808 = **816**)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-23 → 8 + 811 = **819**)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -178,6 +178,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | Logins, sessions, roles, gates · **member portal tiers** (Tier 1 / 2 / 3 positive lists, a type on none cannot sign in, `MEMBER_TIER2_ACTIONS`, gate 6d, L6) · **corporate members**, own portal → [flows/corporate-members.md](flows/corporate-members.md) · **two-step sign-in**, session ending (*v: 2026-12-02*) | [architecture/04-auth-and-sessions.md](architecture/04-auth-and-sessions.md) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L6 |
 | **Feature switches** (`portal_feature_flags`): every key, what it gates, how it is flipped | [flows/feature-switches.md](flows/feature-switches.md) |
 | **Re-send client emails** — the *Re-send email* button, `RESEND_MAP`, MAP 1 Re-send agreement; change a mapped email only in its shared sender (#858) *(v: 2026-12-22)* | [flows/client-email-resend.md](flows/client-email-resend.md) |
+| **Client Announcements** (email every active client) | [flows/client-announcements.md](flows/client-announcements.md) |
 | `api.js`, orchestration, caching, timeouts | [architecture/06-orchestration-files.md](architecture/06-orchestration-files.md) |
 | Tax pipeline (**any** step, incl. the **Rapid Route**, the **Feature Switches** `portal_licensing` / `tpom_additional_benefits` / `tax_reminders` … | [flows/tax-planning.md](flows/tax-planning.md) · plan status, Re-engage, form picker: [flows/tax-plan-status.md](flows/tax-plan-status.md) |
 | **The public VFO Tax Diagnostic** (`/tax-diagnostic`, **pay-first since 2026-09-30** — auto-approve, a lead's Confirm / Deny + refund, Dismiss, the admin Tax Diagnostics page (tabs … | [flows/tax-intake.md](flows/tax-intake.md) · plan of record [plans/direct-tax-planning/README.md](plans/direct-tax-planning/README.md) |
