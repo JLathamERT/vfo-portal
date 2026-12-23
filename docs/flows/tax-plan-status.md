@@ -75,7 +75,7 @@ A client who took the refund at Client decision 1 and comes back continues on th
 `clients.auto_status` (`actions/clients/auto-status.ts`): `pending`, `active`, `paused`, `next_tax_year`, `inactive`, worked out from the Client Overview engines. **Display only; nothing gates on it.** `clients.status = 'lost'` is still set by hand, stops every payment, and wins.
 
 - Refreshed after any saved action that names a client, plan, priority or MAP 1 row (`refreshAfterAction`, `index.ts`, after the reply), on opening a profile, and nightly in the tax sweep.
-- **Shown only while the `client_auto_status` switch is On** (`withShownStatus` / `shownStatus`). Off, every screen shows `clients.status` as before and `auto_status` is still kept up to date, so it can be checked first.
+- **Shown only while the `client_auto_status` switch is On** (On for good and off the Feature Switches tab since 2026-12-22 (flip by SQL only)) (`withShownStatus` / `shownStatus`). Off, every screen shows `clients.status` as before and `auto_status` is still kept up to date, so it can be checked first.
 - A holistic client (MAP 1 finished and not stopped) stays Active between priorities. A CIQ and nothing else is Active.
 
 ## The forms picker: which plan a form belongs to

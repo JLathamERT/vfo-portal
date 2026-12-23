@@ -1,6 +1,6 @@
 # Portal tours — the guided tour of the member and client portals
 
-Shipped 2026-12-10 (Jake), behind the Feature Switch **`portal_tours`** (card *Portal tours*): **Off on live until Jake turns it on**, On on the test site. A step-by-step tour of a member's or client's portal, in the Portal Backlog tutorial's look (a bubble with an arrow, a pulsing blue ring the shape of what it points at, the rest of the page dimmed).
+Shipped 2026-12-10 (Jake), behind the Feature Switch **`portal_tours`** (once card *Portal tours*): On on live and the test site, On for good and off the Feature Switches tab since 2026-12-22 (flip by SQL only). A step-by-step tour of a member's or client's portal, in the Portal Backlog tutorial's look (a bubble with an arrow, a pulsing blue ring the shape of what it points at, the rest of the page dimmed).
 
 **Any chat that adds, removes, renames or moves a member or client portal tab, or reworks a button a step points at, updates the tour in the same change** (TEAM_RULES §9). `npm run build` refuses to build until the tour and the tabs agree (*The build check*, below).
 

@@ -24,40 +24,6 @@ import { formatDateTime } from '../../lib/dates'
 
 const CARDS = [
   {
-    id: 'sdp_atsg_planners',
-    keys: ['sdp_atsg_planners'],
-    title: 'SDP ATSG for SDP planners',
-    on: [
-      [null, 'SDP\'s tax planners and team members see the "SDP - Advanced Tax Strategy Governance" tab in their portal and can add and run their own clients.'],
-    ],
-    off: 'SDP\'s planners and team members see no tab and cannot open SDP cases. Admins still run SDP ATSG from More ▸ SDP ATSG, and its client emails still Cc SDP.',
-    onConfirm: 'ON for SDP\'s tax planners and team members, starting immediately.',
-    offConfirm: 'OFF for SDP\'s tax planners and team members. Admins keep More ▸ SDP ATSG.',
-  },
-  {
-    id: 'client_auto_status',
-    keys: ['client_auto_status'],
-    title: 'Automatic client status',
-    on: [
-      [null, 'Every client shows one status worked out from their programs: Pending (nothing started), Active (something in progress), Paused, Next tax year or Inactive (everything finished or stopped). Lost is still set by hand, on the profile.'],
-    ],
-    off: 'Clients show the hand-set Active / Pending / Lost as before. The automatic status is still worked out in the background.',
-    onConfirm: 'ON: every client list and profile shows the automatic status, starting immediately.',
-    offConfirm: 'OFF: every client list and profile goes back to the hand-set status.',
-  },
-  {
-    id: 'events',
-    keys: ['events'],
-    title: 'Events',
-    on: [
-      [null, 'Every member sees the Events tab after Profile. Members buy tickets there; Tier 3 members and their corporate members register free, with up to 4 free guests each.'],
-      [null, 'The public page vfoportal.com/events sells tickets to anyone. Those orders appear in More > Events to be allocated.'],
-    ],
-    off: 'No Events tab, no public page and no ticket sales. More > Events still works, and tickets already bought are kept.',
-    onConfirm: 'ON for every member and the public page, starting immediately.',
-    offConfirm: 'OFF: the Events tab and the public page disappear.',
-  },
-  {
     id: 'meetings',
     keys: ['meetings'],
     title: 'Meetings',
@@ -67,42 +33,6 @@ const CARDS = [
     off: 'Nobody can set up a meeting, and the links already sent stop working. Meetings already booked stay in everyone\'s calendar.',
     onConfirm: 'ON for every admin, starting immediately.',
     offConfirm: 'OFF: no new meetings, and the links already sent stop working.',
-  },
-  {
-    id: 'gc_black_friday',
-    keys: ['gc_black_friday'],
-    title: 'Black Friday sale',
-    on: [
-      [null, 'Members see the Black Friday bar at the top of every portal page: "Starts in" until Fri 27 Nov 12:00 AM PST, then "Ends in" Sun 29 Nov 11:59 PM PST. At Mon 30 Nov 12:00 AM PST it turns to "Extended - through Cyber Monday" by itself and counts down to Mon 30 Nov 11:59 PM PST. The deal can be bought from Friday to Monday night without a break. Clicking the bar opens the Growth Credits packages.'],
-      [null, 'During the sale members can buy any number of credits from 1 to 10 at $100 each and get the same number free, up to 10 free credits per member in total (several purchases are fine). The usual packages stay at their normal prices.'],
-      [null, 'The public page vfoportal.com/black-friday takes orders from members who are not signed in. They appear in Growth Credits > Purchases to be allocated to a member.'],
-    ],
-    off: 'No bar, no free credits and no public page. Orders already paid keep their free credits, and Purchases > Allocate still works.',
-    onConfirm: 'ON for every member and the public page, starting immediately.',
-    offConfirm: 'OFF: the bar, the free credits and the public page disappear.',
-  },
-  {
-    id: 'tax_year_end_notice',
-    keys: ['tax_year_end_notice'],
-    title: 'Tax year-end notice',
-    on: [
-      [null, 'From Monday 7 December 2026, the "Important Notice - 2026 Tax Planning Timeline" pop-up shows over the tax form the moment it opens: the member portal (Tax Diagnostic tab, + Add Client), the public vfoportal.com/tax-diagnostic page, a client\'s personal link and the link a member sends their client. It closes with "I understand".'],
-    ],
-    off: 'No pop-up. The tax form works exactly as before.',
-    onConfirm: 'ON: the pop-up shows on every tax form from 7 December 2026.',
-    offConfirm: 'OFF: the pop-up disappears from every tax form.',
-  },
-  {
-    id: 'portal_tours',
-    keys: ['portal_tours'],
-    title: 'Portal tours',
-    on: [
-      [null, 'Every member and client gets a step-by-step tour of their portal the next time they open it, existing ones included. Each member tier, corporate members, and Basic and Premium clients get their own steps. There is no Skip; only finishing it saves it, so a refresh part-way starts it again.'],
-      [null, 'Someone who has finished it and later gains something new (a new step, a tab they didn\'t have) sees only those steps, as "New in your portal". The Help (?) panel offers "Take the tour again".'],
-    ],
-    off: 'No tour anywhere, and no "Take the tour again" in Help. Who has finished it is kept.',
-    onConfirm: 'ON: every member and client gets the tour the next time they open their portal.',
-    offConfirm: 'OFF: the tour stops showing.',
   },
   {
     id: 'member_suspension_email',
@@ -115,17 +45,6 @@ const CARDS = [
     off: 'No warning and no email. The Suspended switch holds revenue shares exactly as before.',
     onConfirm: 'ON: suspending a member emails them from now on.',
     offConfirm: 'OFF: suspending a member sends no email.',
-  },
-  {
-    id: 'company_accounts',
-    keys: ['company_accounts'],
-    title: 'Company Accounts',
-    on: [
-      [null, 'More > Company Accounts shows the Profit & Loss of ERT and VFO Services to superadmins and to the admins ticked for Company Accounts in the Admin Editor. Having Accounting does not give it.'],
-    ],
-    off: 'Nobody sees Company Accounts, ticked or not. The ticks are kept, and Accounting is not affected.',
-    onConfirm: 'ON for superadmins and the admins ticked for it, starting immediately.',
-    offConfirm: 'OFF: Company Accounts disappears for everyone.',
   },
   {
     id: 'client_email_resend',
@@ -150,10 +69,14 @@ const CARDS = [
 // Mirroring) and tax_intake (Members add clients) since 2026-11-02.
 // Since 2026-11-25: the VFO Client Portal card's four keys and its My Progress tab, and
 // tax_direct (Direct to Tax Planning).
+// Since 2026-12-22 (Jake): SDP ATSG for SDP planners, Automatic client status, Events,
+// Black Friday sale, Tax year-end notice, Portal tours and Company Accounts.
 const HIDDEN_SWITCHES = [
   'tax_diagnostic', 'tax_reminders', 'single_client_profile', 'mirrored_clients', 'tax_intake',
   'portal_licensing', 'client_basic_portal', 'ciq_licence', 'tpom_additional_benefits', 'client_case_progress',
   'tax_direct',
+  'sdp_atsg_planners', 'client_auto_status', 'events', 'gc_black_friday', 'tax_year_end_notice', 'portal_tours',
+  'company_accounts',
 ]
 
 const POSITIONS = [

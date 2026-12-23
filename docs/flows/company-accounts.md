@@ -5,7 +5,7 @@
 ## Who sees it
 
 - **Its own tick**, *Company Accounts* in the Admin Editor (`company_accounts` in `TAB_ACTIONS` and `adminTabs.js`). Having *Accounting* does not give it. Superadmins always see it. Every action below is also in `ADMIN_ONLY_ACTIONS`.
-- **Its own switch**, `company_accounts` ([feature-switches.md](feature-switches.md)). Off = the menu item goes and the actions refuse, for everyone. On from the start (Jake).
+- **Its own switch**, `company_accounts` ([feature-switches.md](feature-switches.md)). Off = the menu item goes and the actions refuse, for everyone. On from the start (Jake), On for good and off the Feature Switches tab since 2026-12-22 (flip by SQL only).
 
 ## Where the figures come from
 

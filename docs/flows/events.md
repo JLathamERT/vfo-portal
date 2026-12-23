@@ -2,7 +2,7 @@
 
 Tickets and registration for an event, built for the Elite VFO Collective 2027 (2026-11-25). Four screens: the member portal's **Events** tab, the public **`/events`** page, the **Fusion page `/events/fusion`** (2026-12-02) and the admin **More ▾ → Events**. Tables: [../tables/events.md](../tables/events.md).
 
-**The switch.** `portal_feature_flags.events` (More ▾ → Feature Switches → *Events*, Off / On only). Off = no member tab, the public page and the Fusion page are a plain *"There are no events open right now"* (the Black Friday page's no-sale look; nothing names the event, the tab title included), and every buy / register / search / link action refuses. More ▾ → Events works either way, and a buyer back from paying still gets the thank-you.
+**The switch.** `portal_feature_flags.events` (Off / On only; On for good and off the Feature Switches tab since 2026-12-22 (flip by SQL only)). Off = no member tab, the public page and the Fusion page are a plain *"There are no events open right now"* (the Black Friday page's no-sale look; nothing names the event, the tab title included), and every buy / register / search / link action refuses. More ▾ → Events works either way, and a buyer back from paying still gets the thank-you.
 
 **The header** (`EventFacts`, every screen): the logo, the dates, the place, then `events.description` as a small italic line (the accredited sessions' dates, *"Special Accredited Member Sessions 8/17-8/18"*, Lindsay 2026-12-02), then `date_note`. Both are rows, changed without a release; `date_note` also goes into the emails' `[Event Location]`, `description` does not.
 
