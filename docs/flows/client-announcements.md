@@ -14,7 +14,7 @@ Decided on the server only (`loadRecipients`, `actions/client-announcements/inde
 - clients with `clients.status = 'active'` enrolled (`client_enrollments` → `member_enrollments.program_id`) in **VFO Holistic Planning (1)** or **VFO Tax Planning (4)**. Lost and pending clients, Partnership Fast Track and Tailored Route are left out;
 - **one copy per email address**: when two client records share an address, the older record is used;
 - the client's **Additional Contacts** flagged *Cc on emails* are copied on their own client's copy and named in the greeting when flagged for it, as on every client email. A contact who is themselves an active client on the list gets their own copy instead and is not Cc'd;
-- the member is not copied (Jake, 2026-12-23).
+- the client's **member** is copied too, at their work email (`members.email`), as Tracy asked (Jake, 2026-12-23). A member with ten clients gets ten copies, one per client, each naming its client in the subject. A member with no email on file is simply not copied; the page's *Member (copied)* column shows the address or says so. The **test** copy goes to the superadmin alone, with nobody on Cc.
 
 The screen lists everyone with a tick box. Unticking someone leaves them out of this send only.
 
@@ -22,7 +22,7 @@ The screen lists everyone with a tick box. Unticking someone leaves them out of 
 
 - An `email_templates` row under pipeline **`CLIENT_ANNOUNCEMENTS`**, one row per announcement (`template_name`, e.g. `HOLIDAY_2026`), edited in Email Templates → Client Announcements. Tokens: `[Client First]` (with greeting names) and `[Client Name]`. The subject ends " - [Client Name]" (`withSubjectName`).
 - It must be set to **Send**: on Draft the screen says so and both buttons are off, and the server refuses (409).
-- From the portal's usual mailbox (aipc@vfo-services.com); replies go there. The standard sign-off is added by the delivery layer (`deliverRaw`).
+- From the portal's usual mailbox (aipc@vfo-services.com); replies go there. The standard sign-off is added by the delivery layer (`deliverRaw`) unless the template signs off its own way: a sign-off element carrying `data-vfo-own-signoff` leaves the standard footer off (`utils/email-signature.ts`). The holiday email does: it ends "Warmest wishes," and a blue line "VFO Services Team: Tracy, Evan, Tray and Jake" (Tracy's ask, 2026-12-23).
 - **A picture** (the holiday graphic) is an `<img>` in the template body, 600 px wide (`width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;"`), loaded from the public Storage bucket **`email-images`**. Upload the file there in the Supabase dashboard (PNG or JPG, 1200 px wide, under 2 MB) and use its public URL. Keep any words that matter in the text too: some email apps hide pictures until the reader allows them.
 
 ## Sending
