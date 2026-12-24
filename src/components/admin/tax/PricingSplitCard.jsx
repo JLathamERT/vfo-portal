@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { callApi } from '../../../lib/api'
+import { callApi, getSession } from '../../../lib/api'
 import { formatDate } from '../../../lib/dates'
 import { HELD_SUSPENDED_NOTE, HELD_PAUSED_NOTE, HELD_ARREARS_NOTE } from '../shareLegState'
 import { licenceDisbursementFor, isThreePaymentPlan, feeArrangementBaseFor, revshareBaseFor, retainerShareGrossFor, retainerRemainderFor, feeReductionOwedFor } from '../taxShared'
@@ -139,6 +139,21 @@ export default function PricingSplitCard({ plan, plannerName = '', isSuperadmin 
   const refundOwed = feeReductionOwedFor(plan)
   const refundIssued = plan?.fee_reduction_refund_status === 'succeeded' || plan?.fee_reduction_refund_status === 'pending'
   const refundInProgress = plan?.fee_reduction_refund_status === 'processing'
+  // The refund button only shows once it would work (fee-reduction-refund.ts): the
+  // client has clicked Continue on Client decision 1, has answered an implementation
+  // decision email that is out, and on a fee arrangement plan the final fee has been
+  // entered at Tax 5.
+  const decision1Continued = ['Confirmed', 'Proceed', 'Auto-Locked'].includes(plan?.post_review_client_decision)
+  const implementationPending = ['Proceed', 'Undecided'].includes(plan?.implementation_decision) && !plan?.implementation_final_decision
+  const refundReady = decision1Continued && !implementationPending && (plan?.fee_arrangement_active !== true || !!plan?.fee_amended_at_tax5)
+  // A plain fee cut is refunded automatically on the client's click (Jake,
+  // 2026-12-24); only a fee arrangement plan waits for the button.
+  const autoRefund = plan?.fee_arrangement_active !== true
+  const refundWaitingFor = !decision1Continued
+    ? (autoRefund ? 'It is refunded automatically when the client clicks Continue on the email with the new fee.' : 'The refund button appears once the client clicks Continue on the email with the new fee.')
+    : implementationPending
+      ? (autoRefund ? 'It is refunded automatically when the client answers the implementation decision email.' : 'The refund button appears once the client answers the implementation decision email.')
+      : 'The refund button appears once the final fee has been entered at the Tax 5 "Amend implementation fee" step.'
   // A full retainer refund at Client decision 1 stopped the plan — nothing separate
   // is owed any more.
   const planRefundedInFull = plan?.refund_status === 'succeeded'
@@ -508,10 +523,12 @@ export default function PricingSplitCard({ plan, plannerName = '', isSuperadmin 
           {!refundIssued ? (
             <>
               <div style={{ fontWeight: 700, color: ARR_TEXT }}>Refund owed to the client: {fmt(refundOwed)} — not issued</div>
-              <div>The final fee was set to {fmt(totalFee)}, below the {fmt(retAmt)} collected. The money stays with VFO until the final fee is confirmed; nothing is refunded until the button below is pressed.</div>
+              <div>The final fee was set to {fmt(totalFee)}, below the {fmt(retAmt)} collected. {autoRefund
+                ? (refundReady ? 'The automatic refund did not finish — use the button below.' : 'Nothing is refunded until the client confirms the new fee.')
+                : 'The money stays with VFO until the final fee is confirmed; nothing is refunded until the button below is pressed.'}</div>
               {plan?.fee_reduction_refund_status === 'failed' && <div style={{ color: '#e74c3c', fontWeight: 600 }}>The last refund attempt failed — check the bell before trying again. Pressing the button again never repeats a refund that already went through.</div>}
               {refundInProgress && <div style={{ fontWeight: 600 }}>A refund is being issued right now — reload in a minute.</div>}
-              {!refundInProgress && !plan?.fee_amended_at_tax5 && <div style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>The button works once the final fee has been entered at the Tax 5 "Amend implementation fee" step.</div>}
+              {!refundInProgress && !refundReady && <div style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>{refundWaitingFor}</div>}
             </>
           ) : (
             <>
@@ -524,7 +541,7 @@ export default function PricingSplitCard({ plan, plannerName = '', isSuperadmin 
               </div>
             </>
           )}
-          {isSuperadmin && !readOnly && !refundInProgress && (!refundIssued || !plan?.fee_reduction_credit_note_drive_id || !plan?.fee_reduction_email_sent_at) && (
+          {(isSuperadmin || !!getSession()?.can_edit_sent_fees) && !readOnly && !refundInProgress && (refundReady || refundIssued) && (!refundIssued || !plan?.fee_reduction_credit_note_drive_id || !plan?.fee_reduction_email_sent_at) && (
             <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
               <button disabled={feeRefundBusy} onClick={() => issueFeeRefund(false)} style={{ padding: '5px 12px', borderRadius: '6px', fontSize: '11px', cursor: feeRefundBusy ? 'not-allowed' : 'pointer', border: `1px solid ${ARR_BORDER}`, background: 'rgba(224,103,23,0.12)', color: ARR_TEXT, fontWeight: 700 }}>
                 {feeRefundBusy ? 'Working…' : refundIssued ? 'Finish credit note and email' : 'Issue refund and credit note'}

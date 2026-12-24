@@ -352,7 +352,22 @@ function sharedRefusal(pl, keptCents) {
   return null
 }
 
-function amendFeePreview(pl, stage, rawTotal) {
+// Tracy + the superadmins may change a fee after its decision email went out,
+// while the client has not clicked (amend-fee.ts sentDecision1Blocker /
+// sentDecision2Blocker, Jake 2026-12-24). Mirrors those two exactly.
+function sentFeeReopenable(pl, stage) {
+  if (stage === 'tax4') {
+    return ['Continue - Revenue Share', 'Undecided'].includes(pl?.post_review_decision)
+      && !pl?.post_review_client_decision && !pl?.reengaged_at && pl?.refund_status !== 'succeeded'
+  }
+  return ['Proceed', 'Undecided'].includes(pl?.implementation_decision)
+    && !pl?.implementation_final_decision
+    && !['processing', 'succeeded', 'cancelled'].includes(pl?.implementation_charge_status)
+}
+
+// belowOk: a total below what was collected is allowed (a refund owed) on a fee
+// arrangement plan, or when Tracy / a superadmin sets it (amend-fee.ts belowAllowed).
+function amendFeePreview(pl, stage, rawTotal, belowOk = pl?.fee_arrangement_active === true) {
   if (String(rawTotal ?? '').trim() === '') return { empty: true }
   const newTotalCents = amendToCents(rawTotal)
   if (newTotalCents <= 0 || newTotalCents > MAX_TOTAL_FEE * 100) return { error: AMEND_RANGE_MESSAGE }
@@ -393,7 +408,7 @@ function amendFeePreview(pl, stage, rawTotal) {
     // At or below the initial retainer already paid: refused, unless the plan's
     // fee arrangement is on (2026-10-23) — then $0.00 implementation and the
     // difference RECORDED as a refund owed. Mirrors amend-fee.ts.
-    if (newTotalCents <= initialCents && pl?.fee_arrangement_active !== true) {
+    if (newTotalCents <= initialCents && !belowOk) {
       return { error: `Total must be more than the initial retainer of ${fmtUsdCents(initialCents)} already paid` }
     }
     const owedCents = Math.max(initialCents - newTotalCents, 0)
@@ -418,7 +433,30 @@ function amendFeePreview(pl, stage, rawTotal) {
   // covers the whole amended fee and nothing further is due. BELOW it (2026-10-23)
   // the implementation fee stays $0.00 and the difference is RECORDED as a refund
   // owed — nothing is refunded by the amendment.
-  if (newTotalCents < retainerCents && pl?.fee_arrangement_active !== true) {
+  // After a fee-cut refund has gone out (Jake, 2026-12-24): the fee can only go back
+  // up, the implementation fee is the new total less what VFO kept, and the refund
+  // stays on the schedule as issued.
+  const refundedCents = ['succeeded', 'pending'].includes(pl?.fee_reduction_refund_status)
+    ? amendToCents(pl?.fee_reduction_refund_amount)
+    : 0
+  if (refundedCents > 0) {
+    const keptCents = retainerCents - refundedCents
+    if (newTotalCents < keptCents) return { error: `The fee cannot go below the ${fmtUsdCents(keptCents)} VFO kept after the refund.` }
+    return {
+      refundOwed: 0,
+      split: {
+        refundOwed: refundedCents / 100,
+        refundIssued: true,
+        total: newTotalCents / 100,
+        retainer: retainerCents / 100,
+        implementation: (newTotalCents - keptCents) / 100,
+        initialRetainer: null,
+        finalRetainer: null,
+        threePayment: false,
+      },
+    }
+  }
+  if (newTotalCents < retainerCents && !belowOk) {
     return { error: 'Total cannot be less than the retainer already paid' }
   }
   const newImplCents = Math.max(newTotalCents - retainerCents, 0)
@@ -462,10 +500,23 @@ function FeeBreakdown({ split, projected = false, paidFlags = null }) {
     : projected
       ? [['Initial Retainer', split.retainer, 'retainer'], [`Implementation Fee${pct}`, split.implementation, 'implementation']]
       : [[`Retainer${pct}`, split.retainer, 'retainer'], [`Implementation Fee${pct}`, split.implementation, 'implementation']]
+  // A fee cut below what was collected (Jake, 2026-12-24): the retainer line says it
+  // is what was PAID, and the refund sits right under it, so the rows read
+  // paid - refunded + implementation = total.
+  const refundRow = split.refundOwed > 0 && !projected
+  if (refundRow) {
+    const implAt = rows.findIndex(r => r[2] === 'implementation')
+    if (!split.threePayment) rows[0] = ['Retainer paid', rows[0][1], rows[0][2]]
+    rows.splice(implAt < 0 ? rows.length : implAt, 0, [split.refundIssued ? 'Refunded to the client' : 'Refund owed to the client (not issued)', -split.refundOwed, 'refund'])
+  }
   return (
     <div style={{ marginTop: '10px', padding: '10px 12px', background: 'var(--vfo-tint)', borderRadius: '8px', border: '1px solid var(--vfo-border-chip)' }}>
       <div style={{ fontSize: '11px', color: 'var(--vfo-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px' }}>Derived payment schedule</div>
-      {rows.map(([label, amount, key]) => (
+      {rows.map(([label, amount, key]) => key === 'refund' ? (
+        <div key={label} style={{ ...feeRowStyle(false), color: '#e06717' }}>
+          <span>{label}</span><span>-${fmtMoney(-amount)}</span>
+        </div>
+      ) : (
         <div key={label} style={feeRowStyle(false)}>
           <span>
             {label}
@@ -474,11 +525,6 @@ function FeeBreakdown({ split, projected = false, paidFlags = null }) {
           <span>${fmtMoney(amount)}</span>
         </div>
       ))}
-      {split.refundOwed > 0 && (
-        <div style={{ ...feeRowStyle(false), color: '#e06717' }}>
-          <span>{split.refundIssued ? 'Refunded to the client' : 'Refund owed to the client (not issued)'}</span><span>-${fmtMoney(split.refundOwed)}</span>
-        </div>
-      )}
       <div style={{ ...feeRowStyle(true), borderTop: '1px solid var(--vfo-border-chip)', paddingTop: '6px', marginTop: '6px' }}>
         <span>{projected ? 'Projected Total' : 'Total'}</span><span>${fmtMoney(split.total)}</span>
       </div>
@@ -990,7 +1036,20 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
   // The answer stays CHANGEABLE until the downstream decision goes out — the
   // same boundary the backend enforces (amend-fee.ts 400s once
   // post_review_decision / implementation_decision is recorded).
-  const lockedDownstream = stage === 'tax4' ? !!plan?.post_review_decision : !!plan?.implementation_decision
+  // Since 2026-12-24 Tracy and the superadmins may still change it after the email
+  // went out, until the client clicks a button in it: saving sends the email again
+  // with the new figures (amend-fee.ts).
+  const sess = getSession()
+  const feeEditor = !!sess?.is_superadmin || !!sess?.can_edit_sent_fees
+  const emailSent = stage === 'tax4' ? !!plan?.post_review_decision : !!plan?.implementation_decision
+  const reopened = emailSent && feeEditor && sentFeeReopenable(plan, stage)
+  // Once the refund for a fee cut has gone out the fee can only go back up, at Tax 5
+  // (amend-fee.ts, Jake 2026-12-24); Tax 4 is closed.
+  const feeRefunded = stage === 'tax4'
+    ? ['succeeded', 'pending', 'processing'].includes(plan?.fee_reduction_refund_status)
+    : plan?.fee_reduction_refund_status === 'processing'
+  const lockedDownstream = (emailSent && !reopened) || feeRefunded
+  const emailName = stage === 'tax4' ? 'Client decision 1' : 'implementation decision'
   // While a fee arrangement is on, both amend steps are the superadmin's alone
   // (amend-fee.ts and save-task.ts refuse anyone else, 2026-10-23).
   const arrangementLocked = plan?.fee_arrangement_active === true && !getSession()?.is_superadmin
@@ -1013,11 +1072,12 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
   const grossMode = plan?.member_paying_on_behalf === true && plan?.tax_route !== 'direct'
   const newTotal = grossMode ? memberPaysRequest(totalInput) : totalInput
   const keeps = grossMode ? memberPaysKeeps(totalInput) : null
-  const preview = mode === 'amend' ? amendFeePreview(plan, stage, newTotal) : null
+  const preview = mode === 'amend' ? amendFeePreview(plan, stage, newTotal, plan?.fee_arrangement_active === true || feeEditor) : null
   const canSubmitAmend = !!preview?.split && !busy
 
   async function submit(kind) {
     if (busy) return
+    if (reopened && kind !== 'keep' && !window.confirm(`The ${emailName} email has already been sent. Saving sends the client a new ${emailName} email with the new fee, and the buttons in the earlier email stop working. Continue?`)) return
     setBusy(true)
     setSubmitError('')
     try {
@@ -1088,7 +1148,7 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
                   style={{ padding: '4px 8px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-card)', fontSize: '12px', fontFamily: 'Inter, sans-serif', minWidth: '150px', borderColor: committed ? '#1b925466' : 'var(--vfo-border-strong)', color: committed ? 'var(--vfo-success-text)' : 'var(--vfo-ink)', opacity: busy ? 0.6 : 1 }}
                 >
                   <option value="">-- Select --</option>
-                  <option value="keep" disabled={amended || keepBlocked}>Fee remains{keepBlocked ? ' (not available — fee arrangement)' : ''}</option>
+                  <option value="keep" disabled={amended || keepBlocked || emailSent}>Fee remains{keepBlocked ? ' (not available — fee arrangement)' : ''}</option>
                   <option value="amend">Amend the fee</option>
                 </select>
               )
@@ -1131,9 +1191,11 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
       {editable && (!answered || mode === 'amend') && (current || mode === 'amend') && (
         <div style={{ marginLeft: '18px', marginBottom: '10px' }}>
           <div style={{ fontSize: '11px', color: 'var(--vfo-muted)' }}>
-            {stage === 'tax4'
-              ? 'Confirm the fee before Client decision 1 goes out — that email quotes these figures.'
-              : 'Confirm the implementation fee before Client decision 2 — only the implementation fee can still move.'}
+            {reopened
+              ? `The ${emailName} email has been sent but the client has not answered it yet. Saving a new fee sends them a new email with the new figures; the buttons in the earlier email stop working.`
+              : stage === 'tax4'
+                ? 'Confirm the fee before Client decision 1 goes out — that email quotes these figures.'
+                : 'Confirm the implementation fee before Client decision 2 — only the implementation fee can still move.'}
           </div>
           {current && <FeeBreakdown split={readOnly ? { ...current, refundOwed: 0 } : current} paidFlags={paidFlags} />}
           {mode === 'amend' && (
@@ -1175,7 +1237,9 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
                 <div style={{ fontSize: '12px', color: 'var(--vfo-ink)', marginTop: '6px', padding: '8px 10px', borderRadius: '8px', background: 'rgba(224,103,23,0.08)', border: '1px solid rgba(224,103,23,0.35)', lineHeight: 1.55 }}>
                   <b style={{ color: '#e06717' }}>Below the ${fmtMoney(preview.split.retainer)} already collected — nothing is refunded now.</b>
                   <div>• The implementation fee becomes $0.00: the client is never charged again.</div>
-                  <div>• ${fmtMoney(preview.refundOwed)} is recorded as a refund OWED to the client. It is only refunded when Jake presses "Issue refund and credit note" on the Pricing &amp; revenue split card, once the final fee is confirmed.</div>
+                  <div>• ${fmtMoney(preview.refundOwed)} is recorded as a refund OWED to the client. {plan?.fee_arrangement_active === true
+                    ? 'It is only refunded when Jake presses "Issue refund and credit note" on the Pricing & revenue split card, once the final fee is confirmed.'
+                    : 'It is refunded automatically when the client confirms the email with the new fee.'}</div>
                   <div>• Revenue shares settle on the final ${fmtMoney(preview.split.total)}.</div>
                 </div>
               )}
@@ -1200,12 +1264,12 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
       {submitError && (
         <div style={{ marginLeft: '18px', marginBottom: '10px', color: '#e74c3c', fontWeight: 500, fontSize: '12px' }}>{submitError}</div>
       )}
-      {revisedPending && !mirror && amendToCents(plan?.fee_reduction_refund_amount) > 0 && (
+      {revisedPending && !mirror && (amendToCents(plan?.fee_reduction_refund_amount) > 0 && !['succeeded', 'pending'].includes(plan?.fee_reduction_refund_status)) && (
         <div style={{ marginLeft: '18px', marginBottom: '10px', color: 'var(--vfo-muted)', fontSize: '11px' }}>
           The revised invoice will go out with the credit note when the refund owed is issued from the Pricing &amp; revenue split card.
         </div>
       )}
-      {revisedPending && !mirror && !(amendToCents(plan?.fee_reduction_refund_amount) > 0) && (
+      {revisedPending && !mirror && !(amendToCents(plan?.fee_reduction_refund_amount) > 0 && !['succeeded', 'pending'].includes(plan?.fee_reduction_refund_status)) && (
         <div style={{ marginLeft: '18px', marginBottom: '10px', color: 'var(--vfo-muted)', fontSize: '11px' }}>
           A revised invoice (same number, original and revised fee shown) will be drafted into the original invoice email thread when the {stage === 'tax4' ? 'Client decision 1' : 'implementation decision'} email is sent.
         </div>
@@ -3580,7 +3644,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
 
   // Done-rules, phase states and hero counts: ONE copy, shared with the plan lists.
   const {
-    addlInfoDone, addlInfoLocked, allTasks, allocDone, allocatedPlanner, amendWindowOpen, confirmReadyTask, decision2Status, decision2Task, depositOk, depositRefunded, directPlan, findStepTask, getPhaseState, heroCountedTasks, heroDoneTasks, heroSteps, heroTotalTasks, isAmendNotApplicable, isRapidHidden, isRoiSkipSetTask, isSkippedAway, isStepExcluded, isTaskStatused, isTaxProgram, newFeeProcess, noDeposit, phasesAfterSpec, phasesBeforeSpec, prereqDone, rapidPlan, redLightTask, redLightVisible, returnsReceived, reviewProceed, reviewStatus, reviewStop, reviewTask, riskProfileDone, riskProfileTask, roiBooked, roiSkipMeetingFirst, roiSkipped, tax5State, tax5aHeroState, tax5aPhase, tax5aSpecTasks, tax5aTasks, tax5bCounted, tax5bPhase, tax5bState, tax5bTaskDone, tax5bUnlocked, tax6SpecTasks, taxPlannerAllocated,
+    addlInfoDone, addlInfoLocked, allTasks, allocDone, allocatedPlanner, amendWindowOpen, confirmReadyTask, decision2Status, decision2Task, depositOk, depositRefunded, directPlan, findStepTask, getPhaseState, heroCountedTasks, heroDoneTasks, heroSteps, heroTotalTasks, isAmendNotApplicable, isHlmSkipped, isRapidHidden, isRoiSkipSetTask, isSkippedAway, isStepExcluded, isTaskStatused, isTaxProgram, newFeeProcess, noDeposit, phasesAfterSpec, phasesBeforeSpec, prereqDone, rapidPlan, redLightTask, redLightVisible, returnsReceived, reviewProceed, reviewStatus, reviewStop, reviewTask, riskProfileDone, riskProfileTask, roiBooked, roiSkipMeetingFirst, roiSkipped, tax5State, tax5aHeroState, tax5aPhase, tax5aSpecTasks, tax5aTasks, tax5bCounted, tax5bPhase, tax5bState, tax5bTaskDone, tax5bUnlocked, tax6SpecTasks, taxPlannerAllocated,
   } = makeTaxPlanRules({ plan, livePlan, phases, localProgress, taxSpecialists, taxPlanners })
 
   // "Has the amend step been answered?" for the steps that wait on it. An ABSENT
@@ -3983,6 +4047,23 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
       <StepDot done={!!(done)} color={green} />
     )
 
+    // Skipped (2026-12-24): the Tax 2 skip row exactly — grey, no buttons.
+    if (skipped) {
+      return (
+        <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 0', borderBottom: '1px solid var(--vfo-border-soft)' }}>
+          <StepDot done={false} />
+          <span className="vfo-stepname" style={{ fontSize: '13px', color: 'var(--vfo-muted)', flex: 1, minWidth: '200px' }}>
+            Generate detailed tax plan presentation
+            <OwnerChip owner="team" label="Tax Team" />
+          </span>
+          <StepRight date={<StepDate value="" readOnly />}>
+            <span className="vfo-stepchips" style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '0 1 auto', minWidth: '150px', justifyContent: 'flex-end', textAlign: 'right' }}>
+              <span style={answerStyle('var(--vfo-muted)')}>Skipped</span>
+            </span>
+          </StepRight>
+        </div>
+      )
+    }
     // The same prerequisite vocabulary every other row uses: the admin's and the
     // planner's view, and the Direct member's (the classic member view is exempt,
     // as in renderTaskBase).
@@ -4038,6 +4119,7 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
 
     // Its own busy flag: a skip must never make the Generate button read "Generating…".
     async function skipBookends() {
+      if (!window.confirm('Skip generating the detailed tax plan presentation? The step cannot be un-skipped.')) return
       setDraft({ skipping: true, genError: '' })
       try {
         const res = await callApi('tax_skip_bookends', { tax_plan_id: livePlan.id })
@@ -4154,6 +4236,20 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
           <StepRight date={<StepDate value={isRoiBookingStep ? livePlan.roi_meeting_skipped_at : ''} readOnly />}>
             <span className="vfo-stepchips" style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '0 1 auto', minWidth: '150px', justifyContent: 'flex-end', textAlign: 'right' }}>
               <span style={answerStyle(isRoiBookingStep ? '#1b9254' : 'var(--vfo-muted)')}>{skipChip}</span>
+            </span>
+          </StepRight>
+        </div>
+      )
+    }
+    // Skipped meeting confirmation (2026-12-24): the Tax 2 skip row exactly.
+    if (isHlmSkipped(task)) {
+      return (
+        <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 0', borderBottom: '1px solid var(--vfo-border-soft)' }}>
+          <StepDot done={false} />
+          <span className="vfo-stepname" style={{ fontSize: '13px', color: 'var(--vfo-muted)', flex: 1, minWidth: '200px' }}>{stepName(task, phase)}</span>
+          <StepRight date={<StepDate value="" readOnly />}>
+            <span className="vfo-stepchips" style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '0 1 auto', minWidth: '150px', justifyContent: 'flex-end', textAlign: 'right' }}>
+              <span style={answerStyle('var(--vfo-muted)')}>Skipped</span>
             </span>
           </StepRight>
         </div>
@@ -5028,6 +5124,22 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
       const tdInput = { padding: '4px 8px', borderRadius: '8px', border: '1px solid var(--vfo-border-strong)', background: 'var(--vfo-input)', color: 'var(--vfo-ink)', fontSize: '11px' }
       const tdGreen = btnState(stepChoice, sending)
       const tdCancel = btnStep
+      // Skip (2026-12-24, tax_skip_hlm_confirm): done without the email, like Skip on
+      // the book-ends step. Sending stays available; once sent there is nothing to skip.
+      const hlmSkippedAt = savedDate ? null : livePlan?.tax4_meeting_confirm_skipped_at
+      const skippingHlm = !!draft.skipping
+      async function skipHlm() {
+        if (!window.confirm('Skip the detailed tax plan meeting confirmation email? No email is sent, and the step cannot be un-skipped.')) return
+        setDraft({ skipping: true, skipError: '' })
+        try {
+          const res = await callApi('tax_skip_hlm_confirm', { tax_plan_id: livePlan.id })
+          if (res?.error) { setDraft({ skipping: false, skipError: res.error }); return }
+          await refreshLivePlan()
+          setDeclineDrafts(d => { const n = { ...d }; delete n[task.id]; return n })
+        } catch (err) {
+          setDraft({ skipping: false, skipError: err?.message || 'Skip failed' })
+        }
+      }
       const confirmedLabel = savedDate
         ? `${savedDate}${livePlan?.tax4_meeting_time ? ' ' + livePlan.tax4_meeting_time : ''}${livePlan?.tax4_meeting_timezone ? ' ' + livePlan.tax4_meeting_timezone : ''}`
         : ''
@@ -5042,9 +5154,9 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
       })
       return (
         <div key={key} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '7px 0', borderBottom: '1px solid var(--vfo-border-soft)' }}>
-          <StepDot done={!!(savedDate)} color={'#1b9254'} />
-          <span className="vfo-stepname" style={{ fontSize: '13px', color: savedDate ? 'var(--vfo-muted)' : 'var(--vfo-ink)', flex: 1, minWidth: '200px' }}>{stepName(task, phase)}{!(readOnly || plannerMode) && <span style={{ marginLeft: '8px' }}><StepEmailsChip pipeline="TAX" title={taxDisplayName(task.name)} templates={[{ name: 'TAX_highlevelmeeting_confirm|Yes', when: 'High-level meeting confirmation' }]} context={emailCtx} /></span>}</span>
-          <StepRight date={<StepDate value={livePlan?.tax4_meeting_confirm_email_sent_at} readOnly />}>
+          <StepDot done={!!(savedDate || hlmSkippedAt)} color={'#1b9254'} />
+          <span className="vfo-stepname" style={{ fontSize: '13px', color: (savedDate || hlmSkippedAt) ? 'var(--vfo-muted)' : 'var(--vfo-ink)', flex: 1, minWidth: '200px' }}>{stepName(task, phase)}{!(readOnly || plannerMode) && <span style={{ marginLeft: '8px' }}><StepEmailsChip pipeline="TAX" title={taxDisplayName(task.name)} templates={[{ name: 'TAX_highlevelmeeting_confirm|Yes', when: 'High-level meeting confirmation' }]} context={emailCtx} /></span>}{draft.skipError && <span style={{ display: 'block', color: '#e74c3c', fontWeight: 500, fontSize: '12px', marginTop: '4px' }}>{draft.skipError}</span>}</span>
+          <StepRight date={<StepDate value={livePlan?.tax4_meeting_confirm_email_sent_at || hlmSkippedAt} readOnly />}>
             {savedDate && !formOpen ? (
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={answerStyle('#1b9254')}>Confirmation sent — {confirmedLabel}</span>
@@ -5067,7 +5179,12 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
                 <button disabled={sending} onClick={() => setDeclineDrafts(d => { const next = { ...d }; delete next[task.id]; return next })} style={tdCancel}>Cancel</button>
               </div>
             ) : (
-              <button disabled={sending} onClick={openDateForm} style={tdGreen} title={`Enter the detailed tax plan meeting date/time/timezone and send the confirmation email. The day after this date, the allocated Tax Planner gets an action-required reminder to complete ${roiSkipMeetingFirst ? 'the "Detailed tax plan presentation" step (Client decision 1 comes later, once the client has signed and paid).' : 'the "Detailed tax plan presentation" and "Client decision 1" steps.'}`}>Send email (with date)</button>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <button disabled={sending || skippingHlm} onClick={openDateForm} style={tdGreen} title={`Enter the detailed tax plan meeting date/time/timezone and send the confirmation email. The day after this date, the allocated Tax Planner gets an action-required reminder to complete ${roiSkipMeetingFirst ? 'the "Detailed tax plan presentation" step (Client decision 1 comes later, once the client has signed and paid).' : 'the "Detailed tax plan presentation" and "Client decision 1" steps.'}`}>Send email (with date)</button>
+              {(
+                <button disabled={sending || skippingHlm} onClick={skipHlm} style={btnState(btnStep, sending || skippingHlm)} title="Marks this step done without sending the confirmation email. You can still send it later.">{skippingHlm ? 'Skipping…' : 'Skip'}</button>
+              )}
+              </div>
             )}
             {/* Completion column = when the confirmation email went out, NOT the
                 meeting it books (tax4_meeting_date is in the FUTURE). Mirrors
@@ -5082,7 +5199,11 @@ function TaxPlanTrackView({ plan, phases, progress: initialProgress, initialTaxS
     if (task.status_options === 'tax_implement_decision') {
       const implDecision = livePlan?.implementation_decision
       const decisionColor = implDecision === 'Proceed' ? '#1b9254' : implDecision === 'Not Implementing' ? '#e74c3c' : implDecision === 'Undecided' ? '#1b9254' : 'var(--vfo-muted)'
-      const decisionLabel = implDecision === 'Undecided' ? 'Email sent - awaiting client decision' : implDecision === 'Proceed' ? 'Proceed with Implementation' : implDecision || ''
+      // Once the client has answered the email, the row says what they chose (Jake, 2026-12-24).
+      const implClient = livePlan?.implementation_final_decision
+      const decisionLabel = implClient === 'Decline' ? 'Client declined'
+        : implClient ? 'Client chose to proceed'
+        : implDecision === 'Undecided' ? 'Email sent - awaiting client decision' : implDecision === 'Proceed' ? 'Proceed with Implementation' : implDecision || ''
 
       async function handleSend() {
         if (!confirm("Send the client the implementation decision email?\n\nThey'll get two buttons:\n  Yes - Proceed: the implementation fee is charged immediately to their saved payment method.\n  No - Do not proceed: the engagement closes, no charge.\n\nIf they don't respond, a reminder is sent after 2 business days and you're notified after 4 business days.")) return
@@ -6964,7 +7085,7 @@ function TaxPrioritiesTab({ clientId, programId, programName, client, specialist
     // heroCountedTasks.
     const roiSkipped = !!plan?.roi_meeting_skipped_at
     const done = (t) => {
-      if (t.status_options === 'tax_hlm_confirm') return !!plan?.tax4_meeting_date
+      if (t.status_options === 'tax_hlm_confirm') return !!plan?.tax4_meeting_date || !!plan?.tax4_meeting_confirm_skipped_at
       if (t.status_options === 'tax_presentation_link') return !!plan?.presentation_send_date
       if (t.status_options === 'tax_returns_request') return !!plan?.tax_returns_received_at
       if (t.status_options === 'tax_generate_presentation') return !!plan?.generated_presentation_at
@@ -6996,6 +7117,7 @@ function TaxPrioritiesTab({ clientId, programId, programName, client, specialist
       || t.name === 'Generate and download presentation'
       || t.name === 'ROI Presentation'
     const excluded = (t) => (roiSkipped && roiSkipSet(t) && t.status_options !== 'tax_3_decision' && !done(t))
+      || (t.status_options === 'tax_hlm_confirm' && !!plan?.tax4_meeting_confirm_skipped_at && !plan?.tax4_meeting_date)
       || amendNotApplicable(t)
       || (redLightHidden && t.status_options === 'tax_refund')
       || (t.status_options === 'tax_presentation_link' && plan?.tax_route === 'direct')

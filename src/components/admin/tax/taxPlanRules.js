@@ -127,7 +127,7 @@ export function makeTaxPlanRules({ plan, livePlan, phases, localProgress, taxSpe
   // client_tax_progress — or, for the two steps that write to client_tax_plans
   // instead, when the corresponding plan column is set.
   function isTaskStatused(t) {
-    if (t.status_options === 'tax_hlm_confirm') return !!livePlan?.tax4_meeting_date
+    if (t.status_options === 'tax_hlm_confirm') return !!livePlan?.tax4_meeting_date || !!livePlan?.tax4_meeting_confirm_skipped_at
     if (t.status_options === 'tax_presentation_link') return !!livePlan?.presentation_send_date
     if (t.status_options === 'tax_returns_request') return !!livePlan?.tax_returns_received_at
     // Generating the ROI deck writes no progress row — the plan stamp is the only
@@ -258,6 +258,11 @@ export function makeTaxPlanRules({ plan, livePlan, phases, localProgress, taxSpe
   // actually happened.
   const isSkippedAway = (t) => roiSkipped && isRoiSkipSetTask(t)
     && t?.status_options !== 'tax_3_decision' && !isTaskStatused(t)
+  // Skip on the Tax 4 meeting confirmation (2026-12-24) works the same way: an
+  // inert grey "Skipped" row, out of every count. It still ANSWERS the step for
+  // the steps after it (isTaskStatused), like the Tax 2 skip answers the booking.
+  const isHlmSkipped = (t) => t?.status_options === 'tax_hlm_confirm'
+    && !!livePlan?.tax4_meeting_confirm_skipped_at && !livePlan?.tax4_meeting_date
 
   // ── The two "amend the fee" steps ─────────────────────────────────────────
   // An amend step is APPLICABLE when any one of three things holds — the exact
@@ -299,7 +304,7 @@ export function makeTaxPlanRules({ plan, livePlan, phases, localProgress, taxSpe
   // plan whose review has not said Stop). One helper so every count site uses
   // the same rule. renderTask drops the Red Light row outright, so unlike the
   // other two it has no inert row either.
-  const isStepExcluded = (t) => isSkippedAway(t) || isAmendNotApplicable(t)
+  const isStepExcluded = (t) => isSkippedAway(t) || isAmendNotApplicable(t) || isHlmSkipped(t)
     || (t?.status_options === 'tax_refund' && !redLightVisible)
     || (t?.status_options === 'tax_presentation_link' && directPlan)
     || isRapidHidden(t)
@@ -432,6 +437,7 @@ export function makeTaxPlanRules({ plan, livePlan, phases, localProgress, taxSpe
     heroSteps,
     heroTotalTasks,
     isAmendNotApplicable,
+    isHlmSkipped,
     isRapidHidden,
     isRoiSkipSetTask,
     isSkippedAway,
