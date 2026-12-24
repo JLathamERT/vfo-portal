@@ -1052,7 +1052,8 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
   const emailName = stage === 'tax4' ? 'Client decision 1' : 'implementation decision'
   // While a fee arrangement is on, both amend steps are the superadmin's alone
   // (amend-fee.ts and save-task.ts refuse anyone else, 2026-10-23).
-  const arrangementLocked = plan?.fee_arrangement_active === true && !getSession()?.is_superadmin
+  // ...and Tracy (session.can_edit_sent_fees) since 2026-12-24.
+  const arrangementLocked = plan?.fee_arrangement_active === true && !getSession()?.is_superadmin && !getSession()?.can_edit_sent_fees
   const editable = !readOnly && !lockedDownstream && !arrangementLocked
   // While a fee arrangement is on, Tax 5 needs the final fee TYPED (amend-fee.ts
   // and save-task.ts refuse a keep) — a click-through must not let the
@@ -1164,7 +1165,7 @@ function AmendFeeStep({ task, plan, stage, status, completedDate, readOnly, mirr
           itself — this is where the final fee is set once it is known. */}
       {arrangementLocked && !readOnly && !mirror && (
         <div style={{ marginLeft: '18px', marginBottom: '10px', padding: '6px 10px', borderRadius: '8px', background: 'rgba(224,103,23,0.08)', border: '1px solid rgba(224,103,23,0.35)', fontSize: '11px', color: 'var(--vfo-ink)' }}>
-          <b style={{ color: '#e06717' }}>Fee arrangement in place</b> — only Jake can answer this step while the arrangement is on.
+          <b style={{ color: '#e06717' }}>Fee arrangement in place</b> — only Tracy, Paxton or Jake can answer this step while the arrangement is on.
         </div>
       )}
       {plan?.fee_arrangement_active === true && editable && !mirror && (
