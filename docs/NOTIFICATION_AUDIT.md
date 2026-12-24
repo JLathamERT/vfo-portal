@@ -110,6 +110,8 @@
 > never been written up here.
 > **2026-10-23:** `FAILURE_tax_fee_reduction_refund` (Payment Failure Alerts, sort 55, Jake, action-required) added — the fee-reduction refund button failed, or a bank refund of it bounced; not yet in the table below (this file still needs regenerating).
 >
+> **2026-12-24:** `FAILURE_tax_fee_reduction_refund` also fires when the AUTOMATIC fee-cut refund on a client's click does not finish (title *"Automatic fee refund not finished — <client> (<ref>)"*); no new rule.
+>
 > **The two 2026-09-12 rows, neither with a section below:** `90 Day Plan` **2 → 3** — new
 > **`TRAINING_member_phase_completed`** (sort 42, `default_recipients ["ASSIGNED_MSM"]`, dismissible
 > FYI, `dedupe:"unread"`), raised by `training_member_save_task` when a member's own save completes

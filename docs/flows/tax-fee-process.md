@@ -127,7 +127,7 @@ Initial retainer  $15k or custom   -> /tax-pay -> checkout.session.completed
                                       card fee derived from initial_retainer_amount (NOT retainer_amount)
                                       invoice (3 lines) + receipt, "initial retainer" wording
 [ Tax 4 - "Amend fee" step ]       -> optional; re-prices before Client decision 1 goes out
-Client decision 1 email            -> |3pay template variants, [FINAL_RETAINER] + [AMENDMENT_PARAGRAPH]
+Client decision 1 email            -> [AMENDMENT_PARAGRAPH] + [FEE_SUMMARY] (shows the final retainer) + [DECISION_OPTIONS]; |3pay rows off since 2026-12-24
 Client clicks the GREEN button     -> confirmation email drafted
                                    -> automation_TAX_charge_final_retainer  (off-session, saved method)
 payment_intent.succeeded
@@ -135,7 +135,7 @@ payment_intent.succeeded
                                    -> automation_TAX_revshare payment_kind=retainer  <- ON THE FULL RETAINER
                                    -> "Complete Client decision 2" bell
 [ Tax 5b - "Amend implementation fee" step ]
-Client decision 2 email            -> [AMENDMENT_PARAGRAPH] (Tax 5 amendments only)
+Client decision 2 email            -> [AMENDMENT_PARAGRAPH] (Tax 5 amendments only) + [FEE_SUMMARY] + [DECISION_OPTIONS]
 Client clicks Proceed              -> automation_TAX_charge_implementation (unchanged, #398)
 ```
 
@@ -278,7 +278,7 @@ Test 3 reads **truthiness**, not `!= null`, in all three places, because that is
 
 **What happens downstream:**
 
-- **Client decision 1 and Client decision 2 emails print no implementation figure.** Neither body quotes the implementation fee; the only thing that changes is `[AMENDMENT_PARAGRAPH]`, which quotes the **new total**. Nothing to suppress.
+- **Client decision 1 and Client decision 2 emails print every figure (since 2026-12-24)** through `[FEE_SUMMARY]`, so a $0.00 implementation fee reads "Implementation fee: $0.00" and the Yes line "Nothing further is charged." (see [The decision emails' fee summary](#the-decision-emails-fee-summary-and-button-lines-2026-12-24)).
 - **The client's Proceed click at Client decision 2** (`implement-final-decision.ts`) records the decision and returns early with `no_fee_due: true`, and **no charge chain runs**. The bell still fires — `TAX_impl_client_proceed`, message *"No implementation fee is due — the fee was amended so the retainer already paid covers the whole engagement. Nothing was charged."* **REVISED 2026-09-17 (v858): the client is no longer answered with silence.** Between 2026-09-09 and 2026-09-17 that early return drafted **nothing at all** — the ordinary *Proceeding* acknowledgement (211 / member twin 246) was skipped because its copy quotes `[Payment Amount]` = *"$0.00"*, so `email_drafted:false` was returned truthfully and the person who pressed the green button received no reply. Petrus Phoa (client 111, plan 71) clicked on 2026-09-17 and that is exactly what happened to him (**#509**). The arm now drafts the NO-FEE twin — **273** `TAX_implementdecision|Proceeding|no-fee`, or **274** on a member-paying plan — same recipients as 211 / 246 to the entry, Draft mode, **no `[Payment Amount]` token and no discount footnote**, wording that says the retainer already covers the engagement and no payment will be taken; the response reports `email_drafted` truthfully in the other direction. The block is a deliberate COPY of the charged arm's, not a shared helper, so the non-zero path stays byte-for-byte what it was, and it carries its own try/catch so a mail failure can never un-record a decision the client has already made. **The revised invoice is drafted here too** — see [Revised invoice after an amendment](#revised-invoice-after-an-amendment-2026-09-15-v849v850--trigger-moved-2026-09-17-v859).
 - **`charge-implementation.ts` keeps its own zero guard** (`implAmount <= 0` → 400) as a belt. It is now unreachable from the ordinary Proceed path, which is the point: the early return means an admin-fired charge is the only way to reach it, and it still refuses.
 - **The Payments tab emits no implementation row** — `actions/payments/normalize.ts`'s *"Awaiting client decision"* branch is gated on `implementation_amount > 0`. **`payments_cancel_remaining` therefore skips it** (it re-evaluates the same predicate rather than assuming it, #440), and **`card-update-shared.ts` drops the plan from the card-update list** on the same `> 0` test — there is no payment to re-card.
@@ -323,9 +323,28 @@ The audit row records `new_final_retainer` as **null** on a conversion (the fina
 
 **Tax 5 Proceed with a $0 implementation.** The remainder pays out then (when the implementation share is usually paid): `implement-final-decision.ts` claims `implementation_settlement_at` (+ `implementation_rev_share='Pending'` so the sweep retries) and chains `automation_TAX_revshare` (implementation). No charge.
 
-**The refund + credit note — only on Jake's button** (`tax_issue_fee_reduction_refund`), once Client decision 1 is answered and the Tax 5 fee is entered: Stripe refund of the amount owed (final charge first on 3-payment), `CN-<clientRef>-NNNN` + the revised invoice (credit row) to Drive, ONE Draft email (330 / 331, Cc incl. planner + team member) in the original thread. Claim + Stripe read make it safe to press twice (#660); a bank refund settles / bounces through the webhook (#662). The Step 4 Refund (`refund.ts`) subtracts an issued reduction refund.
+**The refund + credit note — on an arrangement plan, only on the button** (`tax_issue_fee_reduction_refund`; Jake, Paxton or Tracy since 2026-12-24), once Client decision 1 is answered and the Tax 5 fee is entered (a plain fee cut refunds itself — next section): Stripe refund of the amount owed (final charge first on 3-payment), `CN-<clientRef>-NNNN` + the revised invoice (credit row) to Drive, ONE Draft email (330 / 331, Cc incl. planner + team member) in the original thread. Claim + Stripe read make it safe to press twice (#660); a bank refund settles / bounces through the webhook (#662). The Step 4 Refund (`refund.ts`) subtracts an issued reduction refund.
 
 **Not built / decided:** a DECLINED implementation never shares the held-back remainder (stays with VFO) — open decision (Jake).
+
+## Changing the fee after the decision email, and plain fee cuts *(2026-12-24)*
+
+**Who.** Tracy + the superadmins (`constants/tax-fee-editors.ts` `canEditSentFees`; the website reads `session.can_edit_sent_fees`). Planners and other admins keep the old boundary ("Client decision 1/2 already sent").
+
+**After the email, before the click.** `automation_TAX_amend_fee` accepts a change at Tax 4 once Client decision 1 is out (Continue or Undecided, no client click, not re-engaged, not refunded) and at Tax 5 once the implementation decision is out (Proceed or Undecided, no client answer, no charge started/settled/cancelled). Every money guard still runs. The decision email is built from the plan as it WILL be and sent BEFORE anything is saved (fail = no change); a new token is minted (the old email's buttons die, #866), `*_email_sent_at` is re-stamped and the reminder / PF columns cleared. An unchanged total is refused. The Amend fee step stays editable on screen until the client clicks.
+
+**Below what was collected, no arrangement.** Allowed for Tracy / a superadmin: implementation $0 and `fee_reduction_refund_amount` = the difference. **The refund is automatic on the client's answer** (`autoRefundOnClientClick`, background, runs `runFeeReductionRefund` as "Automatic (client's click)"): Continue/Proceed at Client decision 1, or **Yes** on the implementation decision. **No on the implementation decision keeps the retainer** (`keepRetainerOnDecline` in `implement-final-decision.ts`): fee = what was paid, implementation $0, refund owed cleared, shares scaled, a fee-history row "client declined implementation (retainer kept)". A failed automatic refund bells Jake (`FAILURE_tax_fee_reduction_refund`); the card's button finishes it and shows only once it would work. Arrangement plans are untouched by all of this.
+
+**After the refund.** Tax 4 is closed. At Tax 5 the fee can only go back UP (never below what VFO kept): implementation = new total − (retainer − refunded); the refund record and credit note stay; the revised invoice adds the credit as its own row and its email reads "…received, after the $X refund."
+
+**In practice** a plain Tax 5 cut below the retainer is rare: the Continue click pays the retainer shares on the whole retainer, and the shares-paid guard then refuses any fee below it.
+
+## The decision emails' fee summary and button lines *(2026-12-24)*
+
+`utils/tax-decision-fee-block.ts` builds two tokens for `TAX_postreview|Continue` / `|Undecided` and `TAX_implementdecision|Undecided` (+ member twins), from the plan as it stands when the email is sent:
+- `[FEE_SUMMARY]` — "Your fee" ("The fee" for a member): Total (or, member-paying classic, "Client's price (gross)" / "The member keeps $X (1/3)" / "Amount we're requesting from the member" — the decision form's words; the gross is rebuilt from the total), "(originally $X)" from the first fee-history row, retainer(s) paid, the final retainer with its card fee (Tax 4, 3-payment), "Refund due to you" / "Refunded to you", the implementation fee (with its card fee at Tax 5). Card fee = the charge handlers' gross-up (2.9% + $0.30) on a card unless waived.
+- `[DECISION_OPTIONS]` — each button in bold with what it does and the money it moves.
+The four `|3pay` Client decision 1 rows are inactive (the sender falls back). Live template SQL: edge repo `supabase/migrations/PENDING_decision_email_fee_summary.sql.txt`.
 
 ## Negotiated partial refund — `refund_override_amount` *(2026-09-15, v848)*
 
@@ -380,12 +399,13 @@ Eleven new `email_templates` rows (**233–243**), all `send_mode=false`, plus t
 | Token | Substituted by | Resolves to |
 |---|---|---|
 | `[RETAINER_LABEL]` | `invoice-receipt`, `confirmation-email`, `payment-email`, `send-agreement`, `paidbycheck` | `"initial retainer"` on a 3-payment plan, `"retainer"` on every 2-payment and legacy plan. **16 rows.** |
-| `[FINAL_RETAINER]` | `postreview-decision.ts` | the already-formatted amount **including the `$`** |
+| `[FINAL_RETAINER]` | `postreview-decision.ts` | the already-formatted amount **including the `$`** (only the now-inactive `|3pay` rows carried it) |
+| `[FEE_SUMMARY]` / `[DECISION_OPTIONS]` | `postreview-decision.ts`, `implement-decision.ts` | the fee summary / the button lines (2026-12-24, `utils/tax-decision-fee-block.ts`) |
 | `[AMENDMENT_PARAGRAPH]` | `postreview-decision.ts` (Tax 4), `implement-decision.ts` (Tax 5) | the sentence plus its own trailing `<br><br>`, or **the empty string**. Substituted **unconditionally on every shape**, so an unamended plan can never leak a raw token. **Since 2026-09-01 the VALUE is no longer revised-process-only either:** the builder is gated on the `fee_amended_at_*` stamp alone, so a legacy client is told about their amendment in the same words. The Tax 4 / Tax 5 split is deliberate: a Tax 4 amendment does not re-announce itself at Client decision 2. |
 | `[LATER_PAYMENTS]` | `payment-email.ts` | *"the final retainer and the implementation fee"* (3-pay) / *"the implementation fee"* |
 | `[ATTACHED_DOCS]` | `implementation-receipt.ts` | always *"receipt"* since 2026-10-05 (it read *"invoice and receipt"* while the amended fresh invoice rode along) |
 
-**The amendment sentence's addendum clause is kept even with no signing date *(2026-09-01, v803)*.** Both builders read `client_signed_at` and format it when present: *"…amending the Total Tax Planning fee to $X, as an addendum to your Tax Engagement Agreement signed on \<date\>."* When the column is NULL the clause **stays and only the DATE is dropped** — *"…, as an addendum to your Tax Engagement Agreement."* — rather than inventing a date the client can contradict. That branch used to be the repair case (a hand-migrated row); **a LEGACY plan never carries `client_signed_at` at all**, so it is now the ordinary path, and the client still signed an agreement, whichever vintage.
+**The amendment sentence's addendum clause is kept even with no signing date *(2026-09-01, v803)*.** Both builders read `client_signed_at` and format it when present: *"We are amending your Total Tax Planning fee to $X, as an addendum to your Tax Engagement Agreement signed on \<date\>."* (shortened 2026-12-24; "the" on a member-paying plan) When the column is NULL the clause **stays and only the DATE is dropped** — *"…, as an addendum to your Tax Engagement Agreement."* — rather than inventing a date the client can contradict. That branch used to be the repair case (a hand-migrated row); **a LEGACY plan never carries `client_signed_at` at all**, so it is now the ordinary path, and the client still signed an agreement, whichever vintage.
 
 **`[RETAINER_LABEL]` and `[LATER_PAYMENTS]` are LIVE in `email_templates` today.** Rows **22** and **131** (the `/tax-pay` payment email and its member-paying twin) carry **both**; `[RETAINER_LABEL]` is also live on **23 / 24 / 30** and their member twins (confirmation) and on **29 / 133** (paid-by-check). In-file comments in `payment-email.ts`, `confirmation-email.ts` and `paidbycheck.ts` still claiming *"no-op on today's bodies"* were stale and were corrected in v791. Read the deploy-order rule below as the rule for the NEXT token, not as a description of these two — and note that a live `[RETAINER_LABEL]` is exactly why the missing `final_retainer_amount` select in those three handlers (#448) reached a client's inbox rather than staying invisible.
 
