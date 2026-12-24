@@ -259,7 +259,8 @@ export default function PricingSplitCard({ plan, plannerName = '', isSuperadmin 
   // moved on the old figure (the handler refuses the same change with a 409).
   const retLegsPaid = [plan?.retainer_rev_paid, plan?.retainer_planner_paid, plan?.retainer_strat_paid].some(s => TERMINAL.includes(s))
   const implLegsPaid = [plan?.implementation_rev_paid, plan?.implementation_planner_paid, plan?.implementation_strat_paid].some(s => TERMINAL.includes(s))
-  const canSetArrangement = isSuperadmin && !readOnly && hasPricing
+  // Tracy too since 2026-12-24 (session.can_edit_sent_fees; set-fee-arrangement.ts).
+  const canSetArrangement = (isSuperadmin || !!getSession()?.can_edit_sent_fees) && !readOnly && hasPricing
 
   function openArrangement() {
     setArrDraft({

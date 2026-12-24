@@ -8,6 +8,14 @@
 
 ---
 
+## 2026-12-24 — Tracy can set fee arrangements and answer Amend fee on arrangement plans — by Jake
+
+**Why.** After the release below, Tracy still could not move John Ericson's plan to the new way: turning a fee arrangement off, and the Amend fee steps on an arrangement plan, were superadmin-only, and Jake did not want to touch it before going away.
+
+**Built.** `tax_set_fee_arrangement` left `SUPERADMIN_ONLY_ACTIONS` and checks `canEditSentFees` in its handler; the arrangement refusal in `amend-fee.ts` and `save-task.ts` uses the same helper and now reads "only Tracy, Paxton or Jake". The Pricing & revenue split card shows *Set up fee arrangement* / the editor to `session.can_edit_sent_fees`, and the Amend fee step is no longer locked for her on an arrangement plan.
+
+**Tested on the test site** (`vfo-admin-api-jake`): calls made as Tracy and as an ordinary admin (Jena) from inside the test database with short-lived test sign-ins (deleted after; no credential left the database): Tracy turned an arrangement on and off and answered Amend fee on an arrangement plan; Jena was refused both. The screen side was not clicked as Tracy (two conditions on the same session flag).
+
 ## 2026-12-24 — Tax fees can change after the decision email, plain fee cuts refund themselves, clearer decision emails, Skip on the meeting confirmation — by Jake
 
 **Why.** Jake is away over the holidays and the team (Tracy) was locked out of fee changes once a decision email had gone out: a client agreed a lower fee by email, the planner could not amend it, and the only route was Jake's fee arrangement. Tracy also wanted to finish the Tax 4 meeting confirmation step without sending its email.
