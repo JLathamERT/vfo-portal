@@ -24,6 +24,17 @@ import { formatDateTime } from '../../lib/dates'
 
 const CARDS = [
   {
+    id: 'team_time_off',
+    keys: ['team_time_off'],
+    title: 'Time Off',
+    on: [
+      [null, 'Every admin gets More > Time Off, with their own hours, requests and the team calendar. Jena and the superadmins also get the team list and Settings.'],
+    ],
+    off: 'No Time Off tab for anyone. What was entered is kept.',
+    onConfirm: 'ON: every admin gets More > Time Off, starting immediately.',
+    offConfirm: 'OFF: the Time Off tab disappears for everyone. What was entered is kept.',
+  },
+  {
     id: 'meetings',
     keys: ['meetings'],
     title: 'Meetings',

@@ -5,6 +5,7 @@ import { IS_STAGING } from '../../lib/environment'
 import { canSeeAdminTab } from './adminTabs'
 import { automationMenuOptions } from './automationGroups'
 import { useCompanyAccountsOn } from './companyAccounts/useCompanyAccountsOn'
+import { useTimeOffStatus } from './timeOff/useTimeOffStatus'
 
 // The admin nav bar (Advisors ▾ … More ▾), moved out of AdminPortal.jsx on
 // 2026-10-20 so the client page draws the very same bar. AdminPortal routes a
@@ -256,7 +257,7 @@ const accountingSubmenus = [
   },
 ]
 
-const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'meetings', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'vfo_certified', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'company_accounts', 'leaderboards']
+const MORE_TABS = ['member_overview', 'client_overview', 'growth_credits', 'events', 'meetings', 'faq_editor', 'tax_diagnostics', 'sdp_atsg', 'vfo_certified', 'time_off', 'portal_backlog', 'feature_switches', 'automation', 'accounting', 'company_accounts', 'leaderboards']
 
 // The five key tabs, for the bar and the narrow-window menu.
 const KEY_TABS = [
@@ -270,6 +271,7 @@ const KEY_TABS = [
 export default function AdminNavBar({ session, activeTab, onSelect }) {
   const canSeeTab = (key) => canSeeAdminTab(session, key)
   const companyAccountsOn = useCompanyAccountsOn(session)
+  const timeOff = useTimeOffStatus()
   // The "other" tabs always sit in one More ▾ menu (2026-09-26 — was a row of tabs
   // on wide screens). Open to every admin, except the few in adminTabs.js.
   // Keys are prefixed so one onSelect can route back to the right section.
@@ -302,6 +304,8 @@ export default function AdminNavBar({ session, activeTab, onSelect }) {
     { key: 'more_meetings', options: [{ key: '__meetings', label: 'Meetings' }] },
     { key: 'more_diag', options: [{ key: '__tax_diagnostics', label: 'Tax Diagnostics' }] },
     { key: 'more_vfocert', options: [{ key: '__vfo_certified', label: 'VFO Certified Nominations' }] },
+    // Team Time Off (2026-12-28): every admin, while its switch is On.
+    ...(timeOff.enabled ? [{ key: 'more_timeoff', options: [{ key: '__time_off', label: 'Time Off' }] }] : []),
     { key: 'more_faq', options: [{ key: '__faq_editor', label: 'FAQ Editor' }] },
     // Email history (2026-12-23, #56): every email the portal saved.
     { key: 'more_sent', options: [{ key: '__sent_emails', label: 'Sent Emails' }] },
