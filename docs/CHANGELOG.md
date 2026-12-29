@@ -8,6 +8,28 @@
 
 ---
 
+## 2026-12-28 — Team Time Off: PTO and sick leave in More ▾ → Time Off, behind the `team_time_off` switch — by Paxton
+
+**Why.** Jake's Workbench card *Team Time Off (PTO) tab* (2026-12-22): the team's PTO and paid sick leave were kept outside the portal. The spec *Spec: Team Time Off (PTO)* was settled with Paxton on 12/28 and built the same day in its five steps, each tested on the test site before the next.
+
+**Built.**
+- **Switch and tab.** `team_time_off` (Off on both projects by migration `20261228120000`, card *Time Off* first on Feature Switches). More ▾ → **Time Off** after VFO Certified Nominations, drawn only while On, from `useTimeOffStatus.js` loaded when the portal opens. Managers (Jena, `constants/time-off.ts`, and the superadmins) get Team, Calendar, My time off and Settings; everyone else My time off and Calendar. Fourteen `time_off_*` actions in `ADMIN_ONLY_ACTIONS`, each re-checking admin → switch → session email → manager.
+- **Five tables**, RLS deny-all, keyed by lowercase email with no foreign key to `allowed_admins`: `time_off_years`, `time_off_holidays`, `time_off_allowances` (a missing row means 120 / 40 / 0), `time_off_requests`, `time_off_days`. *Reset everyone* wipes requests, days and hours and keeps years and holidays.
+- **Hours** worked out when read (`actions/time-off/numbers.ts`): Allowance, Carried forward, Total, Used, Booked, Left; whole hours 1-8 a day, 8 a date, each day in its own year, holidays never count.
+- **Settings by year:** open this year or next, company holidays, each person's hours with "Left in <last year>" beside carried forward.
+- **Requests** through four database functions (migration `20261228130000`), each taking an advisory lock for the person first: request PTO / record a sick day (Waiting for Jena), Yes / No / Confirm with a balance re-check, cancel own days, a manager's Add time off (approved at once, past dates allowed) and Remove days. One form for all three entries; a request card on top of the page for managers with who else is off.
+- **Calendars:** one month grid (`TimeOffCalendar.jsx`, full-width Jan-Dec buttons, a Year dropdown, Previous / Today / Next across open years). A person's own (taken, booked, waiting, sick, holiday) and the team's, which carries **only names and "Off"**: the response never holds the kind, hours or status.
+- **Bells only:** five `TIMEOFF_*` rules, all sent with `forceRecipients` so a Notification Editor list can't send sick leave elsewhere. A Time Off bell (`?tab=time_off&request=<id>`) opens that person's page.
+- Shared: `src/components/shared/ActionMessages.jsx`, the sticky red / green bar after an action (Portal Backlog's look).
+
+**Tested on the test site** (`vfo-admin-api-paxton` v68 step 1, v69 step 2, v70 step 3, v71 steps 4-5; Paxton clicked each step through and passed it): the switch and menu, the Team list, Settings (open a year, holidays, hours, carry-forward), a request through Yes, No and cancel, a sick day through Confirm, a manager's add and remove, the bells, both calendars and the calendar response's contents, a request across New Year. The database rules were also run inside rolled-back transactions: past 8 hours, weekend, holiday, unopened year, future sick day, two requests that fit alone but not together, a second answer, someone else's cancel, a holiday added on a booked day, carried hours. Security advisor GREEN at the baseline; the anon key reads `*/0` from all five tables; the four functions are closed to `anon` and `authenticated`.
+
+**Not tested:** the ordinary-admin side was never clicked (only two sub-tabs, the 403s on the manager actions, the answer bell reaching the person): the test site has no non-superadmin login (owed: Issue JLathamERT/vfo-edge-functions#830). 2026 was opened on the test site by hand to record a December sick day.
+
+**Decided (Paxton, 12/28):** Jena answers everyone, her own and the superadmins' included, with superadmins as backup; whole hours only; managers can add or remove anyone's days, past ones included; calendars jump to any month; no phone layout (admin screen, TEAM_RULES §9). Jake's seven open questions are in [plans/team-time-off/README.md](plans/team-time-off/README.md) and Issue JLathamERT/vfo-edge-functions#831; sick time past the balance is blocked until he answers.
+
+**Hub:** DOC MAP row for Time Off; the action count 826 → 840; the cron line 22 → 23 jobs (`email-sync-5min`, every five minutes, was missing); the system-map DOC MAP row's roadmap note shortened to stay under the size cap.
+
 ## 2026-12-24 — Tracy can set fee arrangements and answer Amend fee on arrangement plans — by Jake
 
 **Why.** After the release below, Tracy still could not move John Ericson's plan to the new way: turning a fee arrangement off, and the Amend fee steps on an arrangement plan, were superadmin-only, and Jake did not want to touch it before going away.

@@ -19,6 +19,7 @@ import CompanyAccountsPage from '../components/admin/companyAccounts/CompanyAcco
 import PortalBacklogPanel from '../components/admin/PortalBacklogPanel'
 import SentEmailsPage from '../components/admin/SentEmailsPage'
 import VfoCertifiedNominations from '../components/admin/VfoCertifiedNominations'
+import TimeOffPage from '../components/admin/timeOff/TimeOffPage'
 import AdminEditor from '../components/admin/AdminEditor'
 import AdminSettings from '../components/admin/AdminSettings'
 import AutomationPanel from '../components/admin/AutomationPanel'
@@ -136,6 +137,8 @@ export default function AdminPortal() {
   const [backlogLink, setBacklogLink] = useState(null)
   // A VFO Certified bell (?tab=vfo_certified&nomination=): the nomination to open, stamped the same way.
   const [certLink, setCertLink] = useState(null)
+  // A Time Off bell (?tab=time_off&request=): the request whose page to open, stamped the same way.
+  const [timeOffLink, setTimeOffLink] = useState(null)
   // A Meetings bell (?tab=meetings&meeting=): the meeting to open, stamped the same way.
   const [meetingLink, setMeetingLink] = useState(null)
   const [showEditor, setShowEditor] = useState(false)
@@ -224,6 +227,9 @@ export default function AdminPortal() {
     }
     if (tab === 'vfo_certified' && params.get('nomination')) {
       setCertLink({ id: Number(params.get('nomination')), at: Date.now() })
+    }
+    if (tab === 'time_off' && params.get('request')) {
+      setTimeOffLink({ id: Number(params.get('request')), at: Date.now() })
     }
     setActiveTab(tab)
     sessionStorage.setItem('adminActiveTab', tab)
@@ -508,6 +514,14 @@ export default function AdminPortal() {
     setShowSettings(false)
   }
 
+  function selectTimeOff() {
+    setActiveTab('time_off')
+    sessionStorage.setItem('adminActiveTab', 'time_off')
+    setNavClickCount(c => c + 1)
+    setShowEditor(false)
+    setShowSettings(false)
+  }
+
   function selectSentEmails() {
     setActiveTab('sent_emails')
     sessionStorage.setItem('adminActiveTab', 'sent_emails')
@@ -611,6 +625,7 @@ export default function AdminPortal() {
     if (tab === 'portal_backlog') return selectPortalBacklog()
     if (tab === 'sent_emails') return selectSentEmails()
     if (tab === 'vfo_certified') return selectVfoCertified()
+    if (tab === 'time_off') return selectTimeOff()
     if (tab === 'leaderboards') return selectLeaderboards()
     if (tab === 'company_accounts') return selectCompanyAccounts()
     if (tab === 'feature_switches') return selectFeatureSwitches()
@@ -724,6 +739,9 @@ export default function AdminPortal() {
           )}
           {activeTab === 'vfo_certified' && (
             <VfoCertifiedNominations key={`cert-${navClickCount}`} session={session} link={certLink} onLinkUsed={() => setCertLink(null)} />
+          )}
+          {activeTab === 'time_off' && (
+            <TimeOffPage key={`timeoff-${navClickCount}`} link={timeOffLink} onLinkUsed={() => setTimeOffLink(null)} />
           )}
           {activeTab === 'sent_emails' && (
             <SentEmailsPage key={`sent-${navClickCount}`} />

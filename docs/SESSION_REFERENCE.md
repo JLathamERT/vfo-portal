@@ -40,7 +40,7 @@ cd C:\vfo-react;          git fetch --tags -q; git tag -l 'live-*'         --sor
 cd C:\vfo-edge-functions; git fetch --tags -q; git tag -l 'backend-good-*' --sort=v:refname | Select-Object -Last 1
 
 # 3. Action-count parity — the ANCHORED patterns are required; a raw unanchored
-#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-24 → 8 + 818 = **826**)
+#    grep on index.ts returns 7 (the 7th is a comment on line 3). (v: 2026-12-28 → 8 + 832 = **840**)
 cd C:\vfo-edge-functions   # or the worktree
 $logins   = (Select-String -Path supabase/functions/vfo-admin-api/index.ts          -Pattern '^\s*if \(action === '            -AllMatches).Matches.Count
 $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatch.ts -Pattern '^\s*"([a-zA-Z0-9_]+)":\s*\(c\)'  -AllMatches).Matches.Count
@@ -49,7 +49,7 @@ $dispatch = (Select-String -Path supabase/functions/vfo-admin-api/router/dispatc
 # 4. Type-check baseline — must be 0; --no-lock avoids the v5 deno.lock the bundler rejects (#112)
 & "$env:USERPROFILE\.deno\bin\deno.exe" check --no-lock supabase/functions/vfo-admin-api/index.ts   # or plain `deno` when it is on PATH
 
-# 5. Frontend build — expect exit 0. (v: 2026-12-17 → **60** route pages, never the dev-only `/phone-preview`; whether it is PUBLISHED is the live-* tag's answer (step 2), never this line's)
+# 5. Frontend build — expect exit 0. (v: 2026-12-28 → **60** route pages, never the dev-only `/phone-preview`; whether it is PUBLISHED is the live-* tag's answer (step 2), never this line's)
 cd C:\vfo-react; npm run build
 
 # 6. Pipeline smoke gate — hand it to the person running the chat in EXACTLY this form: THEIR portal email (TEAM table, TEAM_RULES.md), a literal <password>, never a token, never Read-Host
@@ -57,7 +57,7 @@ cd C:\vfo-react; npm run build
 ```
 
 ```sql
--- 7. Cron inventory (MCP execute_sql).  (v: 2026-12-18 → 22 jobs on live after the Company Accounts release; all active, each reading its key from the Vault at run time, #737. Money-bearing sweeps run daily 13:00–13:30 UTC, email-only sweeps Mon–Fri 13:40–14:50 UTC, the arrears digest Fridays 14:45 UTC. Any sweep with a reminder ladder must run 13:00–14:59 UTC or its reminders never fire, #552.)
+-- 7. Cron inventory (MCP execute_sql).  (v: 2026-12-28 → 23 jobs on live, all active, each reading its key from the Vault at run time, #737. Money-bearing sweeps run daily 13:00–13:30 UTC, email-only sweeps Mon–Fri 13:40–14:50 UTC, the arrears digest Fridays 14:45 UTC. Any sweep with a reminder ladder must run 13:00–14:59 UTC or its reminders never fire, #552.)
 select jobname, schedule from cron.job order by jobid;
 -- 8. Sandbox posture — every row should read false on live.  (v: 2026-11-25 → all 9 false. stripe_account = which account NEW customers mint on; EXISTING rows follow their OWN stamp, #485. 5 ert: MEMBER_MEMBERSHIP, GROWTH_CREDITS, EVENTS, ADVISOR_ONBOARDING, ACCOUNTANT_ONBOARDING. 4 vfos: MAP 1, TAX, PARTNERSHIP_FAST_TRACK, SPECIALIST_ONBOARDING.)
 select pipeline, sandbox_mode, stripe_account from pipeline_sandbox_config order by pipeline;
@@ -169,7 +169,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | **Any handler that chains another handler**, any Stripe/BoldSign webhook branch, any sweep tier | [architecture/07-server-chains.md](architecture/07-server-chains.md) |
 | Backend file layout, adding a handler | [architecture/03-edge-functions.md](architecture/03-edge-functions.md) |
 | "Which action lives where?" | [architecture/05-api-action-catalog.md](architecture/05-api-action-catalog.md) |
-| Overall shape, crons, data flow · **the STAGING copy** (which copy am I, the email guard, `build:staging`, what is left to build) · **the TEAM ROADMAP** (the two-person workflow: where staging, the deploy button, OWED → Issues and Paxton's start stand, *v: 2026-11-03*) | [architecture/01-system-map.md](architecture/01-system-map.md) · [plans/staging/README.md](plans/staging/README.md) · [plans/two-person-workflow/README.md](plans/two-person-workflow/README.md) |
+| Overall shape, crons, data flow · **the STAGING copy** (which copy am I, the email guard, `build:staging`, what is left to build) · **the TEAM ROADMAP** (the two-person workflow) | [architecture/01-system-map.md](architecture/01-system-map.md) · [plans/staging/README.md](plans/staging/README.md) · [plans/two-person-workflow/README.md](plans/two-person-workflow/README.md) |
 | **Owed work:** what is open in an area, filing or closing a job | GitHub Issues on `vfo-edge-functions` (LIVE STATE above) · [TEAM_RULES.md](TEAM_RULES.md) §6 |
 | **Building or changing ANY screen** (page type, model to copy) | [HOUSE_STYLE.md](HOUSE_STYLE.md) |
 | Routes, pages, components, loading UX · **the client page** (the single client profile — every program on one strip, name → profile / row → plan, #632, *v: 2026-10-19*; its in-profile **CIQ** tab … | [architecture/02-frontend-shell.md](architecture/02-frontend-shell.md) · plan [plans/single-client-profile/README.md](plans/single-client-profile/README.md) |
@@ -186,6 +186,7 @@ Money, auth/security, data-loss and cross-repo contracts only, **one lead rule p
 | **VFO Certified Nominations** — More ▾ tab: nominate, review, vote rounds (*v: 2026-12-16*) | [flows/vfo-certified.md](flows/vfo-certified.md) · [tables/vfo-certified.md](tables/vfo-certified.md) |
 | **Meetings** — scheduling, reminders, Zoom *(v: 2026-12-17)* | [flows/meetings.md](flows/meetings.md) · [tables/meetings.md](tables/meetings.md) |
 | **Company Accounts** — P&L, Add entry, VFOS Management Charge *(v: 2026-12-18)* | [flows/company-accounts.md](flows/company-accounts.md) |
+| **Team Time Off** — PTO, sick leave, holidays *(v: 2026-12-28)* | [flows/time-off.md](flows/time-off.md) (links its tables) |
 | **Portal tours** — the member/client guided tour *(v: 2026-12-10)* | [flows/portal-tours.md](flows/portal-tours.md) |
 | **The client portal's Basic tier** — the member's Send portal access, the client's Request an introduction, the Basic gate (`client_basic_portal`, portal licensing L2, *v: 2026-10-09*) … | [flows/client-portal.md](flows/client-portal.md) · [tables/tax.md](tables/tax.md) (`client_portal_licenses`, `client_intro_requests`) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L2 / L8 |
 | **Client Mirroring** — a member mirrors one client to another member (CIQs + ERT/VFOS docs read-only since 10-22; **Auto-Mirror**, all clients, 12-11; `mirrored_clients`, portal licensing L5: the Client Mirroring card, `mirrorReadGate` + the money mask, *v: 2026-10-12*) … | [flows/client-mirroring.md](flows/client-mirroring.md) · [tables/clients.md](tables/clients.md) (`client_member_connections`) · plan [plans/portal-licensing/README.md](plans/portal-licensing/README.md) §3 L5 |
